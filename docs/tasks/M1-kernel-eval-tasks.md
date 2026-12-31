@@ -79,7 +79,7 @@ NEW assets/templates/optimize-loop/**（模板资产，随包分发）
 - **H 阻塞**：无。
 - **I 孤岛提示词**：角色=MLoop 仓的 Python 3.12 开发者。目标=按 D 清单新建七个类型模块与两个测试文件。背景=零依赖内核地基，所有类纯 dataclass/Enum/Protocol，禁止 import 任何第三方。不要做=不实现 loop/wire/HTTP（后续 TASK）。必须先阅读=docs/specs/mloop.md 的 3.1 F1 与 5.2 实体节。改动要求=每个公开类带 docstring 一行；mypy 通过。验收=python scripts/gate.py 输出 gate PASSED。汇报=列出新建文件+gate 输出末行。
 
-## TASK-2: OpenAI wire 适配器【待办】
+## TASK-2: OpenAI wire 适配器【完成 2027-01-01】（gate PASSED：pytest 30 passed / ruff / mypy；B1-B8 全过 + mutation 抽查通过）
 
 - **A 背景**：中立类型与 OpenAI Chat Completions 线格式互转的纯函数层；TASK-1 的直接消费方，与 TASK-3 合成 roundtrip 闭环的前半。
 - **B 验收**：B1 system→首条 system 消息；B2 工具声明→function 形；B3 工具调用 arguments JSON 串→结构化 dict；B4 工具结果→role:tool 消息；B5 图片→image_url（URL/base64/data-URL）；B6 停止原因映射（stop/tool_calls/length/content_filter→归一值）；B7 usage 解析（prompt 含缓存口径）；B8 reasoning_content 捕获。
