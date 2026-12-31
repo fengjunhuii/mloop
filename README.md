@@ -7,7 +7,8 @@ evidence, unattended runs are bounded (budget / termination / kill switch),
 and every decision is reproducible.
 
 - Status: **M0 skeleton** (pre-alpha)
-- Spec: `../docs/specs/mloop.md` (workspace-level, confirmed)
+- Spec: `docs/specs/mloop.md` (confirmed 2027-01-01)
+- Docs map: `docs/README.md`
 - License: Apache-2.0
 
 ## Development
