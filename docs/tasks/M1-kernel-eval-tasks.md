@@ -103,7 +103,7 @@ NEW assets/templates/optimize-loop/**（模板资产，随包分发）
 - **H 阻塞**：无。
 - **I 孤岛提示词**：同 TASK-2 模式，替换为 anthropic 形状与六条验收。
 
-## TASK-4: roundtrip 一致性测试（AC-M1-2 闭环）【待办】
+## TASK-4: roundtrip 一致性测试（AC-M1-2 闭环）【完成 2027-01-01】（gate PASSED：pytest 51 passed；B1-B3 全过——AC-M1-2 ✅；FakeProvider fixture 就位）
 
 - **A 背景**：AC-M1-2 的验收载体——中立→wire→解析回中立，字段语义逐项一致；reasoning 与多模态必须有专项用例。
 - **B 验收**：B1 三类消息（纯文本/工具往返/多模态图片）双 provider roundtrip 逐字段一致；B2 reasoning（OpenAI reasoning_content 与 Anthropic thinking+signature）roundtrip 保真；B3 双 provider 对同一中立请求产出各自 wire 后，解析回的中立请求语义等价。
