@@ -26,4 +26,4 @@ Runtime third-party dependencies: **zero** (machine-enforced).
 |---|---|---|
 | M0 skeleton | repo + CI + ADR + zero-dep gate | 8e67f0f (⏳; AC-M0-2 CI leg blocked on GitHub billing) |
 | M1 kernel + eval gate | loop kernel, wire adapters, eval freeze/compare, G1 | 1bff693 (✅ ratified 2027-01-01) |
-| M2 control plane + assets | goal FSM, denylist, approvals, lease+heartbeat, kill switch, six templates, doctor | (本提交) |
+| M2 control plane + assets | goal FSM, denylist, approvals, lease+heartbeat, kill switch, six templates, doctor | 0c82755 (⏳ gate-2 review) |
