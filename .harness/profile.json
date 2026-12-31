@@ -1,0 +1,35 @@
+{
+  "name": "mloop",
+  "shape": "library",
+  "language": "python",
+  "requires_python": ">=3.12",
+  "gate": {
+    "cmd": "python scripts/gate.py",
+    "source": "ADR-0002 + ci.yml：pytest+ruff+mypy 三合一单入口，本地与 CI 同一命令（用户确认 2027-01-01，规格 AC-M0-2）"
+  },
+  "test": {
+    "cmd": "python -m pytest -q",
+    "source": "pyproject [tool.pytest.ini_options] pythonpath=src"
+  },
+  "run_smoke": {
+    "cmd": "python -c \"import mloop; print(mloop.__version__)\"",
+    "source": "M0 骨架冒烟；后续里程碑随 CLI 落地更新本键"
+  },
+  "pkg_toolchain": {
+    "pip": "pip install -e \".[dev]\"（dev=pytest/ruff/mypy；运行时依赖为零）",
+    "python": "3.12（≥3.12）"
+  },
+  "platform": {
+    "primary": "Windows（一等，G4）",
+    "ci": "windows-latest + ubuntu-latest（.github/workflows/ci.yml）"
+  },
+  "lint": {
+    "cmd": "python -m ruff check src tests",
+    "source": "scripts/gate.py 内嵌第二段"
+  },
+  "typecheck": {
+    "cmd": "python -m mypy",
+    "source": "pyproject [tool.mypy] files=src"
+  },
+  "source_note": "本画像产出于 M0（2027-01-01）；上游规格 docs/specs/mloop.md（已确认）"
+}
