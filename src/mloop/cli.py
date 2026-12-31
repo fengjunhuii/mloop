@@ -55,6 +55,7 @@ from mloop.evals.model import (
 from mloop.evals.runner import EvalRunner
 from mloop.evals.stats import compare_variants, report_to_json
 from mloop.goals import (
+    LeaseHeartbeat,
     TransitionError,
     circuit_breaker_tripped,
     count_trailing,
@@ -548,8 +549,11 @@ def _resume_state(store: Store, mloop_dir: Path, goal: dict, eval_obj: Eval, var
 
 def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
     mloop_dir = find_mloop_dir()
-    store = Store(mloop_dir / "mloop.db")
+    # evidence_root arms the store-side anti-implant recheck (R-A finding 2,
+    # M2 first fix): scored settlements must cite a runner-written evidence file
+    store = Store(mloop_dir / "mloop.db", evidence_root=mloop_dir / "runs")
     lease_owner: str | None = None
+    heartbeat: LeaseHeartbeat | None = None
     try:
         goal = _goal_or_fail(store, args.goal_id)
         # gate sequence (spec 4.1 step 4): kill -> lease -> eval binding -> quota -> approvals
@@ -584,6 +588,11 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
             else:
                 lease_owner = None
                 raise UsageError("lease conflict: another runner owns this goal (X10)")
+        # R-A finding 3 (M2 first fix): a legal long run outlives one lease
+        # TTL (serial judges can run past 600s) - renew in the background and
+        # stop claiming iterations the moment the lease is lost
+        heartbeat = LeaseHeartbeat(mloop_dir / "mloop.db", args.goal_id, lease_owner, ttl_seconds=600)
+        heartbeat.start()
         eval_root = mloop_dir / "evals" / goal["eval_id"]
         eval_obj = _declared_eval(eval_root)
         try:
@@ -684,6 +693,12 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                 _audit(mloop_dir, {"action": "kill_switch_stop", "goal_id": args.goal_id, "iter": iteration})
                 final_outcome = "kill_switch"
                 break
+            if heartbeat is not None and heartbeat.lost:
+                # X10: the lease was retaken or force-taken out from under us -
+                # stop claiming new iterations, never write against a rival holder
+                _audit(mloop_dir, {"action": "lease_lost", "goal_id": args.goal_id, "iter": iteration})
+                final_outcome = "lease_lost"
+                break
             todo_id = store.insert_todo(
                 args.goal_id, "iterate", f"iteration {iteration} ({args.variant})", str(uuid.uuid4())
             )
@@ -740,7 +755,6 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                 (runs_dir / f"{result.task_id}.json").write_bytes(evidence)
                 digest = digest_bytes(evidence)
                 iter_digests.add(digest)
-                trial_digests.add(digest)
                 trial = TrialRecord(
                     trial_id=str(uuid.uuid4()),
                     eval_id=eval_obj.eval_id,
@@ -752,7 +766,13 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                     evidence_digest=digest,
                     settlement_id=f"{args.goal_id}:{args.variant}:{result.task_id}:{rep}",
                 )
-                validate_trial_provenance(trial, eval_obj.criterion, trial_digests)
+                # R-A finding 2 (M2 first fix): validate BEFORE registering the
+                # trial's own digest into trial_digests - membership must be
+                # grounded in the runner's evidence registration (iter_digests)
+                # plus prior store digests, never in the trial vouching for
+                # itself; the store recheck then re-verifies the file on disk.
+                validate_trial_provenance(trial, eval_obj.criterion, trial_digests | iter_digests)
+                trial_digests.add(digest)
                 created_id, _created = store.record_trial_settlement(trial)
                 store.settle_todo(todo_id, trial.settlement_id or created_id)
 
@@ -852,7 +872,7 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
         }
         # exit codes: crash = environment failure (2); a tripped breaker is a
         # finding needing human unblock (1); controlled stops are success (0)
-        if final_outcome == "crash":
+        if final_outcome in ("crash", "lease_lost"):
             exit_code = EXIT_USAGE
         elif final_outcome.startswith("circuit_breaker"):
             exit_code = EXIT_FINDINGS
@@ -860,6 +880,8 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
             exit_code = EXIT_OK
         return payload, exit_code
     finally:
+        if heartbeat is not None:
+            heartbeat.stop()
         if lease_owner is not None:
             try:
                 store.release_lease(args.goal_id, lease_owner)

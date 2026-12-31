@@ -11,7 +11,7 @@
 | `adr/` | 架构决策记录（0001 路线/0002 技术栈/0003 License） | 随实现增长 |
 | `plan/ROADMAP.md` | 开发大纲（程序级进度总账，标准 6 列含备注格） | 每阶段收口回填 |
 | `phases/phase_*.md` | 阶段笔记（AC 对账/证据/踩坑/遗留） | 每阶段一份 |
-| `api_contract.md` | CLI 与实体契约（M1 播种） | 未建（M1） |
+| `api_contract.md` | CLI 与实体契约 | 未建——契约事实源=`specs/mloop.md` §5.3 CLI 契约表（14 命令）+ §5.2 实体字段（M1 评审 R-C-9 口径） |
 | `../tmp/prd-parts/` | PRD 分段源（事实源，成稿由 prd_tools 拼装） | 进 git |
 | `../tmp/tools/` | PRD fix 脚本与机械检查基线（审计轨迹） | 进 git |
 

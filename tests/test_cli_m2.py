@@ -588,3 +588,66 @@ def test_f01_fresh_run_on_superseded_cell_takes_fresh_reps(tmp_path: Path, monke
         assert all(t.superseded == 0 for t in trials if t.rep >= 1)
     finally:
         store.close()
+
+
+# ---------------------------------------------------------------- R-A finding 3 (M2 first fix): lease-lost wiring
+
+
+def test_run_lease_lost_stops_and_audits(tmp_path: Path, monkeypatch) -> None:
+    workspace = _repo(tmp_path)
+    eval_id = _frozen_eval(workspace, tmp_path)
+    _run(["goal", "new", "--title", "lostlease", "--eval", eval_id, "--budget-rounds", "8"], cwd=workspace, expect=0)
+    goal_id = json.loads(_capture_json(["--json", "goal", "list"], workspace))["goals"][0]["goal_id"]
+
+    class LostHeartbeat:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            self.started = False
+
+        def start(self) -> None:
+            self.started = True
+
+        @property
+        def lost(self) -> bool:
+            return self.started
+
+        def stop(self) -> None:
+            pass
+
+    monkeypatch.setattr(cli, "LeaseHeartbeat", LostHeartbeat)
+    monkeypatch.setattr(cli, "_build_model_client", lambda: FakeModelClient(responses=[text_response("work") for _ in range(4)]))
+    code = _run(["run", "--goal", goal_id, "--variant", "cand"], cwd=workspace)
+    assert code == 2  # lease lost = environment failure, same family as crash
+    payload_rows = read_audit(workspace / ".mloop")
+    assert "lease_lost" in [row["action"] for row in payload_rows]
+    store = Store(workspace / ".mloop" / "mloop.db")
+    try:
+        trials = store.list_trials(eval_id=eval_id, variant="cand")
+        assert trials == [], "no iteration may run once the lease is lost"
+    finally:
+        store.close()
+
+
+def test_run_heartbeat_wired_on_normal_run(tmp_path: Path, monkeypatch) -> None:
+    workspace = _repo(tmp_path)
+    eval_id = _frozen_eval(workspace, tmp_path)
+    _run(["goal", "new", "--title", "hbwire", "--eval", eval_id, "--budget-rounds", "1"], cwd=workspace, expect=0)
+    started: list[bool] = []
+
+    class RecordingHeartbeat:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            pass
+
+        def start(self) -> None:
+            started.append(True)
+
+        @property
+        def lost(self) -> bool:
+            return False
+
+        def stop(self) -> None:
+            pass
+
+    monkeypatch.setattr(cli, "LeaseHeartbeat", RecordingHeartbeat)
+    _run(["run", "--goal", json.loads(_capture_json(["--json", "goal", "list"], workspace))["goals"][0]["goal_id"], "--termination", "dry"], cwd=workspace, expect=0)
+    # dry returns before the loop, but the heartbeat must already be running
+    assert started == [True]

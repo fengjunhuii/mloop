@@ -9,7 +9,10 @@ plane gate: zero LLM calls by construction (F2.3).
 from __future__ import annotations
 
 import os
+import sqlite3
+import threading
 import time
+from pathlib import Path
 
 from mloop.errors import MLoopError
 from mloop.storage import PAUSE_REASONS, Store
@@ -176,10 +179,70 @@ def lease_takeover_allowed(owner: str | None, lease_until: int | None, now: int)
     return pid is not None and not pid_alive(pid)
 
 
+class LeaseHeartbeat:
+    """Background lease renewal for a running iteration loop (X10, R-A finding 3).
+
+    A legal long run (single-step timeout is 600s and serial judges can exceed
+    one lease TTL) would otherwise let its lease expire mid-run and open a
+    dual-writer window. The heartbeat owns its own Store connection (sqlite3
+    connections are not thread-shared) and renews every ``interval`` seconds.
+    When a renewal fails the lease is lost - ``lost`` flips True and the run
+    loop must stop claiming new iterations.
+    """
+
+    def __init__(
+        self,
+        db_path: Path,
+        goal_id: str,
+        owner: str,
+        ttl_seconds: int = 600,
+        interval: float | None = None,
+    ) -> None:
+        self._db_path = Path(db_path)
+        self._goal_id = goal_id
+        self._owner = owner
+        self._ttl = ttl_seconds
+        self._interval = interval if interval is not None else max(ttl_seconds / 3.0, 1.0)
+        self._lost = threading.Event()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        self._thread = threading.Thread(
+            target=self._loop, name="mloop-lease-heartbeat", daemon=True
+        )
+        self._thread.start()
+
+    def _loop(self) -> None:
+        store = Store(self._db_path)
+        try:
+            while not self._stop.wait(self._interval):
+                try:
+                    if not store.renew_lease(self._goal_id, self._owner, ttl_seconds=self._ttl):
+                        self._lost.set()
+                        return
+                except sqlite3.Error:
+                    # transient contention (locked db): retry on the next tick;
+                    # only the owner-matched CAS returning False proves loss
+                    continue
+        finally:
+            store.close()
+
+    @property
+    def lost(self) -> bool:
+        return self._lost.is_set()
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=5)
+
+
 __all__ = [
     "CRASH_CIRCUIT",
     "GOAL_TRANSITIONS",
     "UNSCORED_CIRCUIT",
+    "LeaseHeartbeat",
     "TransitionError",
     "circuit_breaker_tripped",
     "count_trailing",

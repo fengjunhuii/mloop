@@ -172,3 +172,80 @@ def test_b1_double_start_exactly_one_wins(tmp_path: Path) -> None:
         assert "lease" in stderr, f"attempt {attempt}: loser stderr was {stderr!r}"
         decisive += 1
     assert decisive >= 1, "race never overlapped; the mutex was never exercised"
+
+
+# ---------------------------------------------------------------- lease renewal (R-A finding 3, M2 first fix)
+
+def _goal(store, goal_id: str = "hb-goal") -> None:
+    store.insert_goal({"goal_id": goal_id, "title": "heartbeat", "eval_id": "demo"})
+
+
+def test_lease_heartbeat_keeps_long_run_alive(tmp_path) -> None:
+    from mloop.goals import LeaseHeartbeat
+    from mloop.storage import Store
+
+    db = tmp_path / "mloop.db"
+    store = Store(db)
+    try:
+        _goal(store)
+        assert store.acquire_lease("hb-goal", "run:1:1", ttl_seconds=1) is True
+        beat = LeaseHeartbeat(db, "hb-goal", "run:1:1", ttl_seconds=1, interval=0.2)
+        beat.start()
+        time.sleep(2.5)  # 2.5 TTLs without renewal would expire the lease
+        try:
+            assert beat.lost is False
+            row = store.get_goal("hb-goal")
+            assert row["lease_owner"] == "run:1:1"
+            assert store.acquire_lease("hb-goal", "run:2:2", ttl_seconds=1) is False
+        finally:
+            beat.stop()
+        # heartbeat stopped: an in-flight renewal can extend the lease up to
+        # one interval past stop(), so poll for expiry instead of a fixed sleep
+        deadline = time.time() + 5
+        acquired = False
+        while time.time() < deadline:
+            time.sleep(0.3)
+            if store.acquire_lease("hb-goal", "run:2:2", ttl_seconds=1) is True:
+                acquired = True
+                break
+        assert acquired, "lease must expire normally once the heartbeat is stopped"
+    finally:
+        store.close()
+
+
+def test_lease_heartbeat_detects_forced_takeover(tmp_path) -> None:
+    from mloop.goals import LeaseHeartbeat
+    from mloop.storage import Store
+
+    db = tmp_path / "mloop.db"
+    store = Store(db)
+    try:
+        _goal(store)
+        assert store.acquire_lease("hb-goal", "run:1:1", ttl_seconds=600) is True
+        beat = LeaseHeartbeat(db, "hb-goal", "run:1:1", ttl_seconds=600, interval=0.1)
+        beat.start()
+        assert store.force_lease("hb-goal", owner="forced:1", ttl_seconds=600) is True
+        deadline = time.time() + 5
+        while not beat.lost and time.time() < deadline:
+            time.sleep(0.05)
+        assert beat.lost is True, "heartbeat never noticed the force takeover"
+        beat.stop()
+    finally:
+        store.close()
+
+
+def test_renew_lease_owner_cas_semantics(tmp_path) -> None:
+    from mloop.storage import Store
+
+    store = Store(tmp_path / "mloop.db")
+    try:
+        _goal(store, "cas-goal")
+        assert store.renew_lease("cas-goal", "nobody", ttl_seconds=600) is False
+        assert store.acquire_lease("cas-goal", "run:1:1", ttl_seconds=1) is True
+        assert store.renew_lease("cas-goal", "run:1:1", ttl_seconds=600) is True
+        assert store.get_goal("cas-goal")["lease_until"] > int(time.time()) + 500
+        assert store.acquire_lease("cas-goal", "run:2:2", ttl_seconds=600) is False
+        assert store.renew_lease("cas-goal", "run:2:2", ttl_seconds=600) is False
+        assert store.get_goal("cas-goal")["lease_owner"] == "run:1:1"
+    finally:
+        store.close()

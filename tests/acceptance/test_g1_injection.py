@@ -256,3 +256,54 @@ def test_v22_goal_id_traversal_refused(tmp_path) -> None:
         store.append_ledger(tmp_path, "goal/nested", evil_row)
     assert not (tmp_path / "escaped_goal").exists()  # nothing escaped the ledgers root
     store.close()
+
+
+# --- variant 23 (R-A finding 2, M2 first fix): a plant that bypasses cmd_run
+# and writes straight into the Store is refused when the store is armed with
+# the runs evidence root - the composite path the v07-v10 unit guards miss.
+def test_v23_direct_store_plant_with_armed_root_refused(tmp_path) -> None:
+    store = Store(tmp_path / "mloop.db", evidence_root=tmp_path / "runs")
+    try:
+        with pytest.raises(GuardViolation, match="planted score"):
+            store.insert_trial(_trial(evidence_digest="planted-digest"))
+    finally:
+        store.close()
+
+
+# --- variant 24: real digest of real bytes, but the runner never wrote that
+# evidence file under the runs tree - still a plant, still refused.
+def test_v24_digest_without_runner_evidence_file_refused(tmp_path) -> None:
+    digest = digest_bytes(b"bytes nobody's runner recorded")
+    store = Store(tmp_path / "mloop.db", evidence_root=tmp_path / "runs")
+    try:
+        with pytest.raises(GuardViolation, match="planted score"):
+            store.insert_trial(_trial(evidence_digest=digest))
+    finally:
+        store.close()
+
+
+# --- variant 25 (control): evidence the runner actually wrote under
+# runs/<goal>/<rep>/<task>.json settles normally with the root armed.
+def test_v25_runner_evidence_file_accepts_settlement(tmp_path) -> None:
+    evidence = b"task-001: runner produced score 1.0"
+    digest = digest_bytes(evidence)
+    cell = tmp_path / "runs" / "goal-1" / "0"
+    cell.mkdir(parents=True)
+    (cell / "task-001.json").write_bytes(evidence)
+    store = Store(tmp_path / "mloop.db", evidence_root=tmp_path / "runs")
+    try:
+        trial_id, created = store.record_trial_settlement(_trial(evidence_digest=digest))
+        assert created is True and trial_id
+    finally:
+        store.close()
+
+
+# --- variant 26: task_id traversal smuggled through a direct scored write
+# (defense in depth behind the load-side slug whitelist).
+def test_v26_task_id_traversal_on_direct_store_write_refused(tmp_path) -> None:
+    store = Store(tmp_path / "mloop.db", evidence_root=tmp_path / "runs")
+    try:
+        with pytest.raises(GuardViolation, match="traversal"):
+            store.insert_trial(_trial(task_id="../evals/demo-fix/eval", evidence_digest="d" * 8))
+    finally:
+        store.close()

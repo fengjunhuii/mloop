@@ -1,0 +1,120 @@
+=== gate: pytest ===
+.............................F.......................................... [ 23%]
+........................................................................ [ 46%]
+.........................F.............................................. [ 69%]
+........................................................................ [ 92%]
+........................                                                 [100%]
+================================== FAILURES ===================================
+______________ test_drill_3_kill_switch_stops_claiming_within_5s ______________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2412/test_drill_3_kill_switch_stops0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001199B4017F0>
+
+    def test_drill_3_kill_switch_stops_claiming_within_5s(tmp_path: Path, monkeypatch) -> None:
+        """Trigger 3 (AC-M2-10): halt mid-run; no new iteration claim after 5s."""
+>       workspace, goal_id = _prepare(tmp_path, budget_rounds=8)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\acceptance\test_m2_drills.py:143: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\acceptance\test_m2_drills.py:50: in _prepare
+    _run_in(workspace, ["eval", "freeze", "demo-fix", "--yes"], 0)
+tests\acceptance\test_m2_drills.py:34: in _run_in
+    code = cli.main(argv)
+           ^^^^^^^^^^^^^^
+src\mloop\cli.py:1258: in main
+    payload, code = args.func(args)
+                    ^^^^^^^^^^^^^^^
+src\mloop\cli.py:253: in cmd_eval_freeze
+    store = Store(mloop_dir / "mloop.db")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <mloop.storage.Store object at 0x000001199B166450>
+db_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2412/test_drill_3_kill_switch_stops0/repo/.mloop/mloop.db')
+evidence_root = None
+
+    def __init__(self, db_path: Path | str, *, evidence_root: Path | None = None) -> None:
+        self.db_path = Path(db_path)
+        self.evidence_root = Path(evidence_root) if evidence_root is not None else None
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(str(self.db_path), isolation_level=None)
+        self._conn.row_factory = sqlite3.Row
+>       self._conn.execute("PRAGMA journal_mode=WAL")
+E       sqlite3.OperationalError: unable to open database file
+
+src\mloop\storage.py:128: OperationalError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2412\test_drill_3_kill_switch_stops0\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+__________________ test_lease_heartbeat_keeps_long_run_alive __________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2412/test_lease_heartbeat_keeps_lon0')
+
+    def test_lease_heartbeat_keeps_long_run_alive(tmp_path) -> None:
+        from mloop.goals import LeaseHeartbeat
+        from mloop.storage import Store
+    
+        db = tmp_path / "mloop.db"
+        store = Store(db)
+        try:
+            _goal(store)
+            assert store.acquire_lease("hb-goal", "run:1:1", ttl_seconds=1) is True
+            beat = LeaseHeartbeat(db, "hb-goal", "run:1:1", ttl_seconds=1, interval=0.2)
+            beat.start()
+            time.sleep(2.5)  # 2.5 TTLs without renewal would expire the lease
+            try:
+                assert beat.lost is False
+                row = store.get_goal("hb-goal")
+                assert row["lease_owner"] == "run:1:1"
+                assert store.acquire_lease("hb-goal", "run:2:2", ttl_seconds=1) is False
+            finally:
+                beat.stop()
+            time.sleep(1.2)  # heartbeat stopped, TTL passes, lease expires normally
+>           assert store.acquire_lease("hb-goal", "run:2:2", ttl_seconds=1) is True
+E           AssertionError: assert False is True
+E            +  where False = acquire_lease('hb-goal', 'run:2:2', ttl_seconds=1)
+E            +    where acquire_lease = <mloop.storage.Store object at 0x000001199B3AEFF0>.acquire_lease
+
+C:\fengjunhuii\mloop\mloop\tests\test_lease_race.py:203: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/acceptance/test_m2_drills.py::test_drill_3_kill_switch_stops_claiming_within_5s
+FAILED tests/test_lease_race.py::test_lease_heartbeat_keeps_long_run_alive - ...
+2 failed, 310 passed in 129.37s (0:02:09)
+=== gate: ruff ===
+C400 Unnecessary generator (rewrite as a list comprehension)
+   --> tests\test_cli_m2.py:617:87
+    |
+616 |     monkeypatch.setattr(cli, "LeaseHeartbeat", LostHeartbeat)
+617 |     monkeypatch.setattr(cli, "_build_model_client", lambda: FakeModelClient(responses=list(text_response("work") for _ in range(4))))
+    |                                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+618 |     code = _run(["run", "--goal", goal_id, "--variant", "cand"], cwd=workspace)
+619 |     assert code == 2  # lease lost = environment failure, same family as crash
+    |
+help: Rewrite as a list comprehension
+    |
+616 |     monkeypatch.setattr(cli, "LeaseHeartbeat", LostHeartbeat)
+    -     monkeypatch.setattr(cli, "_build_model_client", lambda: FakeModelClient(responses=list(text_response("work") for _ in range(4))))
+617 +     monkeypatch.setattr(cli, "_build_model_client", lambda: FakeModelClient(responses=[text_response("work") for _ in range(4)]))
+618 |     code = _run(["run", "--goal", goal_id, "--variant", "cand"], cwd=workspace)
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+Found 1 error.
+1 unsafe fix available with `--fix --unsafe-fixes`.
+=== gate: mypy ===
+Success: no issues found in 35 source files
+gate FAILED: pytest, ruff

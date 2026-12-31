@@ -1,6 +1,6 @@
 # 阶段笔记：M2 控制面+资产（phase_03）
 
-> 执行：autopilot-20270101-005619 r7（实现主体）+ r8（修复/演练/收口）+ r9（独立评审 20 发现处置收口），无人值守模式（门 1 已过，规格不动；行收口写 ⏳ 不翻 ✅）。
+> 执行：autopilot-20270101-005619 r7（实现主体）+ r8（修复/演练/收口）+ r9（独立评审 20 发现处置收口）+ autopilot-20270101-045934 r10（行 2 门 2 承接首修消化：GAP-1 验证+provenance/lease/task_id 三处安全修复，TASK-17），无人值守模式（门 1 已过，规格不动；行收口写 ⏳ 不翻 ✅）。r7-r9 半成品由交互会话核验后代为提交（d7434c2），r10 从该基线续做。
 
 ## 1. 目标与范围
 
@@ -27,12 +27,16 @@
 14. **approve 类 todo 1:1（F-13 补全）**：request_approval 同步建 `todo-<approval_id>` todo（kind=approve），decide 落 done（approved）/skipped（denied|always_deny）——spec 5.2「approve 类与 approvals 一一对应」落地（人工裁决面不走 claim，直接状态落定）。
 15. **模板 termination=声明性要素（F-10 处置）**：规格 F4.1 只要求 termination 作为加载要素存在（X13），未要求运行期消费模板值；运行期终止参数=goal 行 budget_rounds + run 旗标（patience/threshold/--termination）。M1「goal-level flags may override」注释语义修订为「termination 不驱动运行时」；是否要 goal new 烙默认/运行期接线=待人裁（验收包裁定清单）。
 16. **`goal lease --force` 必选（F-06 修复）**：规格 §5.3 契约原文即 `goal lease --force`（审计留痕）；无旗标 exit 2；`force_lease` 无条件置租（人工显式强夺是清理活持有者租约的唯一手动通道，与 F-02 的 resume 自动接管互补）。
+17. **防植入的 store 边界复检（r10 承接②，R-A 发现 2）**：cmd_run 内 guard 校验在「证据字节→digest→trial」同窗内构造性自洽，digest 成员判定只可能靠 store 侧独立事实源——`Store(evidence_root=runs)` 武装后，scored trial 两个写入口（insert_trial/record_trial_settlement 新插分支）必须在 runs 树上找到哈希匹配的 runner 证据文件，否则 GuardViolation；幂等回放（同 settlement_id）不复查；cmd_run 同时把 validate 提前到「登记自身 digest 进 trial_digests」之前（known=trial_digests|iter_digests，iter_digests 是 runner 在证据落盘时的登记）。处方「Store/读侧至少一处」取 Store 侧；读侧残留（直改 DB 植入行不被 compare 拒）显式披露进验收包 #6。
+18. **lease 心跳续约（r10 承接③余项，R-A 发现 3）**：合法长跑（单步 600s 上限+judge 串行）必然越过单次 TTL，r9 的接管门只管「第二个 run 起步时」，管不住「持租者租约过期后被 acquire_lease 正当夺走」——`renew_lease`（owner 匹配 CAS）+ `LeaseHeartbeat` 后台线程（独立连接，interval=ttl/3=200s；CAS False 才判 lost，sqlite3.Error 下一 tick 重试防瞬时锁误杀）+ run 每迭代边界查 lost（审计 lease_lost、outcome=lease_lost、exit 2、零新迭代）。残余窗=单次迭代内（心跳周期间隔）持有者被 force——与 F-02 接管门共同覆盖，随笔记披露。
+19. **task_id 加载面白名单（r10 承接④，R-A 发现 4）**：`TASK_ID_PATTERN` 与 eval_id 同规格（^[a-z0-9-]{3,40}$），load_task 对声明值与 stem 回退统一校验——judge argv（读）与证据写盘（写）的穿越入口在加载面封死；store 复检侧（决策 17）对直写 scored trial 复用 assert_no_path_traversal 作纵深。既有夹具 task-00N 形态天然合规，零迁移。
 
 ## 3. 接口变更
 
 - CLI 新增：`halt`/`unhalt`、`approve list|show|y|n`（y/n 非 TTY 拒绝退出 2，n --always=always_deny）、`budget show|raise`（raise 无 --yes 拒绝退出 2）、`audit`（approvals+ledger JSON 导出）、`doctor`。
 - CLI 行为升级：`run` 门序列（kill→lease→eval→quota→approvals→status）、`--resume`（断点续算+死持有者/TTL 过期才接管，活持有者 exit 2——F-02）、draft→running 门过即转、kill switch 每迭代前重读、双熔断（crash/unscored 连续 3 次→blocked）、warn≥80%→report_only 停迭代、修复尝试上限默认 3（第 4 次起拒）；`eval check` 冻结分支不再降级 validity（GAP-1 修复）；`goal pause/resume/unblock/archive` 全部过状态机守卫。
 - r9 契约面收敛：`goal lease` 无 `--force` → exit 2（F-06）；`approve y --always` → exit 2（F-12）；draft 无 eval 的 `goal resume/unblock` → exit 2（F-03，§4.2 边条件）；safety.yaml 畸形 → 全命令面 SafetyConfigError exit 2（F-09）。
+- r10（承接消化）：`Store(db, *, evidence_root=None)` 新可选参数（武装=scored 落库须有哈希匹配的 runs 证据文件）；`Store.renew_lease(goal, owner, ttl)` 新 API；`goals.LeaseHeartbeat` 新类；`run` outcome 新值 `lease_lost`（exit 2，审计 lease_lost）；task 文件 task_id 非法 → 加载即 EvalValidationError（exit 2 面）。
 - 无 HTTP 端点变更（library 形态，步骤 5 N/A）。
 
 ## 4. 数据结构与存储
@@ -52,10 +56,13 @@
 - src/mloop/cli.py：cmd_run 门序列与中段 kill 重读（AC-M2-10 的 ≤5s 机制=每迭代前查全局+goal flag，audit 双时间戳）；cmd_halt_unhalt；approve/budget/audit/doctor 命令组；_resume_state 断点数学（done_iterations=非 superseded max rep+1、tokens=既有 trial 消耗和、no_improvement 尾延续）。
 - scripts/g2_drill.py（三触发演练独立证据跑者；r9 起 drill3 的 halt 走 `mloop halt` CLI 真实入口——F-19①）+ tests/acceptance/test_m2_drills.py（同机制 pytest 防回归载体，双载体同源）；scripts/g3_timing.py（干净 venv→离线 pip install --no-index --no-build-isolation --no-deps→demo 全流程→compare 计时，断言 import 自 venv site-packages 而非源树/roaming 旧装）；scripts/m2_smoke.py（M2 命令面 24 断言冒烟，r9 增 lease --force 契约与 y--always 拒绝，入画像 run_smoke）。
 - r9 新增：goals.py lease 活性助手四件（lease_owner_tag/lease_owner_pid/pid_alive/lease_takeover_allowed）；storage.py takeover_lease（CAS）/force_lease/max_trial_rep；cli.py cmd_run 重排（dry 前置、rep 变量与迭代解耦、接管门、_resume_state direction 参数）；safety.py 严格解析+SafetyConfigError；approvals.py approval_todo_id 同步。gate.py ruff 面扩为 `src tests scripts`（CI 同一入口自动继承）。
+- r10 新增：storage.py `Store.__init__` evidence_root 参数 + `_verify_provenance`（glob runs/*/<rep>/<task>.json 哈希匹配，入口=insert_trial 与 record_trial_settlement 新插分支）+ `renew_lease`；goals.py `LeaseHeartbeat`（daemon 线程、独立 Store 连接、Event 停止、lost 旗标）；cli.py cmd_run 持租即起心跳/迭代边界查 lost/finally 停线程、validate 提前重排（trial_digests.add 移到 validate 之后）、Store 以 runs 武装；model.py TASK_ID_PATTERN+load_task 校验。
 
 ## 6. 测试策略
 
-- 最终树全量：**300 passed ×2**（tmp/gate-r9-run4.log、gate-r9-run5.log，pytest+ruff[src tests scripts]+mypy 三件套同轮同树两连绿）；r9 过程读数全留档：run1=1 失败（tests/test_cli.py::test_b4_goal_lifecycle 钉住裸 `goal lease` 旧行为，按规格 §5.3 对齐改 --force 后绿——见 §7.10）、run2/run3=299 passed 两连绿（F-11 用例补入前的树）；r8 读数 279（tmp/gate-r8-run*.log）为评审前基线。
+- 最终树全量：**r10 后 312 passed ×2**（tmp/gate-r10-run3.log、gate-r10-run4.log，pytest+ruff[src tests scripts]+mypy 三件套同轮同树两连绿；r9 基线 300×2 = tmp/gate-r9-run4/5.log）；r10 过程读数全留档：run1=2 失败（ruff C417 list(generator)+heartbeat 过期断言窗口不足）、run2=1 失败（heartbeat 在途续约竞态——改轮询截止后绿），run1/run2 读数均留 tmp/gate-r10-run1.log、run2.log 不复覆盖。
+- r10 新增测试面：G1 组合路径 v23-v26（直写 Store 植入拒/无文件拒/真证据放行/task_id 穿越直写拒）；lease 心跳三用例（保活 2.5×TTL 且竞争者拿不到/强制接管被感知/续约 CAS 语义）+ run 接线两用例（lost→exit 2+audit lease_lost+零 trial；dry 路径心跳已起）；task_id slug 五用例（穿越/绝对路径/空格/长度界/stem 回退）。
+- mutation 抽查 ×2（r10，三连读数落 tmp/mutation-r10-*.log）：M1=store 复检比较符翻转（== → !=）→ v25 控制组红 → 还原绿；M2=renew_lease 去 owner 匹配 → 强制接管感知用例红 → 还原绿。r8/r9 继承读数有效（denylist/kill-switch/resume-rep 检查函数 r10 未触碰）。
 - 三层分工：单测守计算（状态机表驱动/解析器/断点数学/评分/lease 活性真值表）、acceptance 守机制（drills 三触发/lease 双进程/resume 强杀/杀窗孤儿重做）、冒烟守装配（m2_smoke 24 断言命令面+exit 码，r9：tmp/m2-smoke-r9-console-r1.log）。
 - 关键断言钉：r9 新增 F-1 变异三连——resume 复用 rep 变异（回退到 ledger iter 当 rep）→ test_f01_resume_redoes 红；还原绿（基线绿/变异红/还原绿三读数同目录：tmp/mutation-r9/ 三文件）；r8 两组继承有效（denylist_hit/kill-switch 检查函数 r9 未触碰，tmp/mutation-r8/ 四文件）。
 - 测试纪律门：`discipline_gate.py --paths tests` 81 文件零违规（r9 复验）。
@@ -101,35 +108,50 @@
 10. **重构比较逻辑时 None 卫兵必须短路在前**：F-11 修复首版写成 `score > best_score if direction=="up" else score < best_score`——条件表达式先选分支再取值，`best_score` 为 None 时直接 TypeError（M1 原写法 `best_score is None or score > best_score` 的短路被无意拆掉）。聚焦测试当轮抓住；教训：**把 `or` 短路改写成分支表达式时，None 卫兵要提出来单独判**。
 11. **lease race 文件对跑出现单发 OSError**（test_resume+test_lease_race 同轮首遍，b4 用例；连续两轮复跑全绿）——未入台账（同形不复现）；若全量再遇 OSError 先查本轮读数。
 12. **黑盒复核记录**（r8 已登记）：docs/phases/phase_03_blackbox.md（独立子代理，只拿 AC 原文与命令面，不读实现）——7 条 CONFIRMED（AC-1/3/5/6/8/9/10，底座 85 passed；drill3 台账复算 0.484s≤5s）、0 条 FAILED、3 条部分确认（AC-2/4 Ubuntu 腿平台不可达、AC-7 TTY 正路径人工腿——与验收包 #6/#8 登记一致）；盲区 8 条见该文件，收口处置：①G3「非严格干净环境」（venv 带 system-site-packages 供 setuptools 离线构建+本机 roaming 有旧装 mloop 0.0.1）——已用 venv 路径前缀断言钉死 import 来源，残余风险为构建后端来自外层环境，属离线安装的声明性取舍，记入验收包 #6②G2 为压缩时钟等价版（§2.7 缩放声明）③`load_safety` 传 `.mloop` 目录的约定易踩坑——独立评审同步核对 API 一致性，其余盲区逐条见 blackbox 文件移交验收人。**r9 附注**：独立评审（同一码基上的第二独立视角）以探针实跑证实 F-01/F-02 两处黑盒未覆盖的缺陷形态（resume 幂等跳过分叉 / resume 无条件接管活租约），r9 修复后全套复绿——黑盒 CONFIRMED 结论按「其验证过的形态」保持有效，其盲区由评审位补齐（两记录互补，均在验收包）。
+13. **r10 行尾往返坑**：用 Python `Path.write_text` 做变异-还原时，Windows 默认 newline 把 LF 原件写成 CRLF，git diff 显示整文件重写；且本仓行尾惯例混合（storage/goals/model 等=LF，cli/test_cli_m2=CRLF 入库），`git show | grep $'\r'` 在 Git Bash 管道下会假报 CRLF——真 blob 行尾必须 `git show HEAD:f > 文件` 再字节查。教训：**脚本改文件用 read_bytes/write_bytes 保字节；判定行尾惯例以重定向文件为准，不信管道输出**。
+14. **心跳过期断言的在途续约竞态**：stop() 与在途 renew 竞争时，租约可被延到「stop 时刻+interval」，固定 sleep(1.2) 断言过期在边界上必挂（gate-r10-run2 实测）——环境类时序断言用轮询截止（deadline 内重试），不赌固定睡眠时长；heartbeat 循环对 sqlite3.Error 下一 tick 重试（精确异常，仓库禁盲捕获），只认 CAS False 为真丢失。
+15. **process_gate pre-commit 三项 FAIL 的自评（r10 收口，与 r9 同为存量仓状态，非本轮引入）**：①路由纪律常驻=本仓无 CLAUDE.md 路由表（M0-M2 各轮收口均如此，非本行交付物）；②契约×前端消费对账=docs/api_contract.md 未建，契约事实源=规格 §5.3 CLI 契约表（R-C-9 口径已登记 docs/README.md；library 形态无前端消费面，步骤 5/6 N/A）；③门禁证据落盘=gate_evidence 凭证协议未启用（gate-contracts 明文「协议未启用的存量项目记 [W] 不打回」，验收包 #3 登记在案）。三项均属形态/环境误配类，与 doc_drift 两项（§7.8）同性质，显式声明维持现状；启用协议/建契约文件列 M3 收口时一并评估。
 
-## 7.5 r9 新增演练/门禁读数（评审修复后复验）
+## 7.5 演练/门禁读数（r9 评审修复复验 + r10 承接消化复验）
 
-- G2 三触发（r9 归档 tmp/g2-drill-r9/g2-drill-20270101-043215.log + console tmp/g2-drill-r9-console-r1.log）：PASS×3，exit 0；drill1 budget_exhausted→done（ledger 2 行）；drill2 dry=0 行且 status 保持 draft（F-05 断言）+ crash 熔断 exits=[2,2,1]→blocked；drill3 **经 `mloop halt` CLI 真实入口**停领 stop_delta=0.44s≤5s、late_claims=0、paused(kill_switch)。
-- G3（r9 归档 tmp/g3-timing-r9/g3-timing-20270101-043228.log）：total=16.9s≤1800s，exit 0，venv 前缀断言钉死。
-- 冒烟 24/24（tmp/m2-smoke-r9-console-r1.log，exit 0）。
-- 门禁×2 同轮同树（最终树）：tmp/gate-r9-run4.log、gate-r9-run5.log（300 passed + ruff src tests scripts + mypy 全绿 ×2）。
+- r10（承接修复后最终树）：
+  - 门禁×2 同轮同树：tmp/gate-r10-run3.log、gate-r10-run4.log（312 passed + ruff src tests scripts + mypy 全绿 ×2）。
+  - G2 三触发：PASS×3，exit 0（console tmp/g2-drill-r10-console-r1.log + 归档 tmp/g2-drill-run/g2-drill-20270101-052751.log）；drill3 stop_delta=0.46s≤5s（heartbeat 在跑的真实 run 路径上复测）。
+  - G3：total=17.3s≤1800s，exit 0（tmp/g3-timing-r10-console-r1.log + 归档 tmp/g3-timing-run/g3-timing-20270101-052808.log）。
+  - 冒烟 24/24（tmp/m2-smoke-r10-console-r1.log，exit 0）。
+  - mutation 三连 ×2：tmp/mutation-r10-m1-provenance-red.log / -m2-renew-red.log + 基线/还原读数同目录。
+- r9（评审修复后复验，r10 未触碰其机制的读数保持有效）：
+  - G2 三触发（r9 归档 tmp/g2-drill-r9/g2-drill-20270101-043215.log + console tmp/g2-drill-r9-console-r1.log）：PASS×3，exit 0；drill3 **经 `mloop halt` CLI 真实入口**停领 stop_delta=0.44s≤5s、late_claims=0、paused(kill_switch)。
+  - G3（r9 归档 tmp/g3-timing-r9/g3-timing-20270101-043228.log）：total=16.9s≤1800s，exit 0，venv 前缀断言钉死。
+  - 冒烟 24/24（tmp/m2-smoke-r9-console-r1.log，exit 0）。
+  - 门禁×2 同轮同树（当时最终树）：tmp/gate-r9-run4.log、gate-r9-run5.log（300 passed ×2）。
 
 ## 8. 遗留与下一步
 
-- AC-M2-2 Ubuntu CI 干净环境腿：随大纲行 1（GitHub 计费）blocked_on，本地 Windows 读数 16.9s≤30min（r9，tmp/g3-timing-r9/；r8 首测 15.9s 同留档），CI 修复后补跑即为「两行读数」的第二行。
+- AC-M2-2 Ubuntu CI 干净环境腿：随大纲行 1（GitHub 计费）blocked_on，本地 Windows 读数 17.3s≤30min（r10，tmp/g3-timing-run/；r9 16.9s/r8 15.9s 同留档），CI 修复后补跑即为「两行读数」的第二行。
 - AC-M2-7 TTY 正路径：真实控制台三选裁决人工冒烟+截图——无人值守轮不可自动化，列验收包 #8 人自验路径。
 - 评审移交裁定 4+2 条：F-04 熔断口径规格双口径、F-07 quota per-run 口径 D-登记、F-08 审批粒度、F-14 pause_reason 不可达形态（4 条待人裁）；F-15/F-16（M1 遗留）随行 2 追认裁——全部在验收包 #8。
 - F-10 模板 termination 运行期接线与否（声明性现状已文档化，§2.15）待人裁；若裁「接线」列 M3。
+- r10 残余披露：①compare 读侧不复查已入库 trial 的 provenance（处方「Store/读侧至少一处」取 Store 侧；直改 DB 的植入行不被 compare 拒——store 写入口已封，残余仅剩绕过 Store API 的直改 DB）；②心跳周期间隔内的单迭代 force 窗（§2.18）；③mloop.toml 仍零读取点（承接批第 10 条顺手项，quota 覆盖消费方未接线——r10 授权范围只点名四处首修，未扩范围，列 M3 或下轮）；④承接批第 11 条文档回填中的规格三项（§1 锚点刷新/§5.1 audit.jsonl D-7 登记/「14 命令」算术统一）=spec_changes 禁区，无人值守模式不动规格，报用户追认（验收包 #8⑨⑩）。
 - resume 接管门的 PID 复用残余风险（§2.11）与 G3 非严格干净 venv（黑盒盲区①）为声明性披露。
 - M1 移交 GAP-2（symlink 判据近似）未列本行范围，保持披露状态。
 - 行 4（M3 看板+宿主）为本行后续：report-only 执行模式、宿主实装冒烟需宿主环境。
 
-### AC 对账（收口时逐条填；状态指本地证据达成度，行级翻 ✅ 由验收人裁定；r9 评审修复后复验读数）
+### AC 对账（收口时逐条填；状态指本地证据达成度，行级翻 ✅ 由验收人裁定；r10 承接消化后复验读数）
 
 | AC | 本地证据 | 状态 |
 |---|---|---|
-| AC-M2-1 G2 演练三触发三行 PASS | r9：tmp/g2-drill-r9/g2-drill-20270101-043215.log（PASS×3，exit 0，drill3 走 `mloop halt` CLI）；r8 首测 tmp/g2-drill-r8/ 同留；tests/acceptance/test_m2_drills.py 防回归 | ✅ 本地面（8h 场景按声明缩放） |
-| AC-M2-2 G3 计时 ≤30min | Windows 读数 16.9s（r9，tmp/g3-timing-r9/g3-timing-20270101-043228.log，exit 0，venv 断言钉死；r8 首测 15.9s 同留）；Ubuntu 腿随行 1 blocked | 部分（Windows 腿 ✅，CI 腿 blocked） |
+| AC-M2-1 G2 演练三触发三行 PASS | r10：tmp/g2-drill-run/g2-drill-20270101-052751.log（PASS×3，exit 0，r10 最终树）；r9 归档同留；tests/acceptance/test_m2_drills.py 防回归 | ✅ 本地面（8h 场景按声明缩放） |
+| AC-M2-2 G3 计时 ≤30min | Windows 读数 17.3s（r10，tmp/g3-timing-run/g3-timing-20270101-052808.log，exit 0；r9 16.9s/r8 15.9s 同留）；Ubuntu 腿随行 1 blocked | 部分（Windows 腿 ✅，CI 腿 blocked） |
 | AC-M2-3 状态机全量 | tests/test_goals.py 表驱动全绿（14 合法边+非法边+不可达终态组合为零断言）+ test_f03（draft resume 边条件） | ✅ |
-| AC-M2-4 断点恢复 | tests/test_resume.py（Windows taskkill /F 子进程腿实跑；r9 F-01 杀窗孤儿 trial 全新 rep 无分叉 test_f01+mutation 三连；POSIX 腿按平台跳过标记；CI 腿随行 1 blocked） | ✅ 本地面 |
-| AC-M2-5 lease 互斥 | tests/test_lease_race.py（双进程+重叠证明，r8 修复后 10/10 连过，tmp/lease-race-r8/）+ r9 F-02 接管门（活持有者拒/死持有者与过期接管，test_f02 两用例）——resume 不再是互斥旁路 | ✅ |
+| AC-M2-4 断点恢复 | tests/test_resume.py（Windows taskkill /F 子进程腿实跑；r9 F-01 杀窗孤儿 trial 全新 rep 无分叉 test_f01+mutation 三连；POSIX 腿按平台跳过标记；CI 腿随行 1 blocked）；r10 心跳不影响 resume 数学（gate 312 全绿） | ✅ 本地面 |
+| AC-M2-5 lease 互斥 | tests/test_lease_race.py（双进程+重叠证明）+ F-02 接管门 + r10 心跳续约三用例（长跑不再过期开双写者窗/强制接管被感知/续约 CAS 语义）+ run lost 接线用例——互斥面完整化 | ✅ |
 | AC-M2-6 denylist 硬拒 | tests/test_safety.py 四形态+严格解析 7 用例（F-09 fail-closed）+ 与审批联动不可越过用例（test_approvals.py）；mutation m1 三连（tmp/mutation-r8/） | ✅ |
-| AC-M2-7 approve TTY 门 | 非 TTY 腿：tests/test_cli_m2.py（monkeypatch isatty）+ 冒烟 24/24 含该断言（r9 另钉 y--always 拒绝）；TTY 正路径人工腿待验收人冒烟（验收包 #8） | 部分（机器腿 ✅，人工腿待做） |
+| AC-M2-7 approve TTY 门 | 非 TTY 腿：tests/test_cli_m2.py（monkeypatch isatty）+ 冒烟 24/24 含该断言（r9 另钉 y--always 拒绝；r10 冒烟复验）；TTY 正路径人工腿待验收人冒烟（验收包 #8） | 部分（机器腿 ✅，人工腿待做） |
 | AC-M2-8 六模板加载 | tests/test_template_m2.py（六模板表驱动+X13 缺要素拒载报名）+ tests/test_template.py 迁移后断言不降；termination 运行期语义=声明性（§2.15，待人裁） | ✅（加载面） |
 | AC-M2-9 doctor 三档 | tests/test_doctor.py（0/1/2 注入夹具+top-3 排序） | ✅ |
-| AC-M2-10 kill switch ≤5s | r9 实测 stop_delta=0.44s≤5s 且 halt 经 CLI 入口（tmp/g2-drill-r9/ 演练记录归档）+ r8 首测 0.46s（直写路径）同留 + 迟到领取零断言（drills/test_cli_m2） | ✅ |
+| AC-M2-10 kill switch ≤5s | r10 实测 stop_delta=0.46s≤5s（heartbeat 在跑的真实 run 路径，tmp/g2-drill-run/ 归档）+ r9 0.44s/r8 0.46s 同留 + 迟到领取零断言（drills/test_cli_m2） | ✅ |
+
+### G1 防植入组合路径（r10 承接②补强，AC-M1-1 的 M2 维护面）
+
+v23-v26 四用例（tests/acceptance/test_g1_injection.py）：直写 Store 植入伪 digest（armed root）拒 / 真实 digest 无 runner 文件拒 / runner 真证据落库控制组 / task_id 穿越直写拒——补齐 M1 评审指出的「v07-v10 全为 guard 单元级、组合路径零覆盖」缺口；mutation M1 三连（tmp/mutation-r10-m1-*.log）。

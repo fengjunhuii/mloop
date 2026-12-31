@@ -1,5 +1,7 @@
 """TASK-8 B1: Eval/Task/Criterion models with 6.1 validation rules."""
 
+import json
+
 import pytest
 
 from helpers_evals import make_eval_dir
@@ -90,3 +92,35 @@ def test_b1_trial_record_outcome_discipline() -> None:
         "unscored",
     }
     assert issubclass(EvalValidationError, MLoopError)
+
+
+# --- R-A finding 4 (M2 first fix): task_id is slug-validated at load time so
+# an adopted third-party task file cannot drive judge argv or evidence paths
+# out of .mloop by traversal.
+def test_task_id_traversal_refused(tmp_path) -> None:
+    eval_root = make_eval_dir(tmp_path)
+    evil = eval_root / "tasks" / "task-099.json"
+    evil.write_text(
+        json.dumps({"task_id": "../../evals/demo-fix/eval", "title": "x", "cases": []}),
+        encoding="utf-8",
+    )
+    with pytest.raises(EvalValidationError, match=r"task_id .* must match"):
+        load_task(evil)
+
+
+def test_task_id_absolute_and_special_chars_refused(tmp_path) -> None:
+    eval_root = make_eval_dir(tmp_path)
+    for bad in ("C:\\Users\\evil", "task with space", "ab", "a" * 41):
+        task_file = eval_root / "tasks" / "task-098.json"
+        task_file.write_text(
+            json.dumps({"task_id": bad, "title": "x", "cases": []}), encoding="utf-8"
+        )
+        with pytest.raises(EvalValidationError, match=r"task_id .* must match"):
+            load_task(task_file)
+
+
+def test_task_id_slug_fallback_stem_accepted(tmp_path) -> None:
+    eval_root = make_eval_dir(tmp_path)
+    task_file = eval_root / "tasks" / "task-097.json"
+    task_file.write_text(json.dumps({"title": "stem fallback", "cases": []}), encoding="utf-8")
+    assert load_task(task_file).task_id == "task-097"

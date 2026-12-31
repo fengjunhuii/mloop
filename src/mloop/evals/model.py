@@ -20,6 +20,7 @@ from pathlib import Path
 from mloop.errors import MLoopError
 
 EVAL_ID_PATTERN = re.compile(r"^[a-z0-9-]{3,40}$")
+TASK_ID_PATTERN = re.compile(r"^[a-z0-9-]{3,40}$")
 SIGNAL_TYPES = ("tests", "metric", "scalar", "rubric", "claims")
 VALIDITIES = ("draft", "valid", "frozen", "invalid")
 
@@ -177,7 +178,14 @@ def load_task(task_file: Path) -> Task:
     data = json.loads(task_file.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise EvalValidationError(f"task file {task_file.name} is not a JSON object")
-    task_id = data.get("task_id") or task_file.stem
+    task_id = str(data.get("task_id") or task_file.stem)
+    # R-A finding 4 (M2 first fix): task_id feeds judge argv and the evidence
+    # write path - an unsanitized id from an adopted third-party eval package
+    # could traverse out of .mloop. Same slug whitelist as eval_id.
+    if not TASK_ID_PATTERN.match(task_id):
+        raise EvalValidationError(
+            f"task_id {task_id!r} must match ^[a-z0-9-]{{3,40}}$"
+        )
     return Task(
         task_id=str(task_id),
         title=str(data.get("title", "")),

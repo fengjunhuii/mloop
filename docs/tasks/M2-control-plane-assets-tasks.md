@@ -214,9 +214,17 @@ NEW scripts/g2_drill.py             NEW scripts/g3_timing.py
 - **G 验证**：Windows 读数落盘；脚本退出码 0（≤30min）。
 - **H 阻塞**：Ubuntu CI 腿随行 1。
 
-## TASK-16: 阶段收口【状态：完成（r9——评审修复收口：门禁×2/冒烟/独立评审+黑盒处置/验收包/ROADMAP ⏳/白名单提交）】
+## TASK-16: 阶段收口【状态：完成（r9——评审修复收口：门禁×2/冒烟/独立评审+黑盒处置/验收包；提交由交互会话代落=d7434c2）】
 
 - 门禁×2（同轮同树）、冒烟（run_smoke 升级为 M2 命令面实跑）、mutation 抽查 ≥2 关键断言（denylist 恒真变异/kill-switch 恒假变异，三连读数落 tmp/mutation-r7/）、阶段笔记八节（docs/phases/phase_03_notes.md）、验收包 9 项路径清单（docs/phases/phase_03_package.md）、ROADMAP 行 3 回写 ⏳+证据+SHA+摘「←当前」（不翻 ✅）、白名单提交。
+
+## TASK-17: 行 2 门 2 承接首修消化（r10，autopilot-20270101-045934）【状态：完成（门禁×2 连绿 312 passed；冒烟 24/24；G2 三 PASS stop_delta=0.46s；G3 17.3s；mutation×2 三连读数 tmp/mutation-r10-*.log）】
+
+- **① GAP-1 验证**（r7 已实现，r10 复验）：tests/test_cli_m2.py gap1 三用例 3 passed（frozen check 不降级/篡改后 invalid/draft 路径不变）。
+- **② 防植入自证空转修复**（承接 2，R-A 发现 2）：storage.py `Store(evidence_root=…)` 武装 store 边界独立复检——scored trial 落库前必须在 runs 树上找到哈希匹配的 runner 证据文件（insert_trial 与 record_trial_settlement 两个写入口，幂等回放不复查）；cmd_run 以 `runs` 武装传入；cmd_run 内 validate 提前（known 集合=trial_digests|iter_digests，先验后登记自身 digest，消灭 add-then-validate 自证）；G1 组合路径 v23-v26 四用例（直写 Store 植入伪 digest 拒/有 digest 无文件拒/runner 真证据放行控制组/task_id 穿越直写拒）。mutation M1：比较符翻转→控制组红→还原绿（tmp/mutation-r10-m1-*.log）。
+- **③ lease 续约修复**（承接 3 余项，R-A 发现 3；F-02/F-06 已由 r9 修）：storage.py `renew_lease`（owner 匹配 CAS 续约）；goals.py `LeaseHeartbeat`（独立连接后台线程，interval=ttl/3，CAS False 才判 lost、sqlite3.Error 下一 tick 重试）；cli.py cmd_run 持租即起心跳、每迭代边界查 lost→审计 lease_lost→outcome=lease_lost 退出码 2、finally 停线程；合法长跑（judge 串行>TTL）不再开双写者窗。mutation M2：renew 去 owner 匹配→forced-takeover 用例红→还原绿（tmp/mutation-r10-m2-*.log）。用例：续约保活 2.5×TTL+竞争者拿不到/强制接管被感知/续约 CAS 语义/run lost 接线（exit 2+audit+零 trial）。
+- **④ task_id 路径穿越修复**（承接 4，R-A 发现 4）：model.py `TASK_ID_PATTERN`（与 eval_id 同规格 ^[a-z0-9-]{3,40}$），load_task 对声明值与 stem 回退都校验，违规 EvalValidationError；judge argv 与证据写盘路径的穿越入口在加载面封死；用例：穿越/绝对路径/特殊字符/长度界/stem 回退；store 复检侧对直写 scored trial 复用 assert_no_path_traversal（v26）。
+- 验证读数（r10，最终树）：`python scripts/gate.py` ×2 连绿（tmp/gate-r10-run3.log、gate-r10-run4.log，312 passed+ruff[src tests scripts]+mypy）；过程读数留档 run1=2 失败（ruff C417+heartbeat 测试在途续约竞态——修正后绿）、run2=311 passed 1 失败（heartbeat 过期断言窗口不足，改轮询截止）；discipline_gate 81 文件零违规；doc_drift 两项形态误配维持笔记 §7.8 缓办声明；冒烟 24/24（tmp/m2-smoke-r10-console-r1.log）；G2 三 PASS（tmp/g2-drill-r10-console-r1.log+归档 tmp/g2-drill-run/g2-drill-20270101-052751.log）；G3 17.3s（tmp/g3-timing-r10-console-r1.log+归档 tmp/g3-timing-run/g3-timing-20270101-052808.log）。
 
 ## 覆盖对账
 
@@ -226,10 +234,10 @@ ITEM 18/18 全落 TASK（ITEM-3/5→T3/T4 同文件；ITEM-17→T10）。TASK �
 
 > 优先级规则：【首修】=本行收口前必做（安全/契约正确性）；【顺手】=行内顺手项；【缓办】=登记去 M3 或报用户；【待裁定】=M2 收口时报用户。
 
-1. 【首修】（=ITEM-1/TASK-1，已实现待验证）GAP-1：frozen eval check 静默降级 valid（cli.py:187-190）。
-2. 【首修】防植入校验自证空转：cli.py:547 先 `trial_digests.add(digest)` 再调 validate_trial_provenance(559)，guard.py:83「非 runner 产出」分支真实路径恒假；`Store.insert_trial`/`record_trial_settlement` 与 compare 读侧均无复检。修法：校验提前（用不含本 trial 的已知集合）+ Store/读侧至少一处独立复检 + 组合路径测试（绕过 cmd_run 直写 Store 植入伪 digest 必被拒）。R-A 发现 2。
-3. 【首修】lease 续约与强制接管审计失真：TTL=600s 无续约（storage.py 无 renew/heartbeat），合法长跑必然过期形成双写者；cli.py:322-327 强制接管复用过期 CAS 谓词、失败也写 `lease_force` 审计行返回 0；规格 §5.3 的 `--force` 旗标未消费。修法：heartbeat/续约 + 接管结果如实入 audit + 补 --force 旗标 + 双进程并发用例覆盖长跑续约。R-A 发现 3 + R-C-5。
-4. 【首修】task_id 路径穿越：model.py:180 task_id 未净化进 judge argv 与证据写盘路径；eval adopt 第三方包即写穿。修法：task_id 收敛为 slug 白名单校验（与 eval_id 同规格）+ 既有 traversal 断言工具复用。R-A 发现 4。
+1. 【首修·r10 已验证】（=ITEM-1/TASK-1）GAP-1：frozen eval check 静默降级 valid——r7 实现，r10 复验 gap1 三用例绿。
+2. 【首修·r10 已修】防植入校验自证空转：store 边界独立复检（evidence_root 武装）+ cmd_run 校验提前 + G1 组合路径 v23-v26（TASK-17②）。compare 读侧未另加复检（处方「Store/读侧至少一处」取 Store 侧；读侧残留=直改 DB 的已植入行不被 compare 拒——记验收包披露）。
+3. 【首修·r10 已修】lease 续约与强制接管审计失真：renew_lease+LeaseHeartbeat+run lost 接线（TASK-17③）；审计失真与 --force 旗标已由 r9 F-02/F-06 修；长跑续约由心跳用例覆盖，双进程 race 用例既有。
+4. 【首修·r10 已修】task_id 路径穿越：TASK_ID_PATTERN 加载面白名单 + store 复检侧 traversal 断言（TASK-17④）。
 5. 【顺手】judge 执行 agent 代码的防作弊盲区（demo judge exec_module 工作区文件，恒真 __eq__ 即满分）：M2 最小处置=文档化 adopt 政策（第三方判据须声明执行语义）+ g2/g3 演练不变；judge 沙箱化设计列 M3（R-A 发现 5，设计级）。
 6. 【顺手】F1.7 接线：compaction.py 零调用点（loop.py 无 compact），长循环永不压缩；且 _summarize 丢 middle 段工具结果（只取 TextPart）。修法：AgentLoop/cmd_run 接阈值压缩 + 摘要含工具结果占位。R-C-4/R-A-18。
 7. 【顺手】wrapup 轮 ModelCallError 未捕获（裸 traceback 退 1、无 crash 台账行）vs 口径「crash 退 2 记台账」。R-A-6。

@@ -19,6 +19,7 @@ from mloop.evals.guard import (
     LEDGER_DECISIONS,
     GuardViolation,
     assert_no_path_traversal,
+    digest_file,
     sanitize_line_value,
     validate_ledger_row,
 )
@@ -110,10 +111,17 @@ class StorageError(Exception):
 
 
 class Store:
-    """One SQLite file, one connection; use Store(db_path) per process."""
+    """One SQLite file, one connection; use Store(db_path) per process.
 
-    def __init__(self, db_path: Path | str) -> None:
+    ``evidence_root`` arms the strict anti-implant recheck: scored trials may
+    only settle when a runner-written evidence file under the runs tree hashes
+    to their digest. Production run/compare paths pass ``<mloop>/runs``; plain
+    ``Store(db)`` keeps the legacy lax semantics (unit-level fixtures).
+    """
+
+    def __init__(self, db_path: Path | str, *, evidence_root: Path | None = None) -> None:
         self.db_path = Path(db_path)
+        self.evidence_root = Path(evidence_root) if evidence_root is not None else None
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(str(self.db_path), isolation_level=None)
         self._conn.row_factory = sqlite3.Row
@@ -235,6 +243,24 @@ class Store:
                 """UPDATE goals SET lease_owner=NULL, lease_until=NULL, updated_at=?
                    WHERE goal_id=? AND lease_owner=?""",
                 (int(time.time()), goal_id, owner),
+            )
+            return cursor.rowcount == 1
+
+    def renew_lease(self, goal_id: str, owner: str, ttl_seconds: int = 600) -> bool:
+        """Heartbeat: extend the lease while this owner still holds it (X10).
+
+        Owner-matched CAS: returns False once anybody else holds the lease
+        (expired-and-retaken, or force-taken) - the caller must stop claiming
+        new iterations. Renewal while unchallenged succeeds even past the old
+        deadline, which is what keeps a legal long run (judge serial > TTL)
+        from opening a dual-writer window.
+        """
+        now = int(time.time())
+        with self._transaction():
+            cursor = self._conn.execute(
+                """UPDATE goals SET lease_until=?, updated_at=?
+                   WHERE goal_id=? AND lease_owner=?""",
+                (now + ttl_seconds, now, goal_id, owner),
             )
             return cursor.rowcount == 1
 
@@ -428,9 +454,30 @@ class Store:
 
     # ------------------------------------------------------------------ trials
 
+    def _verify_provenance(self, trial: TrialRecord) -> None:
+        """R-A finding 2 (M2 first fix): independent store-boundary recheck.
+
+        A scored trial must cite an evidence file the runner actually wrote
+        under the runs tree (any goal dir, matching rep/task cell) that hashes
+        to its digest. Direct Store writes carrying a planted digest are
+        refused here - the cmd_run guard validation alone is self-fulfilling.
+        """
+        if trial.outcome != TrialOutcome.SCORED or self.evidence_root is None:
+            return
+        assert_no_path_traversal(trial.task_id)
+        assert trial.evidence_digest is not None
+        for candidate in sorted(self.evidence_root.glob(f"*/{trial.rep}/{trial.task_id}.json")):
+            if digest_file(candidate) == trial.evidence_digest:
+                return
+        raise GuardViolation(
+            f"planted score refused: no runner evidence file matches the digest of "
+            f"task {trial.task_id!r} rep {trial.rep}"
+        )
+
     def insert_trial(self, trial: TrialRecord) -> str:
         if trial.outcome not in TrialOutcome.ALL:
             raise StorageError(f"invalid trial outcome: {trial.outcome!r}")
+        self._verify_provenance(trial)
         values = self._trial_values(trial)
         with self._transaction():
             try:
@@ -514,6 +561,7 @@ class Store:
             ).fetchone()
             if existing is not None:
                 return existing["trial_id"], False
+            self._verify_provenance(trial)
             self._conn.execute(
                 """INSERT INTO trials (trial_id, eval_id, variant, task_id, rep, outcome,
                    score, latency_ms, tokens_in, tokens_out, superseded, evidence_digest,
