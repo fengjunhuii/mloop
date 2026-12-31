@@ -91,7 +91,7 @@ NEW assets/templates/optimize-loop/**（模板资产，随包分发）
 - **H 阻塞**：无。
 - **I 孤岛提示词**：角色=MLoop wire 层开发者。目标=按 D 新建 llm/openai.py 纯函数适配器与测试。背景=TASK-1 已有中立类型（读 src/mloop/messages.py、src/mloop/llm/types.py）。不要做=不碰 anthropic/HTTP/loop。必须先阅读=上述两个类型文件全文。改动要求=纯函数、零依赖、双向可逆。验收=test_wire_openai.py 全绿+gate PASSED。汇报=文件清单+用例数。
 
-## TASK-3: Anthropic wire 适配器【待办】
+## TASK-3: Anthropic wire 适配器【完成 2027-01-01】（gate PASSED：pytest 43 passed / ruff / mypy；B1-B6 全过 + mutation 抽查通过）
 
 - **A 背景**：Anthropic Messages 线格式适配；system 提升顶层、工具结果折叠进 user、reasoning signature 回放是与 OpenAI 形状差异最大的部分。
 - **B 验收**：B1 system→顶层 payload["system"]；B2 连续 tool 消息折叠为单条 user+tool_result 块；B3 发送前 tool_use/tool_result id 唯一性校验（重复抛 ModelCallError）；B4 max_tokens 缺省补 4096；B5 thinking/redacted_thinking 块→reasoning+reasoning_blocks 且 signature 原文回放；B6 cache_control 断点落地。
