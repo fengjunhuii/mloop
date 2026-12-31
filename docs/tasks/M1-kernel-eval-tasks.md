@@ -115,6 +115,18 @@ NEW assets/templates/optimize-loop/**（模板资产，随包分发）
 - **H 阻塞**：无。
 - **I 孤岛提示词**：角色=MLoop 测试开发者。目标=写 roundtrip 属性测试与 fake provider。背景=TASK-2/3 两适配器已在仓。不要做=不改适配器实现（发现 bug 回报不自行修）。必须先阅读=llm/openai.py 与 anthropic.py 全文。改动要求=仅新增测试与 fixture。验收=roundtrip 全绿。汇报=用例清单。
 
+## TASK-4B: LLMConfig、urllib HTTP 客户端与智谱接入【待办】（2027-01-01 增补：覆盖对账修正 ITEM-3/6 + 用户授权真实 key）
+
+- **A 背景**：wire 适配器（TASK-2/3）还缺发出真 HTTP 的客户端与配置入口——ITEM-3（LLMConfig+api 别名）与 ITEM-6（urllib+SSE+collector）原包漏列，本 TASK 补上；用户 2027-01-01 授权真实 LLM key（智谱优先，OpenAI 兼容端点）。
+- **B 验收**：B1 LLMConfig(api/model/api_key/base_url/timeout_seconds=600/max_tokens/headers) + 别名归一白名单（openai-chat-completions/anthropic-messages/zhipu→openai 兼容默认 base_url=https://open.bigmodel.cn/api/paas/v4/）；B2 ConfiguredHTTPClient.complete 用 monkeypatch urlopen 离线测试（请求形状/超时传递/header 组装/非 2xx→ModelCallError）；B3 SSE 流式解析（data: 行累积、[DONE]/message_stop 终止）离线测试；B4 密钥纪律：key 只经参数/env/外部配置文件传入，任何日志/异常/repr 不含 key（测试断言 str(error) 与 repr 不含 key 子串）。
+- **C 必读**：src/mloop/llm/types.py、src/mloop/llm/openai.py、src/mloop/llm/anthropic.py。
+- **D 改动**：NEW src/mloop/llm/config.py、src/mloop/llm/clients.py；NEW tests/test_llm_config.py、tests/test_llm_clients.py。
+- **E 内嵌摘录**：智谱=OpenAI 兼容 chat/completions；超时显式传（后端红线 #2）；密钥不进代码/日志/提交（dev-loop 红线）；用户凭证外部文件 C:\fengjunhuii\mllm\llm_config.json（仓外，勿复制入仓）。
+- **F 顺序**：前置 TASK-2/3；config→clients→tests→gate。
+- **G 验证**：两测试文件全绿（零网络）；gate PASSED。真实冒烟（可选，消费 key）不在本 TASK——归开发期显式开关验证。
+- **H 阻塞**：无。
+- **I 孤岛提示词**：角色=MLoop HTTP 层开发者。目标=按 D 建配置与客户端。背景=TASK-2/3 适配器已在仓（读 llm/types.py 与两个 wire 文件）。不要做=不碰 loop/CLI；不把任何 key 写进仓/测试/日志。必须先阅读=llm/types.py 全文与 openai.py 的请求形状。改动要求=urllib 标准库；超时显式；SSE 逐行解析。验收=monkeypatch 离线用例全绿。汇报=文件清单+用例数。
+
 ## TASK-5: 工具原语与注入协议完整化【待办】
 
 - **A 背景**：loop 的工具面——五类副作用分级是安全模型骨架（规格 A4/X6a 依赖），ToolRegistry 的 JSON 信封是错误遏制的数据契约。
@@ -228,7 +240,7 @@ NEW assets/templates/optimize-loop/**（模板资产，随包分发）
 - **A 背景**：M1 汇总验收——fixtures/demo-repo 上 init→eval new→freeze→goal new→run→compare 全链路（FakeProvider 离线），产出含 Wilson 区间的对比报告；动线「优化循环全链」的拼装点。
 - **B 验收**：B1 demo-repo 夹具（小 Python 模块+tests+判据脚本）；B2 端到端脚本六命令串联成功；B3 对比报告含完成数对+Wilson 区间+台账引用；B4 全程零网络零第三方；B5 输出快照入 fixtures 供回归。
 - **C 必读**：docs/tasks 本包全文档；src/mloop/cli.py。
-- **D 改动**：NEW tests/fixtures/demo-repo/**（可运行小项目）；NEW tests/acceptance/test_m1_end_to_end.py；修改 docs/phases/ROADMAP.md（M1 状态回填）。
+- **D 改动**：NEW tests/fixtures/demo-repo/**（可运行小项目）；NEW tests/acceptance/test_m1_end_to_end.py；修改 docs/plan/ROADMAP.md（M1 状态回填）。
 - **E 内嵌摘录**：AC-M1-6 原文——「示例仓上 mloop init→eval new→freeze→goal new→run→compare 全链路产出含 Wilson 区间的对比报告——演示脚本+输出快照断言」。
 - **F 顺序**：前置 TASK-13；fixtures→端到端测试→gate。
 - **G 验证**：`python -m pytest -q tests/acceptance/test_m1_end_to_end.py` 全绿；gate PASSED；AC-M1-6 达成。
@@ -237,4 +249,10 @@ NEW assets/templates/optimize-loop/**（模板资产，随包分发）
 
 ## 覆盖对账
 
-ITEM 26/26 全部落 TASK（7→T4，13→T6，23→T10，26→T14）；动线「优化循环全链」路径=T4→T6→T8→T9→T11→T12→T13→T14，拼装点=T14；横切（零依赖/注入防御/单源版本）由 gate 与 test_zero_deps 每 TASK 自动复验。Plan Self-Review：覆盖 ✓ / 单包因共享内核不可拆 ✓ / 歧义已由规格与 D-2 裁决 ✓ / 默认行为保留（信封/退出码/冻结语义有测试钉）✓ / 语义拼装沿依赖图可通 ✓。
+ITEM 26/26 全部落 TASK（初版对账漏 ITEM-3/6，2027-01-01 增补 TASK-4B 修正——7→T4，3/6→T4B，13→T6，23→T10，26→T14）；TASK 顺序 =1→2→3→4→4B→5→…→14。动线「优化循环全链」路径=T4→T6→T8→T9→T11→T12→T13→T14，拼装点=T14；横切（零依赖/注入防御/单源版本）由 gate 与 test_zero_deps 每 TASK 自动复验。Plan Self-Review：覆盖 ✓ / 单包因共享内核不可拆 ✓ / 歧义已由规格与 D-2/D-4 裁决 ✓ / 默认行为保留（信封/退出码/冻结语义有测试钉）✓ / 语义拼装沿依赖图可通 ✓。
+
+## 开发期真实模型纪律（用户 2027-01-01 授权）
+
+- 验收测试（AC 侧）一律 FakeProvider 离线，真模型不进任何 AC 用例；
+- 真实调用仅限开发期冒烟/行为验证，显式开关（环境变量 MLOOP_LIVE_MODEL=1）+ 消费外部凭证文件 C:\fengjunhuii\mllm\llm_config.json（智谱优先）——key 永不入仓/入测试/入日志/入提交；
+- 无人值守执行者被授权在该开关下做真实冒烟（合同 paid 上限约束总量）。

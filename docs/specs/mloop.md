@@ -17,7 +17,7 @@ MLoop 是面向开发者与小团队的开源 agent loop 平台（Python 3.12、
 
 技术路线（用户 2026-12-31 确认）：案 B「核心自研+资产移植」——自研统一内核与产品面，机制级移植六候选已验证设计（映射见 PRD 4.4）；单语言 Python 3.12；SQLite+JSONL 存储；argparse CLI；运行时第三方依赖 = 0（dev 依赖 pytest/ruff/mypy 不限）。
 
-现状锚点（Current Code Context）：工作区 C:\fengjunhuii\mloop\ 下无任何 MLoop 实现代码；docs/（调研+PRD+本规格）与 tmp/（PRD 工装）为既有产物；六个候选仓（agent-runtime、loopx、loop-engineering、agent-eval-loop、Agent-Loop-Skills、single-agent-loop-kit）是只读参考，不进入运行时、不作为 import 基线。MLoop 代码新建于独立目录（位置见 8.2 待确认 D-1）。
+现状锚点（Current Code Context）：MLoop 实现位于本仓（C:\fengjunhuii\mloop\mloop\，独立 git 仓，D-1 已确认）。已落地：M0 骨架（gate 单入口/CI workflow/ADR/零依赖机器门，AC-M0-1/3/4 passed，AC-M0-2 CI 实跑待远端计费修复）与 M1 的 TASK-1..4（中立类型/双 wire 适配器/roundtrip 一致性=AC-M1-2，见 docs/tasks/M1-kernel-eval-tasks.md 状态行）。六个候选仓（agent-runtime、loopx、loop-engineering、agent-eval-loop、Agent-Loop-Skills、single-agent-loop-kit，位于工作区上级目录）是只读参考，不进入运行时、不作为 import 基线。
 
 ## 2. 用户与使用场景
 
@@ -245,8 +245,9 @@ budget_rounds=8；budget_tokens=200000；crash 熔断=3（Goal 生命周期累�
 | D-1 | 代码仓库位置 | C:\fengjunhuii\mloop\mloop\（工作区内新建独立项目目录，独立 git 仓） | 用户，2027-01-01 |
 | D-2 | `.mloop/` 存储布局与 mloop.toml | 本规格 5.1 | 用户追认，2027-01-01 |
 | D-3 | 开工日期 | 规格确认后立即开工 M0 | 用户，2027-01-01 |
-| D-4 | 看板端口与 token | M3 详设定案（PRD Q-02/Q-05 遗留子项） | 待 M3 开工前用户 |
+| D-4 | 看板端口与 token | 默认端口 7737、无 token（仅绑定回环地址）；M3 按此实装，如需改口 M3 开工前重议 | 用户（门 1 默认确认），2027-01-01 |
 | D-5 | 独立复审通道形态 | 文档通道（工具生成复审 brief，用户新鲜会话执行回填；不内置第二 agent） | 用户追认，2027-01-01 |
+| D-6 | 开发期真实模型调用 | 用户 2027-01-01 授权真实 LLM key（凭证文件 C:\fengjunhuii\mllm\llm_config.json，仓外；智谱优先）；AC 验收测试一律离线 FakeProvider，真实调用仅限开发期冒烟/行为验证：显式开关 MLOOP_LIVE_MODEL=1、key 只经参数/env/外部配置传入，永不入仓/入测试/入日志/入提交 | 用户（门 1），2027-01-01 |
 
 ## 9. 遗留与承接
 

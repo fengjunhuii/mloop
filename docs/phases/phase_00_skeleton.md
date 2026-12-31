@@ -49,7 +49,7 @@ mutation 抽查：test_zero_deps 初版被 `__main__` 引导模块真实打红�
 | AC-M0-2 CI 实跑未发生 | push 到 GitHub 远端后 CI 双平台转绿 | blocked_on：等用户建远端+授权 push；本地 gate 已绿 |
 | run_smoke 仅为 import 冒烟 | M1 随 CLI 落地更新 profile.run_smoke | M1 阶段 |
 | 契约文档 docs/api_contract.md 未建 | M1 从规格 5.2/5.3 播种 | M1 阶段 |
-| 开发大纲建档 | 本提交创建 docs/phases/ROADMAP.md | 本提交 |
+| 开发大纲建档 | 建于 docs/phases/ROADMAP.md，后按 dev-drive 契约迁 docs/plan/ROADMAP.md（2027-01-01） | 本提交 |
 
 ## 7. 独立评审记录
 

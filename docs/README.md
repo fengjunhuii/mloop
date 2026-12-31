@@ -9,7 +9,7 @@
 | `research/profiles/` | 六份候选画像（329 条证据，E-xxx 登记） | 调研证据登记表 |
 | `research/report-review.md` | 调研报告独立事实核查登记（1 Major+6 Minor 已修） | 已闭环 |
 | `adr/` | 架构决策记录（0001 路线/0002 技术栈/0003 License） | 随实现增长 |
-| `phases/ROADMAP.md` | 开发大纲（程序级进度总账 M0-M3） | 每阶段收口回填 |
+| `plan/ROADMAP.md` | 开发大纲（程序级进度总账，标准 6 列含备注格） | 每阶段收口回填 |
 | `phases/phase_*.md` | 阶段笔记（AC 对账/证据/踩坑/遗留） | 每阶段一份 |
 | `api_contract.md` | CLI 与实体契约（M1 播种） | 未建（M1） |
 | `../tmp/prd-parts/` | PRD 分段源（事实源，成稿由 prd_tools 拼装） | 进 git |
