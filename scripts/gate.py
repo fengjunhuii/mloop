@@ -5,7 +5,7 @@ import sys
 
 STEPS = [
     ("pytest", [sys.executable, "-m", "pytest", "-q"]),
-    ("ruff", [sys.executable, "-m", "ruff", "check", "src", "tests"]),
+    ("ruff", [sys.executable, "-m", "ruff", "check", "src", "tests", "scripts"]),
     ("mypy", [sys.executable, "-m", "mypy"]),
 ]
 

@@ -29,6 +29,8 @@ SCHEMA_VERSION = 1
 GOAL_STATUSES = ("draft", "running", "paused", "blocked", "report_only", "done", "archived")
 PAUSE_REASONS = ("provider_error", "kill_switch", "manual", "eval_invalid")
 BUDGET_STATES = ("ok", "warn", "exhausted")
+TODO_STATUSES = ("open", "claimed", "done", "blocked", "skipped")
+APPROVAL_DECISIONS = ("approved", "denied", "always_deny")
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -156,6 +158,8 @@ class Store:
             raise StorageError(f"goal title must be 1-200 chars, got {len(title)}")
         if not goal.get("goal_id"):
             raise StorageError("goal_id is required")
+        # a goal created under an active global kill switch starts killed (F2.6)
+        inherited_kill = 1 if self.get_global_flag("kill_flag") == "1" else 0
         with self._transaction():
             self._conn.execute(
                 """INSERT INTO goals (goal_id, title, template_id, eval_id, status,
@@ -171,7 +175,7 @@ class Store:
                     goal.get("budget_rounds", 8),
                     goal.get("budget_tokens", 200000),
                     goal.get("budget_state", "ok"),
-                    0,
+                    inherited_kill,
                     now,
                     now,
                 ),
@@ -234,12 +238,161 @@ class Store:
             )
             return cursor.rowcount == 1
 
+    def takeover_lease(self, goal_id: str, expect_owner: str, new_owner: str, ttl_seconds: int = 600) -> bool:
+        """CAS takeover of a provably dead holder's lease (X10, --resume path).
+
+        Matches on the exact previous owner, so two simultaneous resumes see
+        one winner; the caller must have verified liveness first.
+        """
+        now = int(time.time())
+        with self._transaction():
+            cursor = self._conn.execute(
+                """UPDATE goals SET lease_owner=?, lease_until=?, updated_at=?
+                   WHERE goal_id=? AND lease_owner=?""",
+                (new_owner, now + ttl_seconds, now, goal_id, expect_owner),
+            )
+            return cursor.rowcount == 1
+
+    def force_lease(self, goal_id: str, owner: str, ttl_seconds: int = 600) -> bool:
+        """Unconditional human-forced takeover (`goal lease --force` + audit)."""
+        now = int(time.time())
+        with self._transaction():
+            cursor = self._conn.execute(
+                """UPDATE goals SET lease_owner=?, lease_until=?, updated_at=?
+                   WHERE goal_id=?""",
+                (owner, now + ttl_seconds, now, goal_id),
+            )
+            return cursor.rowcount == 1
+
     def set_kill_flag(self, on: bool) -> None:
         self.update_goal_flags_all(1 if on else 0)
 
     def update_goal_flags_all(self, value: int) -> None:
         with self._transaction():
             self._conn.execute("UPDATE goals SET kill_flag=?, updated_at=?", (value, int(time.time())))
+
+    # ------------------------------------------------------------------ global flags (F2.6 kill switch)
+
+    def set_global_flag(self, key: str, value: str) -> None:
+        with self._transaction():
+            self._conn.execute(
+                "INSERT INTO defaults (key, value) VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (key, value),
+            )
+
+    def get_global_flag(self, key: str) -> str | None:
+        row = self._conn.execute("SELECT value FROM defaults WHERE key=?", (key,)).fetchone()
+        return row["value"] if row else None
+
+    def now(self) -> int:
+        return int(time.time())
+
+    # ------------------------------------------------------------------ todos (F2.2 five states)
+
+    def insert_todo(self, goal_id: str, kind: str, title: str, todo_id: str) -> str:
+        if kind not in ("iterate", "verify", "report", "approve"):
+            raise StorageError(f"invalid todo kind: {kind!r}")
+        if not 1 <= len(title) <= 200:
+            raise StorageError(f"todo title must be 1-200 chars, got {len(title)}")
+        with self._transaction():
+            self._conn.execute(
+                "INSERT INTO todos (todo_id, goal_id, kind, title, status) VALUES (?, ?, ?, ?, 'open')",
+                (todo_id, goal_id, kind, title),
+            )
+        return todo_id
+
+    def get_todo(self, todo_id: str) -> dict | None:
+        row = self._conn.execute("SELECT * FROM todos WHERE todo_id=?", (todo_id,)).fetchone()
+        return dict(row) if row else None
+
+    def list_todos(self, goal_id: str) -> list[dict]:
+        rows = self._conn.execute(
+            "SELECT * FROM todos WHERE goal_id=? ORDER BY rowid", (goal_id,)
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def claim_todo(self, todo_id: str, claimed_by: str) -> bool:
+        """CAS open->claimed: two claimants race, exactly one wins."""
+        with self._transaction():
+            cursor = self._conn.execute(
+                "UPDATE todos SET status='claimed', claimed_by=? WHERE todo_id=? AND status='open'",
+                (claimed_by, todo_id),
+            )
+            return cursor.rowcount == 1
+
+    def settle_todo(self, todo_id: str, settlement_id: str, *, done: bool = True) -> bool:
+        """claimed->done with the settlement idempotency key recorded."""
+        new_status = "done" if done else "blocked"
+        with self._transaction():
+            cursor = self._conn.execute(
+                "UPDATE todos SET status=?, settlement_id=? WHERE todo_id=? AND status='claimed'",
+                (new_status, settlement_id, todo_id),
+            )
+            return cursor.rowcount == 1
+
+    def update_todo_status(self, todo_id: str, new_status: str) -> bool:
+        if new_status not in TODO_STATUSES:
+            raise StorageError(f"invalid todo status: {new_status!r}")
+        with self._transaction():
+            cursor = self._conn.execute(
+                "UPDATE todos SET status=? WHERE todo_id=?", (new_status, todo_id)
+            )
+            return cursor.rowcount == 1
+
+    # ------------------------------------------------------------------ approvals queue (F2.4)
+
+    def insert_approval(self, goal_id: str, action: str, preview_payload: str, approval_id: str) -> str:
+        with self._transaction():
+            self._conn.execute(
+                """INSERT INTO approvals (approval_id, goal_id, action, preview_payload)
+                   VALUES (?, ?, ?, ?)""",
+                (approval_id, goal_id, action, preview_payload),
+            )
+        return approval_id
+
+    def get_approval(self, approval_id: str) -> dict | None:
+        row = self._conn.execute(
+            "SELECT * FROM approvals WHERE approval_id=?", (approval_id,)
+        ).fetchone()
+        return dict(row) if row else None
+
+    def list_approvals(self, goal_id: str | None = None, pending_only: bool = False) -> list[dict]:
+        query = "SELECT * FROM approvals WHERE 1=1"
+        params: list[object] = []
+        if goal_id is not None:
+            query += " AND goal_id=?"
+            params.append(goal_id)
+        if pending_only:
+            query += " AND decision IS NULL"
+        rows = self._conn.execute(query + " ORDER BY rowid", params).fetchall()
+        return [dict(row) for row in rows]
+
+    def pending_approval_count(self, goal_id: str | None = None) -> int:
+        query = "SELECT COUNT(*) AS n FROM approvals WHERE decision IS NULL"
+        params: list[object] = []
+        if goal_id is not None:
+            query += " AND goal_id=?"
+            params.append(goal_id)
+        return self._conn.execute(query, params).fetchone()["n"]
+
+    def decide_approval(self, approval_id: str, decision: str, decided_by: str) -> bool:
+        if decision not in APPROVAL_DECISIONS:
+            raise StorageError(f"invalid approval decision: {decision!r}")
+        with self._transaction():
+            cursor = self._conn.execute(
+                """UPDATE approvals SET decision=?, decided_by=?, decided_at=?
+                   WHERE approval_id=? AND decision IS NULL""",
+                (decision, decided_by, int(time.time()), approval_id),
+            )
+            return cursor.rowcount == 1
+
+    def has_always_deny(self, goal_id: str, action: str) -> bool:
+        row = self._conn.execute(
+            "SELECT COUNT(*) AS n FROM approvals WHERE goal_id=? AND action=? AND decision='always_deny'",
+            (goal_id, action),
+        ).fetchone()
+        return row["n"] > 0
 
     # ------------------------------------------------------------------ evals mirror
 
@@ -425,13 +578,27 @@ class Store:
         ).fetchall()
         return {row["evidence_digest"] for row in rows}
 
+    def max_trial_rep(self, eval_id: str, variant: str) -> int:
+        """Highest rep ever used in this cell (superseded included), -1 when empty.
+
+        A resumed iteration takes max+1 as its rep so a redo never collides
+        with rows left behind by a kill inside the settlement window (F-01).
+        """
+        row = self._conn.execute(
+            "SELECT MAX(rep) AS top FROM trials WHERE eval_id=? AND variant=?",
+            (eval_id, variant),
+        ).fetchone()
+        return row["top"] if row is not None and row["top"] is not None else -1
+
 
 __all__ = [
+    "APPROVAL_DECISIONS",
     "BUDGET_STATES",
     "GOAL_STATUSES",
     "LEDGER_DECISIONS",
     "PAUSE_REASONS",
     "SCHEMA_VERSION",
+    "TODO_STATUSES",
     "StorageError",
     "Store",
 ]

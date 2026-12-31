@@ -1,0 +1,7 @@
+# MLoop defaults (spec 5.4). Goal-level flags may override these.
+[budget]
+rounds = 8
+tokens = 200000
+
+[termination]
+patience = 3

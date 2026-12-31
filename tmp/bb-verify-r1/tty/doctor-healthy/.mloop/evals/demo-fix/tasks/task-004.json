@@ -1,0 +1,23 @@
+{
+  "task_id": "task-004",
+  "title": "max3 correctness",
+  "function": "max3",
+  "cases": [
+    {
+      "args": [
+        1,
+        5,
+        3
+      ],
+      "expected": 5
+    },
+    {
+      "args": [
+        9,
+        2,
+        2
+      ],
+      "expected": 9
+    }
+  ]
+}

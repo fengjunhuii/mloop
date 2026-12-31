@@ -1,0 +1,10 @@
+{
+  "template_id": "pr-babysitter",
+  "program": "PR babysitting: watch the pull request's CI and review state, apply small fixes when they fail, and stop when the PR merges or is abandoned after the patience plateau (PRD 3.4).",
+  "artifact_slot": "the PR branch files in the workspace and the PR state record",
+  "signals": [
+    {"name": "ci_status", "role": "gate", "direction": "up"}
+  ],
+  "ledger": ".mloop/ledgers/<goal_id>/ledger.jsonl append-only; one row per CI/review cycle (F4.3)",
+  "termination": {"budget_rounds": 8, "patience": 2, "threshold": null, "dry": false}
+}

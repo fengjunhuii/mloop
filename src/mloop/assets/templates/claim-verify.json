@@ -1,0 +1,10 @@
+{
+  "template_id": "claim-verify",
+  "program": "Adversarial claim verification: per iteration attack one claim with counter-evidence and record its state (verified/fragile/refuted); stop when every claim is verified or the budget runs out (PRD 3.4).",
+  "artifact_slot": "the claims document in the workspace (one status field per claim)",
+  "signals": [
+    {"name": "claim_status", "role": "gate", "direction": "up"}
+  ],
+  "ledger": ".mloop/ledgers/<goal_id>/ledger.jsonl append-only; each row cites the counter-evidence digest (F4.3)",
+  "termination": {"budget_rounds": 8, "patience": null, "threshold": null, "dry": false}
+}

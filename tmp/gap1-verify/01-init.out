@@ -1,0 +1,3 @@
+initialized: True
+root: C:\fengjunhuii\mloop\mloop\tmp\gap1-verify\sandbox\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}

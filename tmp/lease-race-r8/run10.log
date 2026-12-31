@@ -1,0 +1,63 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+____________________ test_b1_double_start_exactly_one_wins ____________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2335/test_b1_double_start_exactly_o0')
+
+    def test_b1_double_start_exactly_one_wins(tmp_path: Path) -> None:
+        """AC-M2-5: same goal, two processes racing - one exit 0, one exit 2 lease."""
+        decisive = 0
+        for attempt in range(ATTEMPTS):
+            workspace, goal_id = _prepare(tmp_path, f"a{attempt}")
+            barrier_dir = tmp_path / f"barrier-a{attempt}"
+            barrier_dir.mkdir()
+            log_dir = tmp_path / f"trace-a{attempt}"
+            log_dir.mkdir()
+            first = _spawn(workspace, goal_id, barrier_dir, log_dir, "0")
+            second = _spawn(workspace, goal_id, barrier_dir, log_dir, "1")
+            deadline = time.time() + 120
+            while (first.poll() is None or second.poll() is None) and time.time() < deadline:
+                time.sleep(0.2)
+            assert first.poll() is not None and second.poll() is not None, "both runs must exit"
+            codes = sorted([first.returncode, second.returncode])
+            if codes != [0, 2]:
+                loser = first if first.returncode == 2 else second
+                stderr = (loser.stderr.read() or b"").decode("utf-8", "replace")
+                winner_trace = _interval(log_dir / "trace-0.json")
+                loser_trace = _interval(log_dir / "trace-1.json")
+                if codes == [0, 0] and winner_trace and loser_trace \
+                        and not _overlapped(winner_trace, loser_trace):
+                    continue  # serialized by the scheduler - never touched the mutex
+>               pytest.fail(
+                    f"attempt {attempt}: codes {codes}; winner={winner_trace} "
+                    f"loser={loser_trace}; loser stderr={stderr!r}"
+                )
+E               Failed: attempt 0: codes [1, 1]; winner=None loser=None; loser stderr='Traceback (most recent call last):\r\n  File "<string>", line 41, in <module>\r\nNameError: name \'json\' is not defined. Did you forget to import \'json\'?\r\n'
+
+tests\test_lease_race.py:167: Failed
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2335\test_b1_double_start_exactly_o0\repo-a0\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: d1185f0ebe4534f94ff94e8dc7a01eb1f50ce2f24e31acb43d031cea089e769a
+goal_id: 01a2cd99-77d1-74ba-9040-c845637052c3
+title: race a0
+eval_id: demo-fix
+status: draft
+=========================== short test summary info ===========================
+FAILED tests/test_lease_race.py::test_b1_double_start_exactly_one_wins - Fail...
+1 failed in 2.98s

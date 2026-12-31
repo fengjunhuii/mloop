@@ -1,0 +1,8 @@
+=== baseline (expect green) ===
+exit=0 :: 6 passed in 0.08s
+=== mutant: termination check removed (expect red) ===
+exit=1 :: 1 failed, 5 passed in 0.13s
+=== restore (expect green) ===
+exit=0 :: 6 passed in 0.09s
+READINGS baseline=0 mutant=1 restore=0
+MUTATION OK: green / red / green

@@ -1,0 +1,5 @@
+[doc-drift] 端点: error
+  - api 目录不存在：C:\fengjunhuii\mloop\mloop\backend\app\api
+[doc-drift] 模块: error
+  - services 目录不存在：C:\fengjunhuii\mloop\mloop\backend\app\services
+[doc-drift] 结论：漂移未清——收口前必须补文档或在阶段笔记显式声明缓办

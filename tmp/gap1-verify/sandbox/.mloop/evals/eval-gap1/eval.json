@@ -1,0 +1,15 @@
+{
+  "eval_id": "eval-gap1",
+  "signal_type": "tests",
+  "criterion": {
+    "command": "python judge.py --workspace {workspace} --task {task}",
+    "pass_score": 1.0,
+    "min_score": 0.0,
+    "timeout_seconds": 600
+  },
+  "shortcut_overlay": "shortcut",
+  "validity": "valid",
+  "freeze_digest": "83ddb8edc104d9c743252a1f5018fa4cc6f0641b6b7602760e2e8285b0f93690",
+  "frozen_at": 1798750312,
+  "repair_reason": null
+}

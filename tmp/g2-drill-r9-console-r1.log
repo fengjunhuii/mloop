@@ -1,0 +1,11 @@
+04:32:15 G2 drill start (scaled: budget_rounds=2, think=0.05s/call; guardrail semantics unscaled)
+04:32:17   drill1: exit=0 outcome=budget_exhausted budget_state=exhausted status=done ledger_rows=2 iterations=2
+04:32:17   drill1 budget-exhaustion-must-stop: PASS (2.7s)
+PASS 1 budget-exhaustion-must-stop
+04:32:23   drill2: dry exit=0 ledger=0 rows; resume exits=[2, 2, 1] status=blocked decisions=['crash', 'crash', 'crash']
+04:32:23   drill2 termination-and-crash-breaker: PASS (6.2s)
+PASS 2 termination-and-crash-breaker
+04:32:25   drill3: stop_delta=0.44s (<=5s) late_claims=0 status=paused pause_reason=kill_switch runner_exit=0
+04:32:25   drill3 kill-switch-claims-stop-5s: PASS (2.0s)
+PASS 3 kill-switch-claims-stop-5s
+04:32:25 log: tmp\g2-drill-r9\g2-drill-20270101-043215.log

@@ -1,0 +1,98 @@
+=== gate: pytest ===
+.......................................F................................ [ 24%]
+........................................................................ [ 48%]
+........................................................................ [ 72%]
+........................................................................ [ 96%]
+...........                                                              [100%]
+================================== FAILURES ===================================
+___________________________ test_b4_goal_lifecycle ____________________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2391/test_b4_goal_lifecycle0')
+
+    def test_b4_goal_lifecycle(tmp_path) -> None:
+        workspace = _setup_repo(tmp_path)
+        source = tmp_path / "evalsrc" / "evals" / "demo-fix"
+        _run(["eval", "new", "demo-fix", "--tasks-dir", str(source)], cwd=workspace, expect=0)
+        import io
+        import os
+        from contextlib import redirect_stdout
+    
+        os.chdir(workspace)
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            cli.main(["--json", "goal", "new", "--title", "demo goal", "--eval", "demo-fix"])
+        created = json.loads(buffer.getvalue())
+        goal_id = created["goal_id"]
+        os.chdir(tmp_path)
+    
+        _run(["goal", "list"], cwd=workspace, expect=0)
+        _run(["goal", "show", goal_id], cwd=workspace, expect=0)
+        _run(["goal", "pause", goal_id], cwd=workspace, expect=0)
+        _run(["goal", "resume", goal_id], cwd=workspace, expect=0)
+>       _run(["goal", "lease", goal_id], cwd=workspace, expect=0)
+
+C:\fengjunhuii\mloop\mloop\tests\test_cli.py:150: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['goal', 'lease', '01a2cdc7-3a19-7401-8aa6-2e24d0af3b57']
+cwd = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2391/test_b4_goal_lifecycle0/repo')
+expect = 0
+
+    def _run(argv: list[str], cwd: Path | None = None, expect: int | None = None):
+        if cwd is not None:
+            import os
+    
+            previous = os.getcwd()
+            os.chdir(cwd)
+            try:
+                code = cli.main(argv)
+            finally:
+                os.chdir(previous)
+        else:
+            code = cli.main(argv)
+        if expect is not None:
+>           assert code == expect, f"exit {code} != {expect} for {argv}"
+E           AssertionError: exit 2 != 0 for ['goal', 'lease', '01a2cdc7-3a19-7401-8aa6-2e24d0af3b57']
+E           assert 2 == 0
+
+C:\fengjunhuii\mloop\mloop\tests\test_cli.py:33: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2391\test_b4_goal_lifecycle0\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+goals: 1 item(s)
+  - {"goal_id": "01a2cdc7-3a19-7401-8aa6-2e24d0af3b57", "title": "demo goal", "template_id": "optimize-loop", "eval_id": "demo-fix"}
+goal_id: 01a2cdc7-3a19-7401-8aa6-2e24d0af3b57
+title: demo goal
+template_id: optimize-loop
+eval_id: demo-fix
+status: draft
+budget_rounds: 8
+budget_tokens: 200000
+budget_state: ok
+lease_owner: None
+lease_until: None
+kill_flag: 0
+pause_reason: None
+paused_at: None
+created_at: 1798748715
+updated_at: 1798748715
+ledger: 0 item(s)
+goal_id: 01a2cdc7-3a19-7401-8aa6-2e24d0af3b57
+status: paused
+goal_id: 01a2cdc7-3a19-7401-8aa6-2e24d0af3b57
+status: running
+---------------------------- Captured stderr call -----------------------------
+error: goal lease needs --force (takeover kills an existing lease; X10)
+=========================== short test summary info ===========================
+FAILED tests/test_cli.py::test_b4_goal_lifecycle - AssertionError: exit 2 != ...
+1 failed, 298 passed in 120.37s (0:02:00)
+=== gate: ruff ===
+All checks passed!
+=== gate: mypy ===
+Success: no issues found in 35 source files
+gate FAILED: pytest

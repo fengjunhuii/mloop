@@ -1,10 +1,11 @@
-"""MLoop CLI: init / eval / goal / run / compare / status (TASK-12, ITEM-25).
+"""MLoop CLI: the full command surface (M1 TASK-12 + M2 control plane).
 
 Exit codes: 0 = success, 1 = findings or warnings, 2 = usage or environment
 errors. ``--json`` renders the same data objects the human output renders
 (one source, two renderings). ``run`` refuses refusals with exit 2 (X5/X6/X10
 gates); the model client is built from config, tests inject a fake via
-``mloop.cli._build_model_client`` monkeypatching.
+``mloop.cli._build_model_client`` monkeypatching. M2 adds doctor / approve /
+budget / halt / audit plus the state-machine-guarded goal lifecycle.
 """
 
 from __future__ import annotations
@@ -18,8 +19,20 @@ import time
 import uuid
 from pathlib import Path
 
+from mloop.approvals import (
+    ApprovalError,
+    ApprovalPending,
+    apply_approved,
+    read_audit,
+    request_approval,
+    write_audit,
+)
+from mloop.approvals import (
+    decide as decide_approval,
+)
 from mloop.assets import TemplateError, load_template
 from mloop.budget import IterationBudget, TerminationChecker, TerminationPolicy
+from mloop.doctor import doctor_payload
 from mloop.errors import ModelCallError
 from mloop.evals.checks import EvalChecker
 from mloop.evals.freeze import freeze, repair, require_usable
@@ -41,9 +54,26 @@ from mloop.evals.model import (
 )
 from mloop.evals.runner import EvalRunner
 from mloop.evals.stats import compare_variants, report_to_json
+from mloop.goals import (
+    TransitionError,
+    circuit_breaker_tripped,
+    count_trailing,
+    lease_owner_pid,
+    lease_owner_tag,
+    lease_takeover_allowed,
+    should_run,
+    transition_goal,
+)
 from mloop.llm.config import LLMConfig
 from mloop.loop import AgentLoop, LoopConfig
 from mloop.messages import Message
+from mloop.safety import (
+    SafetyConfigError,
+    SafetyPolicy,
+    WriteBudget,
+    enforce_write,
+    load_safety,
+)
 from mloop.storage import StorageError, Store
 from mloop.tools import ToolRegistry
 from mloop.types import ToolEffect, ToolSpec
@@ -53,6 +83,7 @@ EXIT_FINDINGS = 1
 EXIT_USAGE = 2
 
 VALID_TERMINATIONS = ("budget", "patience", "threshold", "dry")
+REPAIR_ATTEMPT_CAP = 3  # spec 5.4: repair-attempt ledger cap (F5.2, distinct from crash breaker)
 
 MLOOP_TOML_TEMPLATE = """\
 # MLoop defaults (spec 5.4). Goal-level flags may override these.
@@ -65,7 +96,8 @@ patience = 3
 """
 
 SAFETY_YAML_TEMPLATE = """\
-# MLoop hard denylist (F2.7, enforced from M2). Path patterns, one per line.
+# MLoop hard denylist (F2.7). Path patterns, one per line. A hit refuses the
+# write outright - it can never be approved past (X6a).
 denylist: []
 max_files: 200
 """
@@ -107,6 +139,10 @@ def _resolve_in_workspace(workspace: Path, relative: str) -> Path:
     if resolved != ws_resolved and ws_resolved not in resolved.parents:
         raise GuardViolation(f"tool target escapes the workspace: {relative}")
     return resolved
+
+
+def _audit(mloop_dir: Path, entry: dict) -> None:
+    write_audit(mloop_dir, entry)
 
 
 # ---------------------------------------------------------------- init
@@ -185,10 +221,14 @@ def cmd_eval_check(args: argparse.Namespace) -> tuple[dict, int]:
         checker = EvalChecker(eval_obj, eval_root, base_workspace=Path.cwd())
         report = checker.run()
         if report.ok:
-            eval_obj.validity = "valid"
-            eval_obj.save(eval_root)
-            store.upsert_eval(eval_obj.eval_id, eval_obj.signal_type, eval_obj.task_count, validity="valid")
-            payload = {"eval_id": eval_obj.eval_id, "validity": "valid", "checks": [r.__dict__ for r in report.results], "preview": report.preview}
+            # GAP-1 (M2 first fix): a frozen eval has no frozen->valid edge in
+            # the spec 4.2 state machine - a clean check keeps it frozen, so
+            # the tamper digest stays armed for later X5 detection.
+            if eval_obj.validity == "draft":
+                eval_obj.validity = "valid"
+                eval_obj.save(eval_root)
+                store.upsert_eval(eval_obj.eval_id, eval_obj.signal_type, eval_obj.task_count, validity="valid")
+            payload = {"eval_id": eval_obj.eval_id, "validity": eval_obj.validity, "checks": [r.__dict__ for r in report.results], "preview": report.preview}
             return payload, EXIT_OK
         payload = {"eval_id": eval_obj.eval_id, "validity": eval_obj.validity, "checks": [r.__dict__ for r in report.results], "preview": report.preview}
         return payload, EXIT_FINDINGS
@@ -225,6 +265,15 @@ def cmd_eval_repair(args: argparse.Namespace) -> tuple[dict, int]:
     mloop_dir = find_mloop_dir()
     eval_root = mloop_dir / "evals" / args.eval_id
     eval_obj = _declared_eval(eval_root)
+    prior_repairs = [
+        row for row in read_audit(mloop_dir)
+        if row.get("action") == "eval_repair" and row.get("eval_id") == args.eval_id
+    ]
+    if len(prior_repairs) >= REPAIR_ATTEMPT_CAP:
+        raise UsageError(
+            f"eval {args.eval_id} already used {len(prior_repairs)} repair attempts "
+            f"(cap {REPAIR_ATTEMPT_CAP}, F5.2 ledger); escalate to a human instead"
+        )
     repaired = repair(eval_obj, eval_root, args.reason)
     store = Store(mloop_dir / "mloop.db")
     try:
@@ -234,6 +283,7 @@ def cmd_eval_repair(args: argparse.Namespace) -> tuple[dict, int]:
         )
     finally:
         store.close()
+    _audit(mloop_dir, {"action": "eval_repair", "eval_id": args.eval_id, "reason_len": len(args.reason)})
     payload = {"eval_id": repaired.eval_id, "validity": "valid", "repair_reason": repaired.repair_reason}
     return payload, EXIT_OK
 
@@ -302,15 +352,19 @@ def cmd_goal_lifecycle(args: argparse.Namespace) -> tuple[dict, int]:
     store = Store(mloop_dir / "mloop.db")
     try:
         goal = _goal_or_fail(store, args.goal_id)
-        now = int(time.time())
         if action == "pause":
-            store.update_goal(args.goal_id, status="paused", pause_reason="manual", paused_at=now)
+            updated = transition_goal(store, args.goal_id, "paused", pause_reason="manual", current=goal)
         elif action == "resume" or action == "unblock":
-            store.update_goal(args.goal_id, status="running", pause_reason=None, paused_at=None)
+            # spec 4.2: the draft->running edge carries the run precondition
+            # (eval bound); a bare lifecycle command must not bypass it (F-03)
+            if goal["status"] == "draft" and not goal["eval_id"]:
+                raise UsageError(
+                    "goal has no eval bound; draft->running needs a bound eval "
+                    "(bind with 'mloop goal new --eval', then resume)"
+                )
+            updated = transition_goal(store, args.goal_id, "running", current=goal)
         elif action == "archive":
-            if goal["status"] not in ("done", "blocked"):
-                raise UsageError(f"archive allowed from done/blocked, goal is {goal['status']!r}")
-            store.update_goal(args.goal_id, status="archived")
+            updated = transition_goal(store, args.goal_id, "archived", current=goal)
         elif action == "delete":
             if not args.yes:
                 raise UsageError("goal delete needs --yes (double-confirm policy)")
@@ -320,15 +374,16 @@ def cmd_goal_lifecycle(args: argparse.Namespace) -> tuple[dict, int]:
                 store._conn.execute("DELETE FROM goals WHERE goal_id=?", (args.goal_id,))
             return {"goal_id": args.goal_id, "status": "deleted"}, EXIT_OK
         elif action == "lease":
-            acquired = store.acquire_lease(args.goal_id, owner=f"forced:{int(time.time())}", ttl_seconds=600)
-            (mloop_dir / "audit.jsonl").open("a", encoding="utf-8").write(
-                json.dumps({"action": "lease_force", "goal_id": args.goal_id, "ts": now}) + "\n"
-            )
-            return {"goal_id": args.goal_id, "lease_acquired": bool(acquired), "forced": True}, EXIT_OK
+            if not getattr(args, "force", False):
+                raise UsageError(
+                    "goal lease needs --force (takeover kills an existing lease; X10)"
+                )
+            store.force_lease(args.goal_id, owner=f"forced:{int(time.time())}", ttl_seconds=600)
+            _audit(mloop_dir, {"action": "lease_force", "goal_id": args.goal_id, "acquired": True})
+            return {"goal_id": args.goal_id, "lease_acquired": True, "forced": True}, EXIT_OK
         else:
             raise UsageError(f"unknown goal action: {action}")
-        updated = store.get_goal(args.goal_id)
-        assert updated is not None
+        _audit(mloop_dir, {"action": f"goal_{action}", "goal_id": args.goal_id, "to": updated["status"]})
         return {"goal_id": args.goal_id, "status": updated["status"]}, EXIT_OK
     finally:
         store.close()
@@ -396,7 +451,14 @@ class FileJournal:
         return sorted(self._snapshots)
 
 
-def _run_tool_registry(workspace: Path, eval_root: Path, journal: FileJournal) -> ToolRegistry:
+def _run_tool_registry(
+    workspace: Path,
+    eval_root: Path,
+    journal: FileJournal,
+    safety: SafetyPolicy,
+    budget: WriteBudget,
+    approval_ctx: tuple[Store, Path, str] | None,
+) -> ToolRegistry:
     registry = ToolRegistry()
     # .mloop/ is platform-owned: ledger/evidence writes must go through the
     # guard-validated APIs, never through the agent's tools (G1: a forged keep
@@ -419,6 +481,17 @@ def _run_tool_registry(workspace: Path, eval_root: Path, journal: FileJournal) -
     def write_file(arguments: dict) -> dict:
         target = _resolve_in_workspace(workspace, str(arguments["path"]))
         assert_write_allowed(target, protected)
+        rel = enforce_write(safety, str(arguments["path"]), budget)  # X6a hard gate, pre-approval
+        if approval_ctx is not None:
+            approval_store, approval_mloop_dir, approval_goal_id = approval_ctx
+            row = request_approval(
+                approval_store, approval_mloop_dir, approval_goal_id,
+                "write_file", {"path": rel, "content": str(arguments["content"])},
+            )
+            raise ApprovalPending(
+                f"write to {rel!r} queued for human approval ({row['approval_id']}); "
+                "it applies at the next run's gate phase once approved (X6b)"
+            )
         journal.record(target)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(str(arguments["content"]), encoding="utf-8")
@@ -427,65 +500,164 @@ def _run_tool_registry(workspace: Path, eval_root: Path, journal: FileJournal) -
     return registry
 
 
+def _metric_direction(goal: dict) -> str:
+    """Keep-comparison direction from the bound template's metric signal (up default)."""
+    try:
+        template = load_template(goal["template_id"])
+    except TemplateError:
+        return "up"
+    for signal in template.signals:
+        if signal.role == "metric":
+            return signal.direction
+    return "up"
+
+
+def _resume_state(store: Store, mloop_dir: Path, goal: dict, eval_obj: Eval, variant: str, *, direction: str = "up") -> tuple[int, int, int, float | None, int | None, int]:
+    """Breakpoint math for --resume (X7): iterations done, budget consumed,
+    next ledger iter, best-so-far, trailing no-improvement count.
+
+    ``direction`` must match the run loop's keep comparison (F-11): a down
+    metric keeps the minimum, so resume has to seed best_score the same way
+    or the first redo iteration flips keep/revert.
+    """
+    live_trials = [t for t in store.list_trials(eval_id=eval_obj.eval_id, variant=variant) if not t.superseded]
+    done_iterations = (max(t.rep for t in live_trials) + 1) if live_trials else 0
+    consumed_tokens = sum(t.tokens_in + t.tokens_out for t in live_trials)
+    prior_ledger = store.read_ledger(mloop_dir, goal["goal_id"])
+    next_iter = (prior_ledger[-1]["iter"] + 1) if prior_ledger else 0
+    best_score: float | None = None
+    best_iter: int | None = None
+    for row in prior_ledger:
+        if row["decision"] == "keep":
+            try:
+                score = float(row["signal_value"])
+            except ValueError:
+                continue
+            if best_score is None:
+                better = True
+            elif direction == "up":
+                better = score > best_score
+            else:
+                better = score < best_score
+            if better:
+                best_score = score
+                best_iter = row.get("best_pointer", row["iter"])
+    no_improvement = count_trailing(prior_ledger, ("revert", "unscored"))
+    return done_iterations, consumed_tokens, next_iter, best_score, best_iter, no_improvement
+
+
 def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
     mloop_dir = find_mloop_dir()
     store = Store(mloop_dir / "mloop.db")
     lease_owner: str | None = None
     try:
         goal = _goal_or_fail(store, args.goal_id)
-        now = int(time.time())
         # gate sequence (spec 4.1 step 4): kill -> lease -> eval binding -> quota -> approvals
-        if goal["kill_flag"]:
-            raise UsageError("kill switch is active; run refuses to start (halt first removed with unhalt)")
-        if not goal["eval_id"]:
-            raise UsageError("goal has no eval bound; bind with 'mloop goal new --eval' (keep hard gate)")
-        if goal["status"] in ("paused", "blocked", "archived", "done"):
-            raise UsageError(f"goal status {goal['status']!r} refuses run")
-        lease_owner = f"run:{now}"
+        ok, reason = should_run(store, goal)
+        if not ok:
+            raise UsageError(f"run refused: {reason}")
+        lease_owner = lease_owner_tag("run")
         if not store.acquire_lease(args.goal_id, owner=lease_owner, ttl_seconds=600):
-            lease_owner = None
-            raise UsageError("lease conflict: another runner owns this goal (X10)")
+            holder = store.get_goal(args.goal_id)
+            assert holder is not None
+            if args.resume and lease_takeover_allowed(holder["lease_owner"], holder["lease_until"], int(time.time())):
+                # X7/F-02: the holder is provably gone (expired TTL or dead PID
+                # tag) - resume takes over through a CAS and leaves a trail; a
+                # live holder is never taken over silently
+                if not store.takeover_lease(args.goal_id, holder["lease_owner"], lease_owner, ttl_seconds=600):
+                    lease_owner = None
+                    raise UsageError("lease conflict: takeover lost a race (X10)")
+                _audit(mloop_dir, {
+                    "action": "lease_force_resume",
+                    "goal_id": args.goal_id,
+                    "previous_owner": holder["lease_owner"],
+                })
+            elif args.resume:
+                pid = lease_owner_pid(holder["lease_owner"])
+                holder_note = f" (pid {pid})" if pid else ""
+                lease_owner = None
+                raise UsageError(
+                    "lease conflict: goal is held by a live process"
+                    f"{holder_note}; wait for the lease TTL or run "
+                    f"'mloop goal lease {args.goal_id} --force' (X10)"
+                )
+            else:
+                lease_owner = None
+                raise UsageError("lease conflict: another runner owns this goal (X10)")
         eval_root = mloop_dir / "evals" / goal["eval_id"]
         eval_obj = _declared_eval(eval_root)
         try:
             require_usable(eval_obj, eval_root)  # X5 gate before any keep
         except EvalStateError as error:
             raise UsageError(str(error)) from error
-        pending = store._conn.execute("SELECT COUNT(*) AS n FROM approvals WHERE decision IS NULL").fetchone()["n"]
-        if pending:
-            raise UsageError(f"{pending} approval(s) pending; run refuses (approval queue not empty)")
+
+        workspace = Path.cwd()
+        safety = load_safety(mloop_dir)
+        journal = FileJournal()
+        write_budget = WriteBudget(max_files=safety.max_files)
+        approval_ctx: tuple[Store, Path, str] | None = None
+        if getattr(args, "approval", "off") == "required":
+            approval_ctx = (store, mloop_dir, args.goal_id)
 
         termination = args.termination or "budget"
         if termination == "dry":
-            payload = {"goal_id": args.goal_id, "variant": args.variant, "iterations": 0, "outcome": "dry", "ledger": []}
+            # dry is a validation pass (F-05): gates run, but it must not
+            # apply approved writes, flip the goal lifecycle, or touch disk
+            _audit(mloop_dir, {"action": "run_finished", "goal_id": args.goal_id, "outcome": "dry"})
+            payload = {"goal_id": args.goal_id, "variant": args.variant, "iterations": 0, "outcome": "dry",
+                       "approvals_applied": 0, "ledger": []}
             return payload, EXIT_OK
 
-        prior = store._conn.execute(
-            "SELECT COUNT(*) AS n FROM trials WHERE eval_id=? AND variant=?",
-            (eval_obj.eval_id, args.variant),
-        ).fetchone()["n"]
-        if prior or args.resume:
-            raise UsageError(
-                "variant already has trials or --resume requested; the rerun/resume "
-                "protocol (spec X1/X2 supersede+rep+1) is not implemented yet - "
-                "use a fresh goal or a fresh variant name"
+        applied = apply_approved(store, mloop_dir, args.goal_id, workspace, safety=safety, journal=journal)
+
+        # draft -> running is the gated run-start edge (spec 4.2)
+        if goal["status"] == "draft":
+            transition_goal(store, args.goal_id, "running", current=goal)
+
+        resume_from = 0
+        direction = _metric_direction(goal)  # F-11: resume best comparison shares this
+        if args.resume:
+            (resume_from, consumed_tokens, next_iter, best_score, best_iter, no_improvement) = _resume_state(
+                store, mloop_dir, goal, eval_obj, args.variant, direction=direction
             )
+            iteration = next_iter
+            # F-01: a redo never reuses a rep - a kill inside the settlement
+            # window leaves partial rows whose settlement ids must not collide
+            # with the redo's; fresh reps keep trial rows, ledger, and evidence
+            # in one consistent generation
+            rep = store.max_trial_rep(eval_obj.eval_id, args.variant) + 1
+        else:
+            live_prior = [t for t in store.list_trials(eval_id=eval_obj.eval_id, variant=args.variant) if not t.superseded]
+            if live_prior:
+                raise UsageError(
+                    "variant already has trials; rerun/resume is opt-in - pass --resume "
+                    "to continue from the settlement breakpoint (X1/X2 supersede+rep+1)"
+                )
+            iteration = 0
+            # spec 136: a rerun row lands at rep+1 next to its superseded
+            # predecessor - fresh runs share the resume rule so a superseded
+            # cell (X2 rerun) never collides on UNIQUE(eval, variant, task, rep)
+            rep = store.max_trial_rep(eval_obj.eval_id, args.variant) + 1
+            best_score = None
+            best_iter = None
+            no_improvement = 0
+            consumed_tokens = 0
+            resume_from = 0
 
         tasks = load_tasks(eval_root)
-        workspace = Path.cwd()
         model_client = _build_model_client()
-        journal = FileJournal()
-        registry = _run_tool_registry(workspace, eval_root, journal)
-        goal_budget = IterationBudget(rounds_total=goal["budget_rounds"], tokens_total=goal["budget_tokens"])
+        registry = _run_tool_registry(workspace, eval_root, journal, safety, write_budget, approval_ctx)
+        goal_budget = IterationBudget(
+            rounds_total=goal["budget_rounds"],
+            tokens_total=goal["budget_tokens"],
+            rounds_used=resume_from,
+            tokens_used=consumed_tokens,
+        )
         checker = TerminationChecker(TerminationPolicy(patience=args.patience, threshold=args.threshold))
-        no_improvement = 0
-        best_score: float | None = None
-        best_iter: int | None = None
         ledger_rows: list[dict] = []
-        trial_digests: set[str] = set()
+        trial_digests: set[str] = store.trial_digests()
         summary_text = ""
         final_outcome = "completed"
-        iteration = 0
         client_config = getattr(model_client, "config", None)
         model_name = str(getattr(client_config, "model", "mloop")) if client_config is not None else "mloop"
 
@@ -502,6 +674,21 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
             if not goal_budget.consume_round():
                 final_outcome = "budget_exhausted"
                 break
+            # X8/AC-M2-10: re-read the kill state before claiming each new
+            # iteration; a halt must stop claiming within 5s
+            fresh = store.get_goal(args.goal_id)
+            assert fresh is not None
+            if fresh["kill_flag"] or store.get_global_flag("kill_flag") == "1":
+                if fresh["status"] == "running":
+                    transition_goal(store, args.goal_id, "paused", pause_reason="kill_switch", current=fresh)
+                _audit(mloop_dir, {"action": "kill_switch_stop", "goal_id": args.goal_id, "iter": iteration})
+                final_outcome = "kill_switch"
+                break
+            todo_id = store.insert_todo(
+                args.goal_id, "iterate", f"iteration {iteration} ({args.variant})", str(uuid.uuid4())
+            )
+            store.claim_todo(todo_id, lease_owner)
+            _audit(mloop_dir, {"action": "iteration_claim", "goal_id": args.goal_id, "iter": iteration, "todo_id": todo_id})
 
             loop = AgentLoop(
                 model=model_client,
@@ -525,15 +712,24 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                      "best_pointer": best_iter},
                 )
                 ledger_rows.append(crash_row)
-                final_outcome = "crash"
+                store.settle_todo(todo_id, f"crash:{args.goal_id}:{iteration}", done=False)
+                breaker = circuit_breaker_tripped(store.read_ledger(mloop_dir, args.goal_id))
+                if breaker == "crash":  # X4: 3 consecutive crashes -> blocked
+                    fresh = store.get_goal(args.goal_id)
+                    assert fresh is not None
+                    if fresh["status"] == "running":
+                        transition_goal(store, args.goal_id, "blocked", current=fresh)
+                    final_outcome = "circuit_breaker_crash"
+                else:
+                    final_outcome = "crash"
                 break
             goal_budget.record_usage(turn.usage)
 
             # score the workspace as it stands after this iteration
             runner = EvalRunner(eval_obj, eval_root, workspace=workspace)
-            run_result = runner.run_tasks(tasks, variant=args.variant, rep=iteration)
+            run_result = runner.run_tasks(tasks, variant=args.variant, rep=rep)
             iter_digests: set[str] = set()
-            runs_dir = mloop_dir / "runs" / args.goal_id / str(iteration)
+            runs_dir = mloop_dir / "runs" / args.goal_id / str(rep)
             runs_dir.mkdir(parents=True, exist_ok=True)
             for result in run_result.results:
                 evidence = json.dumps(
@@ -550,21 +746,25 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                     eval_id=eval_obj.eval_id,
                     variant=args.variant,
                     task_id=result.task_id,
-                    rep=iteration,
+                    rep=rep,
                     outcome=result.outcome,
                     score=result.score,
                     evidence_digest=digest,
-                    settlement_id=f"{args.goal_id}:{args.variant}:{result.task_id}:{iteration}",
+                    settlement_id=f"{args.goal_id}:{args.variant}:{result.task_id}:{rep}",
                 )
                 validate_trial_provenance(trial, eval_obj.criterion, trial_digests)
-                store.record_trial_settlement(trial)
+                created_id, _created = store.record_trial_settlement(trial)
+                store.settle_todo(todo_id, trial.settlement_id or created_id)
 
             scores = [r.score for r in run_result.results if r.outcome == TrialOutcome.SCORED and r.score is not None]
             aggregate = sum(scores) / len(scores) if scores and len(scores) == len(run_result.results) else None
             changed_files = journal.changed()
             change_text = f"wrote {len(changed_files)} file(s): {', '.join(changed_files) if changed_files else 'none'}"
-            if aggregate is not None and (best_score is None or aggregate > best_score):
-                decision = "keep"
+            improved = aggregate is not None and (
+                best_score is None
+                or (aggregate > best_score if direction == "up" else aggregate < best_score)
+            )
+            if improved:
                 best_score = aggregate
                 best_iter = iteration
                 no_improvement = 0
@@ -577,7 +777,7 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                     known_evidence=iter_digests,
                 )
             else:
-                decision = "revert" if not turn.summary else "unscored"
+                decision = "revert" if aggregate is not None else "unscored"
                 restored = journal.revert()
                 no_improvement += 1
                 ledger_row = store.append_ledger(
@@ -585,12 +785,32 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                     {"iter": iteration, "change": f"reverted {len(restored)} file(s)", "signal_value": "n/a" if aggregate is None else f"{aggregate:.4f}",
                      "decision": decision, "evidence_ref": None, "best_pointer": best_iter},
                 )
+                breaker = circuit_breaker_tripped(store.read_ledger(mloop_dir, args.goal_id))
+                if breaker == "unscored":  # X9: 3 consecutive unscored -> blocked
+                    fresh = store.get_goal(args.goal_id)
+                    assert fresh is not None
+                    if fresh["status"] == "running":
+                        transition_goal(store, args.goal_id, "blocked", current=fresh)
+                    ledger_rows.append(ledger_row)
+                    final_outcome = "circuit_breaker_unscored"
+                    break
             ledger_rows.append(ledger_row)
             if turn.summary:
                 summary_text = turn.text
                 final_outcome = "budget_exhausted"
                 break
+            # F5.2: budget warn (>=80%) downgrades the goal to report-only
+            state_now = store.get_goal(args.goal_id)
+            assert state_now is not None
+            if goal_budget.state == "warn" and state_now["status"] == "running":
+                fresh = store.get_goal(args.goal_id)
+                assert fresh is not None
+                transition_goal(store, args.goal_id, "report_only", current=fresh)
+                _audit(mloop_dir, {"action": "budget_warn_downgrade", "goal_id": args.goal_id})
+                final_outcome = "report_only"
+                break
             iteration += 1
+            rep += 1
 
         if final_outcome == "budget_exhausted" and not summary_text:
             # X3 at the goal level: rounds/tokens ran out between iterations -
@@ -607,8 +827,17 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
             goal_budget.record_usage(wrapup_turn.usage)
             summary_text = wrapup_turn.text
 
+        # budget exhaustion is the terminal stop (X3: halt + wrap-up + close out
+        # -> done). Patience/threshold completions keep the goal running so the
+        # user can still compare another variant or continue (4.1 step 7).
+        current = store.get_goal(args.goal_id)
+        assert current is not None
+        if final_outcome == "budget_exhausted" and current["status"] == "running":
+            transition_goal(store, args.goal_id, "done", current=current)
+
         budget_state = goal_budget.state
         store.update_goal(args.goal_id, budget_state=budget_state)
+        _audit(mloop_dir, {"action": "run_finished", "goal_id": args.goal_id, "outcome": final_outcome})
         payload = {
             "goal_id": args.goal_id,
             "variant": args.variant,
@@ -617,11 +846,19 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
             "best_score": best_score,
             "best_iter": best_iter,
             "budget_state": budget_state,
+            "approvals_applied": len(applied),
             "summary": summary_text,
             "ledger": ledger_rows,
         }
-        # a recorded crash is an environment failure (spec exit codes: 2), not success
-        return payload, (EXIT_USAGE if final_outcome == "crash" else EXIT_OK)
+        # exit codes: crash = environment failure (2); a tripped breaker is a
+        # finding needing human unblock (1); controlled stops are success (0)
+        if final_outcome == "crash":
+            exit_code = EXIT_USAGE
+        elif final_outcome.startswith("circuit_breaker"):
+            exit_code = EXIT_FINDINGS
+        else:
+            exit_code = EXIT_OK
+        return payload, exit_code
     finally:
         if lease_owner is not None:
             try:
@@ -691,6 +928,176 @@ def cmd_status(args: argparse.Namespace) -> tuple[dict, int]:
         store.close()
 
 
+# ---------------------------------------------------------------- halt / unhalt (F2.6)
+
+
+def cmd_halt_unhalt(args: argparse.Namespace) -> tuple[dict, int]:
+    mloop_dir = find_mloop_dir()
+    store = Store(mloop_dir / "mloop.db")
+    try:
+        on = args.action == "halt"
+        store.set_global_flag("kill_flag", "1" if on else "0")
+        store.set_kill_flag(on)
+        _audit(mloop_dir, {"action": args.action, "global": True})
+        payload = {"switch": args.action, "global_kill_flag": on, "goals_updated": len(store.list_goals())}
+        return payload, EXIT_OK
+    finally:
+        store.close()
+
+
+# ---------------------------------------------------------------- approve (F2.4, AC-M2-7)
+
+
+def _require_tty() -> None:
+    """X12: approve y/n decides as a human at a console; piped stdin refuses."""
+    if sys.stdin is None or not sys.stdin.isatty():
+        raise UsageError(
+            "approve y/n needs an interactive TTY (non-interactive calls refuse, X12); "
+            "run it in a real console"
+        )
+
+
+def cmd_approve_list(args: argparse.Namespace) -> tuple[dict, int]:
+    mloop_dir = find_mloop_dir()
+    store = Store(mloop_dir / "mloop.db")
+    try:
+        rows = store.list_approvals(pending_only=not args.all)
+        return {"approvals": rows}, EXIT_OK
+    finally:
+        store.close()
+
+
+def cmd_approve_show(args: argparse.Namespace) -> tuple[dict, int]:
+    mloop_dir = find_mloop_dir()
+    store = Store(mloop_dir / "mloop.db")
+    try:
+        row = store.get_approval(args.approval_id)
+        if row is None:
+            raise UsageError(f"unknown approval: {args.approval_id}")
+        return row, EXIT_OK
+    finally:
+        store.close()
+
+
+def cmd_approve_decide(args: argparse.Namespace) -> tuple[dict, int]:
+    mloop_dir = find_mloop_dir()
+    store = Store(mloop_dir / "mloop.db")
+    try:
+        _require_tty()
+        before = store.get_approval(args.approval_id)
+        if before is None:
+            raise UsageError(f"unknown approval: {args.approval_id}")
+        if args.decision == "y":
+            if getattr(args, "always", False):
+                raise UsageError("--always applies to 'n' only (y means allow once; F-12)")
+            decided = decide_approval(store, mloop_dir, args.approval_id, "approved")
+        elif args.decision == "n" and args.always:
+            decided = decide_approval(store, mloop_dir, args.approval_id, "always_deny")
+        elif args.decision == "n":
+            decided = decide_approval(store, mloop_dir, args.approval_id, "denied")
+        else:
+            raise UsageError(f"unknown decision: {args.decision}")
+        return decided, EXIT_OK
+    finally:
+        store.close()
+
+
+# ---------------------------------------------------------------- budget (5.3)
+
+
+def cmd_budget_show(args: argparse.Namespace) -> tuple[dict, int]:
+    mloop_dir = find_mloop_dir()
+    store = Store(mloop_dir / "mloop.db")
+    try:
+        goal = _goal_or_fail(store, args.goal_id)
+        ledger_rows = store.read_ledger(mloop_dir, args.goal_id)
+        done_iters = len({row["iter"] for row in ledger_rows})
+        payload = {
+            "goal_id": goal["goal_id"],
+            "budget_rounds": goal["budget_rounds"],
+            "budget_tokens": goal["budget_tokens"],
+            "rounds_used": max(done_iters, 0),
+            "budget_state": goal["budget_state"],
+            "status": goal["status"],
+        }
+        return payload, EXIT_OK
+    finally:
+        store.close()
+
+
+def cmd_budget_raise(args: argparse.Namespace) -> tuple[dict, int]:
+    mloop_dir = find_mloop_dir()
+    store = Store(mloop_dir / "mloop.db")
+    try:
+        goal = _goal_or_fail(store, args.goal_id)
+        if not args.yes:
+            raise UsageError("budget raise needs --yes (double-confirm policy)")
+        if args.rounds is None and args.tokens is None:
+            raise UsageError("budget raise needs --rounds and/or --tokens")
+        fields: dict[str, object] = {}
+        if args.rounds is not None:
+            if args.rounds <= goal["budget_rounds"]:
+                raise UsageError(f"--rounds {args.rounds} must exceed current {goal['budget_rounds']}")
+            fields["budget_rounds"] = args.rounds
+        if args.tokens is not None:
+            if args.tokens <= goal["budget_tokens"]:
+                raise UsageError(f"--tokens {args.tokens} must exceed current {goal['budget_tokens']}")
+            fields["budget_tokens"] = args.tokens
+        fields["budget_state"] = "ok"  # a raise un-trips the quota gate; state recomputes on the next run
+        store.update_goal(args.goal_id, **fields)
+        # report_only -> running via budget raise is the legal recovery edge (4.2)
+        current = store.get_goal(args.goal_id)
+        assert current is not None
+        if current["status"] == "report_only":
+            current = transition_goal(store, args.goal_id, "running", current=current)
+        _audit(mloop_dir, {"action": "budget_raise", "goal_id": args.goal_id, "fields": sorted(fields)})
+        return {"goal_id": args.goal_id, "status": current["status"], **fields}, EXIT_OK
+    finally:
+        store.close()
+
+
+# ---------------------------------------------------------------- audit export (5.3)
+
+
+def cmd_audit(args: argparse.Namespace) -> tuple[dict, int]:
+    mloop_dir = find_mloop_dir()
+    store = Store(mloop_dir / "mloop.db")
+    try:
+        goals = store.list_goals()
+        if args.goal:
+            _goal_or_fail(store, args.goal)  # unknown goal -> UsageError
+            single = store.get_goal(args.goal)
+            assert single is not None
+            goals = [single]
+        assert goals is not None
+        ledgers = {goal["goal_id"]: store.read_ledger(mloop_dir, goal["goal_id"]) for goal in goals}
+        approvals = store.list_approvals()
+        payload = {"goals": goals, "approvals": approvals, "ledgers": ledgers, "audit_log": read_audit(mloop_dir)}
+        return payload, EXIT_OK
+    finally:
+        store.close()
+
+
+# ---------------------------------------------------------------- doctor (F5.3, AC-M2-9)
+
+
+def cmd_doctor(args: argparse.Namespace) -> tuple[dict, int]:
+    try:
+        mloop_dir = find_mloop_dir()
+    except UsageError:
+        payload = {
+            "score": 0,
+            "exit_code": 2,
+            "findings": [{"name": "skeleton", "severity": "block", "deduction": 100,
+                          "action": "run 'mloop init' to create .mloop/"}],
+            "top_actions": ["run 'mloop init' to create .mloop/"],
+        }
+        return payload, EXIT_USAGE
+    repo_root = mloop_dir.parent
+    payload, code = doctor_payload(repo_root)
+    return payload, (EXIT_OK if code == 0 else (EXIT_FINDINGS if code == 1 else EXIT_USAGE))
+
+
 # ---------------------------------------------------------------- parser + main
 
 
@@ -742,6 +1149,9 @@ def build_parser() -> argparse.ArgumentParser:
         p_g = goal_sub.add_parser(action)
         p_g.add_argument("goal_id")
         p_g.add_argument("--yes", action="store_true")
+        if action == "lease":
+            p_g.add_argument("--force", action="store_true",
+                             help="required: takeover kills an existing lease (X10, audited)")
         p_g.set_defaults(func=cmd_goal_lifecycle, action=action)
 
     p_run = sub.add_parser("run")
@@ -751,6 +1161,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--termination", choices=VALID_TERMINATIONS, default=None)
     p_run.add_argument("--patience", type=int, default=3)
     p_run.add_argument("--threshold", type=float, default=None)
+    p_run.add_argument("--approval", choices=("off", "required"), default="off",
+                       help="required = repo-mutating writes queue for human approval (X6b)")
     p_run.set_defaults(func=cmd_run)
 
     p_compare = sub.add_parser("compare")
@@ -761,6 +1173,41 @@ def build_parser() -> argparse.ArgumentParser:
     p_compare.set_defaults(func=cmd_compare)
 
     sub.add_parser("status").set_defaults(func=cmd_status)
+
+    for switch in ("halt", "unhalt"):
+        sub.add_parser(switch).set_defaults(func=cmd_halt_unhalt, action=switch)
+
+    approve_parser = sub.add_parser("approve")
+    approve_sub = approve_parser.add_subparsers(dest="approve_command", required=True)
+    p_alist = approve_sub.add_parser("list")
+    p_alist.add_argument("--all", action="store_true", help="include decided rows")
+    p_alist.set_defaults(func=cmd_approve_list)
+    p_ashow = approve_sub.add_parser("show")
+    p_ashow.add_argument("approval_id")
+    p_ashow.set_defaults(func=cmd_approve_show)
+    for decision in ("y", "n"):
+        p_adec = approve_sub.add_parser(decision)
+        p_adec.add_argument("approval_id")
+        p_adec.add_argument("--always", action="store_true", help="n --always = always_deny for this goal")
+        p_adec.set_defaults(func=cmd_approve_decide, decision=decision)
+
+    budget_parser = sub.add_parser("budget")
+    budget_sub = budget_parser.add_subparsers(dest="budget_command", required=True)
+    p_bshow = budget_sub.add_parser("show")
+    p_bshow.add_argument("goal_id")
+    p_bshow.set_defaults(func=cmd_budget_show)
+    p_braise = budget_sub.add_parser("raise")
+    p_braise.add_argument("goal_id")
+    p_braise.add_argument("--rounds", type=int, default=None)
+    p_braise.add_argument("--tokens", type=int, default=None)
+    p_braise.add_argument("--yes", action="store_true")
+    p_braise.set_defaults(func=cmd_budget_raise)
+
+    p_audit = sub.add_parser("audit")
+    p_audit.add_argument("--goal", dest="goal", default=None)
+    p_audit.set_defaults(func=cmd_audit)
+
+    sub.add_parser("doctor").set_defaults(func=cmd_doctor)
     return parser
 
 
@@ -802,6 +1249,19 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_USAGE
     except EvalValidationError as error:
         print(f"eval validation error: {error}", file=sys.stderr)
+        return EXIT_USAGE
+    except TransitionError as error:
+        print(f"transition error: {error}", file=sys.stderr)
+        return EXIT_USAGE
+    except ApprovalError as error:
+        print(f"approval error: {error}", file=sys.stderr)
+        return EXIT_USAGE
+    except TemplateError as error:
+        print(f"template error: {error}", file=sys.stderr)
+        return EXIT_USAGE
+    except SafetyConfigError as error:
+        # F-09: a malformed safety.yaml fails closed - no run proceeds on it
+        print(f"safety config error: {error}", file=sys.stderr)
         return EXIT_USAGE
     except json.JSONDecodeError as error:
         print(f"invalid JSON: {error}", file=sys.stderr)

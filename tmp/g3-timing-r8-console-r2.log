@@ -1,0 +1,141 @@
+G3 timing start (3.12.10 on win32); offline install (--no-index --no-build-isolation), fake-provider flow (D-6)
+  $ C:\Program Files\Python312\python.exe -m venv --system-site-packages C:\fengjunhuii\mloop\mloop\tmp\g3-timing-r8\venv
+  venv: 4.9s
+  $ C:\fengjunhuii\mloop\mloop\tmp\g3-timing-r8\venv\Scripts\python.exe -m pip install --no-index --no-build-isolation --no-deps C:\fengjunhuii\mloop\mloop
+      Stored in directory: C:\Users\27833\AppData\Local\Temp\pip-ephem-wheel-cache-l2hz4xg0\wheels\ce\ee\03\a3ef97f98b254f8ed26f8c3607919b0aa41a37095118cd6c82
+    Successfully built mloop
+    Installing collected packages: mloop
+      Attempting uninstall: mloop
+        Found existing installation: mloop 0.0.1
+        Not uninstalling mloop at c:\users\27833\appdata\roaming\python\python312\site-packages, outside environment C:\fengjunhuii\mloop\mloop\tmp\g3-timing-r8\venv
+        Can't uninstall 'mloop'. No files were found to uninstall.
+    Successfully installed mloop-0.0.1
+  pip install: 4.1s
+    initialized: True
+    root: C:\fengjunhuii\mloop\mloop\tmp\g3-timing-r8\workspace\.mloop
+    defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+        init: exit=0 0.01s
+    eval_id: demo-fix
+    task_count: 5
+    validity: draft
+    adopted: False
+        eval-new: exit=0 0.01s
+    eval_id: demo-fix
+    validity: valid
+    checks: 4 item(s)
+      - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+      - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+      - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+      - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+    preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+        eval-check: exit=0 2.25s
+    eval_id: demo-fix
+    validity: frozen
+    freeze_digest: 22c28c514c4a2a50d57e7287f7bb9b45ee258d75692e1c985a0a678cc484ecf5
+        eval-freeze: exit=0 0.01s
+    goal_id: 01a2cd9f-ee71-70f9-864d-f7db8db05d4f
+    variant: baseline
+    iterations: 3
+    outcome: completed
+    best_score: 0.0
+    best_iter: 0
+    budget_state: exhausted
+    approvals_applied: 0
+    summary: 
+    ledger: 3 item(s)
+      - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+      - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+      - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+        run-baseline: exit=0 2.22s
+    goal_id: 01a2cd9f-ee71-70f9-864d-f7db8db05d4f
+    variant: candidate
+    iterations: 3
+    outcome: completed
+    best_score: 1.0
+    best_iter: 0
+    budget_state: exhausted
+    approvals_applied: 0
+    summary: 
+    ledger: 3 item(s)
+      - {"iter": 0, "change": "wrote 1 file(s): C:\\fengjunhuii\\mloop\\mloop\\tmp\\g3-timing-r8\\workspace\\calculator.py", "signal_value": "1.0000", "decision": "keep
+      - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "1.0000", "decision": "revert"}
+      - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "1.0000", "decision": "revert"}
+        run-candidate: exit=0 2.18s
+    {
+      "eval_id": "demo-fix",
+      "variant_a": {
+        "variant": "baseline",
+        "completed": 0,
+        "total": 5,
+        "ci": [
+          0.0,
+          0.434482
+        ],
+        "mean_score": 0.0,
+        "state_counts": {
+          "scored": 5,
+          "judge_pending": 0,
+          "evaluator_error": 0,
+          "runtime_failure": 0,
+          "unscored": 0
+        }
+      },
+      "variant_b": {
+        "variant": "candidate",
+        "completed": 5,
+        "total": 5,
+        "ci": [
+          0.565518,
+          1.0
+        ],
+        "mean_score": 1.0,
+        "state_counts": {
+          "scored": 5,
+          "judge_pending": 0,
+          "evaluator_error": 0,
+          "runtime_failure": 0,
+          "unscored": 0
+        }
+      },
+      "drift": [
+        {
+          "task_id": "task-001",
+          "baseline": false,
+          "candidate": true
+        },
+        {
+          "task_id": "task-002",
+          "baseline": false,
+          "candidate": true
+        },
+        {
+          "task_id": "task-003",
+          "baseline": false,
+          "candidate": true
+        },
+        {
+          "task_id": "task-004",
+          "baseline": false,
+          "candidate": true
+        },
+        {
+          "task_id": "task-005",
+          "baseline": false,
+          "candidate": true
+        }
+      ],
+      "warning_small_sample": true,
+      "unclear": false,
+      "recommendation": null,
+      "goal_id": "01a2cd9f-ee71-70f9-864d-f7db8db05d4f",
+      "ledger_ref": ".mloop\\ledgers\\01a2cd9f-ee71-70f9-864d-f7db8db05d4f\\ledger.jsonl",
+      "report_file": "C:\\fengjunhuii\\mloop\\mloop\\tmp\\g3-timing-r8\\workspace\\.mloop\\reports\\01a2cd9f-ee71-70f9-864d-f7db8db05d4f\\1798746144-baseline-vs-candidate.json"
+    }
+        compare: exit=0 0.01s
+    root: C:\fengjunhuii\mloop\mloop\tmp\g3-timing-r8\workspace\.mloop
+    goals: 1 item(s)
+      - {"goal_id": "01a2cd9f-ee71-70f9-864d-f7db8db05d4f", "title": "g3 timing", "template_id": "optimize-loop", "eval_id": "demo-fix"}
+        status: exit=0 0.00s
+  demo flow to first compare report: 6.9s
+G3 venv=4.9s install=4.1s flow=6.9s total=15.9s <=1800s: yes
+log: C:\fengjunhuii\mloop\mloop\tmp\g3-timing-r8\g3-timing-20270101-034208.log

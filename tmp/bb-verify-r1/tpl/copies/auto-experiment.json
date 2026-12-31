@@ -1,0 +1,11 @@
+{
+  "template_id": "auto-experiment",
+  "program": "ML experiment iteration: per iteration run one experiment variant against the fixed baseline, record the single scalar metric, keep strictly better configurations, and stop when the budget or the run-time threshold is reached (PRD 3.4: budget or threshold termination).",
+  "artifact_slot": "the experiment configuration and code under the workspace (one variant per iteration)",
+  "signals": [
+    {"name": "baseline_gate", "role": "gate", "direction": "up"},
+    {"name": "target_metric", "role": "metric", "direction": "up"}
+  ],
+  "ledger": ".mloop/ledgers/<goal_id>/ledger.jsonl append-only; each row cites the experiment evidence digest (F4.3)",
+  "termination": {"budget_rounds": 8, "patience": null, "threshold": null, "dry": false}
+}

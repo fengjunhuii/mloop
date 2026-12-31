@@ -1,0 +1,198 @@
+error: .mloop/ already exists; init refuses to overwrite
+error: eval demo-fix is 'frozen'; freeze needs valid (run 'mloop eval check')
+eval state error: repair applies to invalid evals, got 'frozen'
+error: unknown goal: no-such-goal
+workspace: C:\Users\27833\AppData\Local\Temp\mloop-cli-smoke-1wf_jsuw\demo-repo
+
+$ mloop init
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\mloop-cli-smoke-1wf_jsuw\demo-repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+  exit=0 (expected 0) -> OK
+
+$ mloop init
+  exit=2 (expected 2) -> OK
+
+$ mloop eval new demo-fix --tasks-dir C:\Users\27833\AppData\Local\Temp\mloop-cli-smoke-1wf_jsuw\demo-repo\eval-source
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+  exit=0 (expected 0) -> OK
+
+$ mloop eval check demo-fix
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+  exit=0 (expected 0) -> OK
+
+$ mloop eval freeze demo-fix --yes
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 3b245c605e2f673762af83a5798ebef3b4169f73f7ea858bdf005a571e65ee31
+  exit=0 (expected 0) -> OK
+
+$ mloop eval freeze demo-fix --yes
+  exit=2 (expected 2) -> OK
+
+$ mloop eval repair demo-fix --reason not needed
+  exit=2 (expected 2) -> OK
+
+$ mloop goal list
+goals: 1 item(s)
+  - {"goal_id": "01a2cd53-0fd0-7d05-93cb-7c5b134474b7", "title": "cli smoke", "template_id": "optimize-loop", "eval_id": "demo-fix"}
+  exit=0 (expected 0) -> OK
+
+$ mloop goal show 01a2cd53-0fd0-7d05-93cb-7c5b134474b7
+goal_id: 01a2cd53-0fd0-7d05-93cb-7c5b134474b7
+title: cli smoke
+template_id: optimize-loop
+eval_id: demo-fix
+status: draft
+budget_rounds: 3
+budget_tokens: 200000
+budget_state: ok
+lease_owner: None
+lease_until: None
+kill_flag: 0
+pause_reason: None
+paused_at: None
+created_at: 1798741102
+updated_at: 1798741102
+ledger: 0 item(s)
+  exit=0 (expected 0) -> OK
+
+$ mloop run --goal 01a2cd53-0fd0-7d05-93cb-7c5b134474b7 --variant baseline --patience 2
+goal_id: 01a2cd53-0fd0-7d05-93cb-7c5b134474b7
+variant: baseline
+iterations: 3
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: exhausted
+summary: 
+ledger: 3 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  exit=0 (expected 0) -> OK
+
+$ mloop run --goal 01a2cd53-0fd0-7d05-93cb-7c5b134474b7 --variant candidate --patience 2
+goal_id: 01a2cd53-0fd0-7d05-93cb-7c5b134474b7
+variant: candidate
+iterations: 3
+outcome: completed
+best_score: 1.0
+best_iter: 0
+budget_state: exhausted
+summary: 
+ledger: 3 item(s)
+  - {"iter": 0, "change": "wrote 1 file(s): C:\\Users\\27833\\AppData\\Local\\Temp\\mloop-cli-smoke-1wf_jsuw\\demo-repo\\calculator.py", "signal_value": "1.0000", "
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "1.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "1.0000", "decision": "revert"}
+  exit=0 (expected 0) -> OK
+
+$ mloop --json compare goal:01a2cd53-0fd0-7d05-93cb-7c5b134474b7 baseline candidate
+{
+  "eval_id": "demo-fix",
+  "variant_a": {
+    "variant": "baseline",
+    "completed": 0,
+    "total": 5,
+    "ci": [
+      0.0,
+      0.434482
+    ],
+    "mean_score": 0.0,
+    "state_counts": {
+      "scored": 5,
+      "judge_pending": 0,
+      "evaluator_error": 0,
+      "runtime_failure": 0,
+      "unscored": 0
+    }
+  },
+  "variant_b": {
+    "variant": "candidate",
+    "completed": 5,
+    "total": 5,
+    "ci": [
+      0.565518,
+      1.0
+    ],
+    "mean_score": 1.0,
+    "state_counts": {
+      "scored": 5,
+      "judge_pending": 0,
+      "evaluator_error": 0,
+      "runtime_failure": 0,
+      "unscored": 0
+    }
+  },
+  "drift": [
+    {
+      "task_id": "task-001",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-002",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-003",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-004",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-005",
+      "baseline": false,
+      "candidate": true
+    }
+  ],
+  "warning_small_sample": true,
+  "unclear": false,
+  "recommendation": null,
+  "goal_id": "01a2cd53-0fd0-7d05-93cb-7c5b134474b7",
+  "ledger_ref": ".mloop\\ledgers\\01a2cd53-0fd0-7d05-93cb-7c5b134474b7\\ledger.jsonl",
+  "report_file": "C:\\Users\\27833\\AppData\\Local\\Temp\\mloop-cli-smoke-1wf_jsuw\\demo-repo\\.mloop\\reports\\01a2cd53-0fd0-7d05-93cb-7c5b134474b7\\1798741105-baseline-vs-candidate.json"
+}
+  exit=0 (expected 0) -> OK
+
+$ mloop status
+root: C:\Users\27833\AppData\Local\Temp\mloop-cli-smoke-1wf_jsuw\demo-repo\.mloop
+goals: 1 item(s)
+  - {"goal_id": "01a2cd53-0fd0-7d05-93cb-7c5b134474b7", "title": "cli smoke", "template_id": "optimize-loop", "eval_id": "demo-fix"}
+  exit=0 (expected 0) -> OK
+
+$ mloop compare no-such-goal a b
+  exit=2 (expected 2) -> OK
+
+=== summary ===
+  OK  exit=0 init
+  OK  exit=2 init duplicate refused
+  OK  exit=0 eval new
+  OK  exit=0 eval check
+  OK  exit=0 eval freeze
+  OK  exit=2 eval freeze refrozen refused
+  OK  exit=2 eval repair on frozen refused
+  OK  exit=0 goal list
+  OK  exit=0 goal show
+  OK  exit=0 run baseline
+  OK  exit=0 run candidate
+  OK  exit=0 compare
+  OK  exit=0 status
+  OK  exit=2 compare unknown goal refused
+
+14/14 invocations matched expected exit codes

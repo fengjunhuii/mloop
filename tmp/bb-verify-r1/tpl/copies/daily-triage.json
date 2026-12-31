@@ -1,0 +1,10 @@
+{
+  "template_id": "daily-triage",
+  "program": "Repository daily triage: one pass per invocation producing a triaged issue list (report-only by default per scenario 2); the loop reports, humans review, and automation is unlocked stepwise via the denylist and approval gates.",
+  "artifact_slot": "the triage report (issues list) written into the workspace",
+  "signals": [
+    {"name": "triage_list", "role": "gate", "direction": "up"}
+  ],
+  "ledger": ".mloop/ledgers/<goal_id>/ledger.jsonl append-only; one row per daily pass (F4.3)",
+  "termination": {"budget_rounds": 1, "patience": null, "threshold": null, "dry": false}
+}

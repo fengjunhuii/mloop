@@ -147,7 +147,8 @@ def test_b4_goal_lifecycle(tmp_path) -> None:
     _run(["goal", "show", goal_id], cwd=workspace, expect=0)
     _run(["goal", "pause", goal_id], cwd=workspace, expect=0)
     _run(["goal", "resume", goal_id], cwd=workspace, expect=0)
-    _run(["goal", "lease", goal_id], cwd=workspace, expect=0)
+    _run(["goal", "lease", goal_id], cwd=workspace, expect=2)  # F-06: bare lease refuses (spec 5.3 wants --force)
+    _run(["goal", "lease", goal_id, "--force"], cwd=workspace, expect=0)
     _run(["goal", "delete", goal_id], cwd=workspace, expect=2)  # needs --yes
     _run(["goal", "delete", goal_id, "--yes"], cwd=workspace, expect=0)
     _run(["goal", "show", goal_id], cwd=workspace, expect=2)  # unknown -> usage error
@@ -295,7 +296,9 @@ def test_mloop_dir_is_protected_from_agent_writes(tmp_path) -> None:
     workspace = _setup_repo(tmp_path)
     eval_root = workspace / ".mloop" / "evals" / "demo-fix"
     journal = cli.FileJournal()
-    registry = cli._run_tool_registry(workspace, eval_root, journal)
+    from mloop.safety import SafetyPolicy, WriteBudget
+
+    registry = cli._run_tool_registry(workspace, eval_root, journal, SafetyPolicy(), WriteBudget(), None)
     # relative path: the drive-absolute rejection must not mask the protected-root guard
     envelope = registry.dispatcher().dispatch("write_file", {
         "path": ".mloop/ledgers/g/ledger.jsonl",
@@ -333,7 +336,9 @@ def test_run_refuses_rerun_of_scored_variant(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(cli, "_build_model_client", lambda: _fake([_text("nothing to do")] * 6))
     _run(["run", "--goal", goal_id, "--variant", "baseline", "--patience", "2"], cwd=workspace, expect=0)
     _run(["run", "--goal", goal_id, "--variant", "baseline", "--patience", "2"], cwd=workspace, expect=2)
-    _run(["run", "--goal", goal_id, "--variant", "baseline", "--patience", "2", "--resume"], cwd=workspace, expect=2)
+    # M2: --resume is the supported way back in (was a refusal placeholder in M1);
+    # the plateaued ledger stops immediately (patience), so this exits 0 with no new rows
+    _run(["run", "--goal", goal_id, "--variant", "baseline", "--patience", "2", "--resume"], cwd=workspace, expect=0)
 
 
 def test_run_budget_zero_produces_toolless_wrapup_summary(tmp_path, monkeypatch) -> None:

@@ -1,0 +1,11 @@
+{
+  "template_id": "data-analysis",
+  "program": "Data verification analysis: each iteration reproduces one finding with its numeric value and effect size, keeps verified findings, and stops when no new verified finding appears (plateau) or the budget runs out (PRD 3.4).",
+  "artifact_slot": "the analysis notebook/scripts and the verified-findings document in the workspace",
+  "signals": [
+    {"name": "finding_replication", "role": "gate", "direction": "up"},
+    {"name": "finding_yield", "role": "metric", "direction": "up"}
+  ],
+  "ledger": ".mloop/ledgers/<goal_id>/ledger.jsonl append-only; each row cites the reproduced-finding evidence (F4.3)",
+  "termination": {"budget_rounds": 8, "patience": 2, "threshold": null, "dry": false}
+}

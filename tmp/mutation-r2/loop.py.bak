@@ -1,0 +1,291 @@
+"""AgentLoop: the kernel main loop (TASK-6, ITEM-11/12/13).
+
+Per round: pre-deduct budget -> call model (with bounded retries) -> dispatch
+tool calls serially through the JSON envelope -> repeat until the model stops
+calling tools. Budget exhaustion triggers one tool-less summary round instead
+of a work round (AC-M1-3). WaitingForUserInput ends the turn as waiting;
+interrupt_check ends it as interrupted. Fully synchronous; tools serial.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from mloop.budget import IterationBudget
+from mloop.collaboration import allowed_specs, tool_allowed
+from mloop.errors import ModelCallError, WaitingForUserInput
+from mloop.events import (
+    BUDGET_EXHAUSTED,
+    LOOP_FINISHED,
+    LOOP_INTERRUPTED,
+    LOOP_STARTED,
+    LOOP_WAITING,
+    MODEL_CALL_COMPLETED,
+    MODEL_CALL_STARTED,
+    MODEL_RETRY,
+    SUMMARY_STARTED,
+    TOOL_COMPLETED,
+    TOOL_STARTED,
+    TURN_COMPLETED,
+    TURN_STARTED,
+    LoopOutcome,
+    ToolEvent,
+    TurnResult,
+)
+from mloop.llm.types import LLMRequest, LLMResponse
+from mloop.messages import Message, ToolCallPart
+from mloop.protocols import (
+    DEFAULT_COLLABORATION_MODE,
+    CacheStrategy,
+    CollaborationMode,
+    EventSink,
+    InterruptCheck,
+    ModelClient,
+    NoopCacheStrategy,
+    NoopToolDispatcher,
+    StaticSystemPrompt,
+    SystemPromptProvider,
+    ToolDispatcher,
+)
+from mloop.types import TokenUsage
+
+BUDGET_EXHAUSTED_INSTRUCTION = (
+    "Budget exhausted. Do not attempt any further tool work. Summarize the progress so "
+    "far: what was tried, what changed, current best result, and the exact next step "
+    "for a human or a future run."
+)
+
+RETRY_BACKOFF_BASE = 0.5
+RETRY_BACKOFF_CAP = 4.0
+
+Sleeper = Callable[[float], None]
+
+
+def _default_sleeper(seconds: float) -> None:
+    time.sleep(seconds)
+
+
+def retry_backoff_delay(attempt: int, cap: float = RETRY_BACKOFF_CAP) -> float:
+    """Backoff before retry ``attempt`` (1-based): min(2^(attempt-1) * 0.5, cap)."""
+    return min(2 ** (attempt - 1) * RETRY_BACKOFF_BASE, cap)
+
+
+@dataclass
+class LoopConfig:
+    """Kernel call knobs (spec 5.4 defaults)."""
+
+    model_name: str = "mloop"
+    max_retries: int = 2
+    backoff_base: float = RETRY_BACKOFF_BASE
+    backoff_cap: float = RETRY_BACKOFF_CAP
+    temperature: float | None = None
+    max_tokens: int | None = None
+    summary_max_tokens: int = 1024
+
+
+class AgentLoop:
+    """Port-adapter kernel: everything injectable, zero runtime dependencies."""
+
+    def __init__(
+        self,
+        *,
+        model: ModelClient,
+        dispatcher: ToolDispatcher | None = None,
+        system_prompt: SystemPromptProvider | None = None,
+        cache: CacheStrategy | None = None,
+        sink: EventSink | None = None,
+        hooks: object | None = None,
+        budget: IterationBudget | None = None,
+        collaboration: CollaborationMode = DEFAULT_COLLABORATION_MODE,
+        interrupt_check: InterruptCheck | None = None,
+        config: LoopConfig | None = None,
+        sleeper: Sleeper = _default_sleeper,
+    ) -> None:
+        self._model = model
+        self._dispatcher = dispatcher if dispatcher is not None else NoopToolDispatcher()
+        self._system_prompt = system_prompt if system_prompt is not None else StaticSystemPrompt("")
+        self._cache = cache if cache is not None else NoopCacheStrategy()
+        self._sink = sink
+        self._hooks = hooks
+        self._budget = budget if budget is not None else IterationBudget()
+        self._collaboration = collaboration
+        self._interrupt_check = interrupt_check
+        self._config = config if config is not None else LoopConfig()
+        self._sleeper = sleeper
+
+    def _emit(self, event: str, **payload: object) -> None:
+        if self._sink is not None:
+            record: dict = {"event": event, **payload}
+            self._sink.emit(record)
+
+    def _hook(self, name: str, info: dict) -> None:
+        if self._hooks is not None:
+            getattr(self._hooks, name)(info)
+
+    def _model_call(self, request: LLMRequest) -> LLMResponse:
+        """complete() with bounded retries and exponential backoff (0.5s base, 4s cap)."""
+        attempts = self._config.max_retries + 1
+        last_error: ModelCallError | None = None
+        for attempt in range(1, attempts + 1):
+            try:
+                return self._model.complete(request)
+            except ModelCallError as error:
+                last_error = error
+                if attempt < attempts:
+                    delay = min(2 ** (attempt - 1) * self._config.backoff_base, self._config.backoff_cap)
+                    self._emit(MODEL_RETRY, attempt=attempt, delay=delay)
+                    self._sleeper(delay)
+        assert last_error is not None
+        raise last_error
+
+    def _check_interrupt(self) -> bool:
+        return self._interrupt_check is not None and self._interrupt_check()
+
+    def _dispatch(self, call: ToolCallPart) -> dict:
+        spec = next((s for s in self._dispatcher.specs() if s.name == call.name), None)
+        if spec is not None and not tool_allowed(self._collaboration, spec):
+            return {
+                "ok": False,
+                "error": f"tool blocked by collaboration mode: {call.name}",
+                "error_type": "tool_blocked",
+            }
+        return self._dispatcher.dispatch(call.name, call.arguments)
+
+    def run(self, initial_messages: list[Message]) -> TurnResult:
+        emit_tool_events: list[ToolEvent] = []
+        usage_total = TokenUsage()
+        messages = list(initial_messages)
+        self._emit(LOOP_STARTED, rounds_total=self._budget.rounds_total)
+        self._hook("on_loop_start", {"rounds_total": self._budget.rounds_total})
+
+        result = self._run_turns(messages, emit_tool_events, usage_total)
+        self._emit(LOOP_FINISHED, outcome=result.outcome.value, rounds_used=result.rounds_used)
+        self._hook("on_loop_end", {"outcome": result.outcome.value})
+        return result
+
+    def _run_turns(
+        self, messages: list[Message], tool_events: list[ToolEvent], usage_total: TokenUsage
+    ) -> TurnResult:
+        while True:
+            if self._check_interrupt():
+                self._emit(LOOP_INTERRUPTED)
+                return TurnResult(
+                    outcome=LoopOutcome.INTERRUPTED,
+                    text="",
+                    tool_events=tool_events,
+                    usage=usage_total,
+                    rounds_used=self._budget.rounds_used,
+                )
+            if not self._budget.consume_round():
+                return self._summary_round(messages, tool_events, usage_total)
+
+            self._emit(TURN_STARTED, round=self._budget.rounds_used)
+            self._hook("on_turn_start", {"round": self._budget.rounds_used})
+            self._emit(MODEL_CALL_STARTED, round=self._budget.rounds_used)
+            request = LLMRequest(
+                model=self._config.model_name,
+                messages=messages,
+                system=self._system_prompt.build() or None,
+                tools=allowed_specs(self._collaboration, list(self._dispatcher.specs())),
+                temperature=self._config.temperature,
+                max_tokens=self._config.max_tokens,
+            )
+            response = self._model_call(request)
+            self._budget.record_usage(response.usage)
+            usage_total = usage_total.add(response.usage)
+            self._emit(MODEL_CALL_COMPLETED, round=self._budget.rounds_used, stop=str(response.stop_reason.value))
+
+            calls = [p for p in response.parts if isinstance(p, ToolCallPart)]
+            text = "".join(p.text for p in response.parts if hasattr(p, "text"))
+            if not calls:
+                self._emit(TURN_COMPLETED, round=self._budget.rounds_used)
+                self._hook("on_turn_end", {"round": self._budget.rounds_used})
+                return TurnResult(
+                    outcome=LoopOutcome.COMPLETED,
+                    text=text,
+                    tool_events=tool_events,
+                    usage=usage_total,
+                    rounds_used=self._budget.rounds_used,
+                    stop_reason=response.stop_reason.value,
+                )
+
+            assistant = Message(
+                role="assistant",
+                parts=response.parts,
+                metadata={"reasoning_blocks": response.reasoning_blocks} if response.reasoning_blocks else {},
+            )
+            messages.append(assistant)
+            waiting_prompt: str | None = None
+            for call in calls:
+                if self._check_interrupt():
+                    self._emit(LOOP_INTERRUPTED)
+                    return TurnResult(
+                        outcome=LoopOutcome.INTERRUPTED,
+                        text=text,
+                        tool_events=tool_events,
+                        usage=usage_total,
+                        rounds_used=self._budget.rounds_used,
+                    )
+                self._emit(TOOL_STARTED, tool=call.name, round=self._budget.rounds_used)
+                self._hook("on_tool_start", {"tool": call.name})
+                try:
+                    envelope = self._dispatch(call)
+                except WaitingForUserInput as hitl:
+                    waiting_prompt = hitl.prompt
+                    envelope = {
+                        "ok": False,
+                        "error": hitl.prompt,
+                        "error_type": "waiting_for_user_input",
+                    }
+                tool_events.append(ToolEvent(name=call.name, arguments=call.arguments, envelope=envelope, call_id=call.id))
+                self._emit(TOOL_COMPLETED, tool=call.name, ok=envelope.get("ok", False))
+                self._hook("on_tool_end", {"tool": call.name, "ok": envelope.get("ok", False)})
+                messages.append(
+                    Message.tool_result(
+                        call.id,
+                        json.dumps(envelope, ensure_ascii=False),
+                        is_error=not envelope.get("ok", False),
+                    )
+                )
+                if waiting_prompt is not None:
+                    self._emit(LOOP_WAITING)
+                    return TurnResult(
+                        outcome=LoopOutcome.WAITING,
+                        text=waiting_prompt,
+                        tool_events=tool_events,
+                        usage=usage_total,
+                        rounds_used=self._budget.rounds_used,
+                    )
+            self._emit(TURN_COMPLETED, round=self._budget.rounds_used)
+            self._hook("on_turn_end", {"round": self._budget.rounds_used})
+            # loop continues: the model sees the tool results next round
+
+    def _summary_round(
+        self, messages: list[Message], tool_events: list[ToolEvent], usage_total: TokenUsage
+    ) -> TurnResult:
+        """AC-M1-3: budget exhausted -> one tool-less summary round, no tools ever run."""
+        self._emit(BUDGET_EXHAUSTED)
+        self._emit(SUMMARY_STARTED)
+        summary_request = LLMRequest(
+            model=self._config.model_name,
+            messages=[*messages, Message.user(BUDGET_EXHAUSTED_INSTRUCTION)],
+            system=self._system_prompt.build() or None,
+            tools=[],  # tool-less: the summary round can never execute tools
+            max_tokens=self._config.summary_max_tokens,
+        )
+        response = self._model_call(summary_request)
+        self._budget.record_usage(response.usage)
+        usage_total = usage_total.add(response.usage)
+        text = "".join(p.text for p in response.parts if hasattr(p, "text"))
+        return TurnResult(
+            outcome=LoopOutcome.BUDGET_EXHAUSTED,
+            text=text,
+            tool_events=tool_events,
+            usage=usage_total,
+            rounds_used=self._budget.rounds_used,
+            stop_reason=response.stop_reason.value,
+            summary=True,
+        )

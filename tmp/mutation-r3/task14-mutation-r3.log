@@ -1,0 +1,8 @@
+=== baseline (expect green) ===
+exit=0 :: 1 passed in 4.72s
+=== mutant: drift condition disabled (expect red) ===
+exit=1 :: 1 failed in 4.87s
+=== restore (expect green) ===
+exit=0 :: 1 passed in 4.86s
+READINGS baseline=0 mutant=1 restore=0
+MUTATION OK: green / red / green

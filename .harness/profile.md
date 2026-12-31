@@ -7,10 +7,10 @@
 | shape | library（CLI/库形态；无 Web 前端，dev-loop 步骤 5 标 N/A） | 规格 3.1 F6：CLI 全套，看板为 M3 只读投影 |
 | language | Python ≥3.12（3.12 开发） | ADR-0002 / PRD Q-02 |
 | package_manager | pip（dev 安装 `pip install -e ".[dev]"`） | pyproject.toml |
-| gate | `python scripts/gate.py`（pytest + ruff check src tests + mypy，一条跑全绿；本地与 CI 同一入口） | ADR-0002 / ci.yml |
+| gate | `python scripts/gate.py`（pytest + ruff check src tests scripts + mypy，一条跑全绿；本地与 CI 同一入口） | ADR-0002 / ci.yml（r9 起纳入 scripts） |
 | test | `python -m pytest -q` | pyproject [tool.pytest.ini_options] |
-| run_smoke | `python -c "import mloop; print(mloop.__version__)"` | M0 骨架冒烟（后续里程碑随 CLI 落地更新） |
-| lint | `ruff check src tests` | scripts/gate.py 内嵌 |
+| run_smoke | `python scripts/gate.py` + `python -I scripts/m2_smoke.py`（M2 命令面实跑 24 断言，r9 增 lease --force / y--always 拒绝；M1 六命令脚本存 tmp/m1-cli-smoke-r5/） | M2 收口更新（2027-01-01 r9；M0 版为版本号打印） |
+| lint | `ruff check src tests scripts` | scripts/gate.py 内嵌（r9 起） |
 | typecheck | `mypy`（files=src） | pyproject [tool.mypy] |
 | 运行时依赖 | 零第三方（机器强制 tests/test_zero_deps.py） | ADR-0002 / 规格 AC-M0-4 |
 

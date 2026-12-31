@@ -1,0 +1,3 @@
+# MLoop hard denylist (F2.7, enforced from M2). Path patterns, one per line.
+denylist: []
+max_files: 200

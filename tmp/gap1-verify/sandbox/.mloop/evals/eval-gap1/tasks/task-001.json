@@ -1,0 +1,21 @@
+{
+  "task_id": "task-001",
+  "title": "add correctness",
+  "function": "add",
+  "cases": [
+    {
+      "args": [
+        2,
+        3
+      ],
+      "expected": 5
+    },
+    {
+      "args": [
+        -1,
+        1
+      ],
+      "expected": 0
+    }
+  ]
+}

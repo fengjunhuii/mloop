@@ -1,0 +1,4 @@
+{"action": "iteration_claim", "goal_id": "01a2cdaa-e553-7799-912e-510d3169acc2", "iter": 0, "todo_id": "91743df3-335f-4740-9381-5008d6273b81", "ts": 1798746858.8844116}
+{"action": "halt", "global": true, "ts": 1798746858.9003553}
+{"action": "kill_switch_stop", "goal_id": "01a2cdaa-e553-7799-912e-510d3169acc2", "iter": 1, "ts": 1798746859.3842483}
+{"action": "run_finished", "goal_id": "01a2cdaa-e553-7799-912e-510d3169acc2", "outcome": "kill_switch", "ts": 1798746859.3852448}
