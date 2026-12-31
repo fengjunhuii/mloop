@@ -1,0 +1,369 @@
+"""TASK-12 B1-B6: CLI six commands, exit-code contract, --json parity."""
+
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent / "fixtures"))
+sys.path.insert(0, str(Path(__file__).parent))
+
+from fake_provider import FakeModelClient
+
+from helpers_evals import GOOD_SOLUTION
+from mloop import cli
+from mloop.errors import ModelCallError
+from mloop.llm.types import LLMResponse, StopReason
+from mloop.messages import TextPart, ToolCallPart
+from mloop.types import TokenUsage
+
+
+def _run(argv: list[str], cwd: Path | None = None, expect: int | None = None):
+    if cwd is not None:
+        import os
+
+        previous = os.getcwd()
+        os.chdir(cwd)
+        try:
+            code = cli.main(argv)
+        finally:
+            os.chdir(previous)
+    else:
+        code = cli.main(argv)
+    if expect is not None:
+        assert code == expect, f"exit {code} != {expect} for {argv}"
+    return code
+
+
+def _make_demo_workspace(tmp_path: Path) -> Path:
+    """A minimal eval source dir + workspace the CLI can act on."""
+    import shutil
+
+    from helpers_evals import make_eval_dir
+
+    workspace = tmp_path / "repo"
+    workspace.mkdir()
+    (workspace / "calculator.py").write_text("def add(a, b):\n    raise NotImplementedError\n", encoding="utf-8")
+    # build a source eval with helpers, then reuse its tree as --tasks-dir content
+    source = make_eval_dir(tmp_path / "evalsrc")
+    shutil.copy2(source / "eval.json", tmp_path / "decl.json")
+    return workspace
+
+
+def _setup_repo(tmp_path: Path) -> Path:
+    workspace = _make_demo_workspace(tmp_path)
+    _run(["init"], cwd=workspace, expect=0)
+    return workspace
+
+
+def _tool_call_response() -> LLMResponse:
+    return LLMResponse(
+        parts=(ToolCallPart(id="c1", name="write_file", arguments={
+            "path": "calculator.py",
+            "content": GOOD_SOLUTION,
+        }),),
+        stop_reason=StopReason.TOOL_USE,
+        usage=TokenUsage(input_tokens=10, output_tokens=5),
+    )
+
+
+def _text(text: str) -> LLMResponse:
+    return LLMResponse(
+        parts=(TextPart(text),),
+        stop_reason=StopReason.END_TURN,
+        usage=TokenUsage(input_tokens=3, output_tokens=2),
+    )
+
+
+def _fake(responses):
+    return FakeModelClient(responses=list(responses))
+
+
+def test_b2_init_creates_skeleton_and_refuses_duplicate(tmp_path) -> None:
+    workspace = _setup_repo(tmp_path)
+    assert (workspace / ".mloop" / "mloop.db").is_file()
+    assert (workspace / ".mloop" / "mloop.toml").is_file()
+    assert (workspace / ".mloop" / "safety.yaml").is_file()
+    code = _run(["init"], cwd=workspace)
+    assert code == 2  # existing .mloop refuses
+
+
+def test_b2_init_json_flag_parses(tmp_path) -> None:
+    workspace = _make_demo_workspace(tmp_path)
+    import io
+    import os
+    from contextlib import redirect_stdout
+
+    os.chdir(workspace)
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        code = cli.main(["--json", "init"])
+    os.chdir(tmp_path)
+    assert code == 0
+    payload = json.loads(buffer.getvalue())
+    assert payload["initialized"] is True
+
+
+def test_b3_eval_new_check_freeze_repair_chain(tmp_path) -> None:
+    workspace = _setup_repo(tmp_path)
+    source = tmp_path / "evalsrc" / "evals" / "demo-fix"
+    _run(["eval", "new", "demo-fix", "--tasks-dir", str(source)], cwd=workspace, expect=0)
+    _run(["eval", "check", "demo-fix"], cwd=workspace, expect=0)  # all checks pass -> valid
+    _run(["eval", "freeze", "demo-fix", "--yes"], cwd=workspace, expect=0)
+    # non-interactive freeze without --yes is refused (double-confirm policy)
+    _run(["eval", "freeze", "demo-fix", "--yes"], cwd=workspace, expect=2)  # frozen -> not valid anymore
+    # tamper -> check reports invalid (exit 1) -> repair restores
+    task_file = workspace / ".mloop" / "evals" / "demo-fix" / "tasks" / "task-001.json"
+    task_file.write_text(task_file.read_text(encoding="utf-8") + " ", encoding="utf-8")
+    _run(["eval", "check", "demo-fix"], cwd=workspace, expect=1)
+    _run(["eval", "repair", "demo-fix", "--reason", "restored from template"], cwd=workspace, expect=0)
+    _run(["eval", "repair", "demo-fix", "--reason", "again"], cwd=workspace, expect=2)  # only invalid repairs
+
+
+def test_b3_eval_freeze_non_interactive_requires_yes(tmp_path) -> None:
+    workspace = _setup_repo(tmp_path)
+    source = tmp_path / "evalsrc" / "evals" / "demo-fix"
+    _run(["eval", "new", "demo-fix", "--tasks-dir", str(source)], cwd=workspace, expect=0)
+    _run(["eval", "check", "demo-fix"], cwd=workspace, expect=0)
+    _run(["eval", "freeze", "demo-fix"], cwd=workspace, expect=2)  # no --yes in non-TTY
+
+
+def test_b4_goal_lifecycle(tmp_path) -> None:
+    workspace = _setup_repo(tmp_path)
+    source = tmp_path / "evalsrc" / "evals" / "demo-fix"
+    _run(["eval", "new", "demo-fix", "--tasks-dir", str(source)], cwd=workspace, expect=0)
+    import io
+    import os
+    from contextlib import redirect_stdout
+
+    os.chdir(workspace)
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        cli.main(["--json", "goal", "new", "--title", "demo goal", "--eval", "demo-fix"])
+    created = json.loads(buffer.getvalue())
+    goal_id = created["goal_id"]
+    os.chdir(tmp_path)
+
+    _run(["goal", "list"], cwd=workspace, expect=0)
+    _run(["goal", "show", goal_id], cwd=workspace, expect=0)
+    _run(["goal", "pause", goal_id], cwd=workspace, expect=0)
+    _run(["goal", "resume", goal_id], cwd=workspace, expect=0)
+    _run(["goal", "lease", goal_id], cwd=workspace, expect=0)
+    _run(["goal", "delete", goal_id], cwd=workspace, expect=2)  # needs --yes
+    _run(["goal", "delete", goal_id, "--yes"], cwd=workspace, expect=0)
+    _run(["goal", "show", goal_id], cwd=workspace, expect=2)  # unknown -> usage error
+    _run(["goal", "show", "missing-goal"], cwd=workspace, expect=2)
+
+
+def test_b6_run_requires_config_when_not_dry(tmp_path) -> None:
+    workspace = _setup_repo(tmp_path)
+    source = tmp_path / "evalsrc" / "evals" / "demo-fix"
+    _run(["eval", "new", "demo-fix", "--tasks-dir", str(source)], cwd=workspace, expect=0)
+    import io
+    import os
+    from contextlib import redirect_stdout
+
+    os.chdir(workspace)
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        cli.main(["--json", "goal", "new", "--title", "g", "--eval", "demo-fix"])
+    goal_id = json.loads(buffer.getvalue())["goal_id"]
+    os.chdir(tmp_path)
+
+    # unbound eval -> usage error
+    os.chdir(workspace)
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        cli.main(["--json", "goal", "new", "--title", "no eval"])
+    plain_goal = json.loads(buffer.getvalue())["goal_id"]
+    os.chdir(tmp_path)
+    _run(["run", "--goal", plain_goal], cwd=workspace, expect=2)
+
+    # dry termination runs zero iterations without any model config
+    _run(["run", "--goal", goal_id, "--termination", "dry"], cwd=workspace, expect=0)
+
+    # real termination without model config -> exit 2 with clear error
+    _run(["run", "--goal", goal_id], cwd=workspace, expect=2)
+
+
+def test_b4_run_full_cycle_fake_provider(tmp_path, monkeypatch) -> None:
+    workspace = _setup_repo(tmp_path)
+    source = tmp_path / "evalsrc" / "evals" / "demo-fix"
+    _run(["eval", "new", "demo-fix", "--tasks-dir", str(source)], cwd=workspace, expect=0)
+    _run(["eval", "check", "demo-fix"], cwd=workspace, expect=0)
+    _run(["eval", "freeze", "demo-fix", "--yes"], cwd=workspace, expect=0)
+
+    import io
+    import os
+    from contextlib import redirect_stdout
+
+    os.chdir(workspace)
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        cli.main(["--json", "goal", "new", "--title", "run goal", "--eval", "demo-fix", "--budget-rounds", "3"])
+    goal_id = json.loads(buffer.getvalue())["goal_id"]
+    os.chdir(tmp_path)
+
+    # baseline variant: model does nothing, scores stay at zero
+    monkeypatch.setattr(cli, "_build_model_client", lambda: _fake([_text("nothing to do")] * 6))
+    _run(["run", "--goal", goal_id, "--variant", "baseline", "--patience", "2"], cwd=workspace, expect=0)
+
+    # candidate variant: first iteration writes the fix, later ones plateau
+    monkeypatch.setattr(
+        cli,
+        "_build_model_client",
+        lambda: _fake([_tool_call_response(), _text("fix applied"), _text("hold"), _text("hold"), _text("hold")]),
+    )
+    _run(["run", "--goal", goal_id, "--variant", "candidate", "--patience", "2"], cwd=workspace, expect=0)
+
+    # compare produces Wilson report; --json payload parseable
+    os.chdir(workspace)
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        code = cli.main(["--json", "compare", f"goal:{goal_id}", "baseline", "candidate"])
+    os.chdir(tmp_path)
+    assert code == 0
+    payload = json.loads(buffer.getvalue())
+    assert payload["variant_a"]["variant"] == "baseline"
+    assert payload["variant_b"]["completed"] == 5
+    assert len(payload["variant_a"]["ci"]) == 2
+    assert payload["drift"], "all five tasks must flip between the variants"
+    report_file = Path(payload["report_file"])
+    assert report_file.is_file()
+
+    # X5: tamper the frozen eval, compare must refuse with exit 2
+    task_file = workspace / ".mloop" / "evals" / "demo-fix" / "tasks" / "task-002.json"
+    task_file.write_text(task_file.read_text(encoding="utf-8") + " ", encoding="utf-8")
+    _run(["compare", goal_id, "baseline", "candidate"], cwd=workspace, expect=2)
+
+
+def test_b6_status_and_human_output(tmp_path) -> None:
+    workspace = _setup_repo(tmp_path)
+    _run(["status"], cwd=workspace, expect=0)
+    import io
+    import os
+    from contextlib import redirect_stdout
+
+    os.chdir(workspace)
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        code = cli.main(["--json", "status"])
+    assert code == 0
+    payload = json.loads(buffer.getvalue())
+    assert payload["goals"] == []
+    os.chdir(tmp_path)
+
+
+def test_b5_compare_unknown_goal_exit_2(tmp_path) -> None:
+    workspace = _setup_repo(tmp_path)
+    _run(["compare", "no-such-goal", "a", "b"], cwd=workspace, expect=2)
+
+
+# ---------------------------------------------------------------- review-fix regressions
+
+
+class _FailingClient:
+    """complete() always raises ModelCallError: provider down after retries."""
+
+    def complete(self, request):
+        raise ModelCallError("provider unreachable after retries")
+
+    def stream(self, request):
+        raise ModelCallError("provider unreachable after retries")
+
+
+def _goal_for_run(tmp_path: Path, budget_rounds: int = 3) -> tuple[Path, str]:
+    workspace = _setup_repo(tmp_path)
+    source = tmp_path / "evalsrc" / "evals" / "demo-fix"
+    _run(["eval", "new", "demo-fix", "--tasks-dir", str(source)], cwd=workspace, expect=0)
+    _run(["eval", "check", "demo-fix"], cwd=workspace, expect=0)
+    _run(["eval", "freeze", "demo-fix", "--yes"], cwd=workspace, expect=0)
+    import io
+    import os
+    from contextlib import redirect_stdout
+
+    os.chdir(workspace)
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        cli.main(["--json", "goal", "new", "--title", "review fixes", "--eval", "demo-fix",
+                  "--budget-rounds", str(budget_rounds)])
+    goal_id = json.loads(buffer.getvalue())["goal_id"]
+    os.chdir(tmp_path)
+    return workspace, goal_id
+
+
+def test_mloop_dir_is_protected_from_agent_writes(tmp_path) -> None:
+    workspace = _setup_repo(tmp_path)
+    eval_root = workspace / ".mloop" / "evals" / "demo-fix"
+    journal = cli.FileJournal()
+    registry = cli._run_tool_registry(workspace, eval_root, journal)
+    # relative path: the drive-absolute rejection must not mask the protected-root guard
+    envelope = registry.dispatcher().dispatch("write_file", {
+        "path": ".mloop/ledgers/g/ledger.jsonl",
+        "content": '{"iter":0,"decision":"keep"}',
+    })
+    assert envelope["ok"] is False
+    assert envelope["error_type"] == "GuardViolation"
+    assert "protected" in envelope["error"]
+    assert not (workspace / ".mloop" / "ledgers" / "g" / "ledger.jsonl").exists()
+
+
+def test_run_records_crash_row_and_reverts_on_model_failure(tmp_path, monkeypatch) -> None:
+    workspace, goal_id = _goal_for_run(tmp_path)
+    broken = (workspace / "calculator.py").read_text(encoding="utf-8")
+    monkeypatch.setattr(cli, "_build_model_client", lambda: _FailingClient())
+    import io
+    import os
+    from contextlib import redirect_stdout
+
+    os.chdir(workspace)
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        code = cli.main(["--json", "run", "--goal", goal_id, "--variant", "baseline", "--patience", "2"])
+    os.chdir(tmp_path)
+    assert code == 2
+    payload = json.loads(buffer.getvalue())
+    assert payload["outcome"] == "crash"
+    assert payload["iterations"] == 1
+    assert payload["ledger"][0]["decision"] == "crash"
+    assert (workspace / "calculator.py").read_text(encoding="utf-8") == broken
+
+
+def test_run_refuses_rerun_of_scored_variant(tmp_path, monkeypatch) -> None:
+    workspace, goal_id = _goal_for_run(tmp_path)
+    monkeypatch.setattr(cli, "_build_model_client", lambda: _fake([_text("nothing to do")] * 6))
+    _run(["run", "--goal", goal_id, "--variant", "baseline", "--patience", "2"], cwd=workspace, expect=0)
+    _run(["run", "--goal", goal_id, "--variant", "baseline", "--patience", "2"], cwd=workspace, expect=2)
+    _run(["run", "--goal", goal_id, "--variant", "baseline", "--patience", "2", "--resume"], cwd=workspace, expect=2)
+
+
+def test_run_budget_zero_produces_toolless_wrapup_summary(tmp_path, monkeypatch) -> None:
+    workspace, goal_id = _goal_for_run(tmp_path, budget_rounds=0)
+    monkeypatch.setattr(cli, "_build_model_client", lambda: _fake([_text("wrapup: nothing tried")]))
+    import io
+    import os
+    from contextlib import redirect_stdout
+
+    os.chdir(workspace)
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        code = cli.main(["--json", "run", "--goal", goal_id, "--variant", "baseline", "--patience", "2"])
+    os.chdir(tmp_path)
+    assert code == 0
+    payload = json.loads(buffer.getvalue())
+    assert payload["outcome"] == "budget_exhausted"
+    assert payload["iterations"] == 0
+    assert payload["ledger"] == []
+    assert payload["summary"] == "wrapup: nothing tried"
+
+
+def test_eval_new_with_too_few_tasks_exits_2(tmp_path) -> None:
+    workspace = _setup_repo(tmp_path)
+    import json as json_module
+    import shutil
+
+    source = tmp_path / "tiny-eval"
+    (source / "tasks").mkdir(parents=True)
+    for task_id in ("task-001", "task-002", "task-003"):
+        (source / "tasks" / f"{task_id}.json").write_text(json_module.dumps({"task_id": task_id}), encoding="utf-8")
+    shutil.copy2(tmp_path / "evalsrc" / "evals" / "demo-fix" / "judge.py", source / "judge.py")
+    _run(["eval", "new", "tiny", "--tasks-dir", str(source)], cwd=workspace, expect=2)

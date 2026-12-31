@@ -115,7 +115,7 @@ NEW assets/templates/optimize-loop/**（模板资产，随包分发）
 - **H 阻塞**：无。
 - **I 孤岛提示词**：角色=MLoop 测试开发者。目标=写 roundtrip 属性测试与 fake provider。背景=TASK-2/3 两适配器已在仓。不要做=不改适配器实现（发现 bug 回报不自行修）。必须先阅读=llm/openai.py 与 anthropic.py 全文。改动要求=仅新增测试与 fixture。验收=roundtrip 全绿。汇报=用例清单。
 
-## TASK-4B: LLMConfig、urllib HTTP 客户端与智谱接入【待办】（2027-01-01 增补：覆盖对账修正 ITEM-3/6 + 用户授权真实 key）
+## TASK-4B: LLMConfig、urllib HTTP 客户端与智谱接入【完成 2027-01-01】（gate PASSED：pytest 68 passed / ruff / mypy；B1-B4 全过——别名归一/离线请求形状/SSE 双格式/key 不进 repr 与异常）
 
 - **A 背景**：wire 适配器（TASK-2/3）还缺发出真 HTTP 的客户端与配置入口——ITEM-3（LLMConfig+api 别名）与 ITEM-6（urllib+SSE+collector）原包漏列，本 TASK 补上；用户 2027-01-01 授权真实 LLM key（智谱优先，OpenAI 兼容端点）。
 - **B 验收**：B1 LLMConfig(api/model/api_key/base_url/timeout_seconds=600/max_tokens/headers) + 别名归一白名单（openai-chat-completions/anthropic-messages/zhipu→openai 兼容默认 base_url=https://open.bigmodel.cn/api/paas/v4/）；B2 ConfiguredHTTPClient.complete 用 monkeypatch urlopen 离线测试（请求形状/超时传递/header 组装/非 2xx→ModelCallError）；B3 SSE 流式解析（data: 行累积、[DONE]/message_stop 终止）离线测试；B4 密钥纪律：key 只经参数/env/外部配置文件传入，任何日志/异常/repr 不含 key（测试断言 str(error) 与 repr 不含 key 子串）。
@@ -127,7 +127,7 @@ NEW assets/templates/optimize-loop/**（模板资产，随包分发）
 - **H 阻塞**：无。
 - **I 孤岛提示词**：角色=MLoop HTTP 层开发者。目标=按 D 建配置与客户端。背景=TASK-2/3 适配器已在仓（读 llm/types.py 与两个 wire 文件）。不要做=不碰 loop/CLI；不把任何 key 写进仓/测试/日志。必须先阅读=llm/types.py 全文与 openai.py 的请求形状。改动要求=urllib 标准库；超时显式；SSE 逐行解析。验收=monkeypatch 离线用例全绿。汇报=文件清单+用例数。
 
-## TASK-5: 工具原语与注入协议完整化【待办】
+## TASK-5: 工具原语与注入协议完整化【完成 2027-01-01】（gate PASSED：pytest 77 passed / ruff / mypy；B1-B4 全过 + mutation 抽查通过：tool_allowed 恒真变异→test_b4 红→还原绿，读数 tmp/mutation-r2/）
 
 - **A 背景**：loop 的工具面——五类副作用分级是安全模型骨架（规格 A4/X6a 依赖），ToolRegistry 的 JSON 信封是错误遏制的数据契约。
 - **B 验收**：B1 ToolRegistry 装饰器注册、重名抛错；B2 dispatch 返回 {"ok":true,"tool","result"} / {"ok":false,"error","error_type"} 信封；B3 effect 五类齐备且 spec 可查；B4 协作模式双维封锁（名字+effect 类）纯函数 tool_allowed 可单测。
@@ -139,7 +139,7 @@ NEW assets/templates/optimize-loop/**（模板资产，随包分发）
 - **H 阻塞**：无。
 - **I 孤岛提示词**：角色=MLoop 工具层开发者。目标=按 D 建工具注册与协作封锁。背景=TASK-1 类型已在仓。不要做=不实现 loop 调度。必须先阅读=src/mloop/types.py、protocols.py。改动要求=信封字段逐字一致。验收=test_tools.py 全绿。汇报=同前。
 
-## TASK-6: 预算、AgentLoop 主循环与收尾轮（AC-M1-3）【待办】
+## TASK-6: 预算、AgentLoop 主循环与收尾轮（AC-M1-3）【完成 2027-01-01】（gate PASSED：pytest 99 passed / ruff / mypy；B1-B7 全过——预扣预算/四型终止/退避重试 0.5-1.0s/工具遏制/HITL waiting/中断/禁工具收尾轮(mutation: 收尾轮 tools=[] 断言变异→红→还原绿)+13 事件常量+hooks 六钩点）
 
 - **A 背景**：内核心脏——预扣预算循环、模型调用重试、工具串行分发、门控判定、HITL/中断、预算耗尽禁工具总结轮（AC-M1-3 验收点）。
 - **B 验收**：B1 预扣制预算（consume 先扣后干）；B2 终止四型可判定（budget/patience/threshold/dry）；B3 模型异常退避重试 2 次（0.5s 起、min(2^n*0.5,4.0) 封顶）后抛 ModelCallError；B4 工具异常转 {"ok":false} 消息且 WaitingForUserInput 上抛转 waiting 结局；B5 interrupt_check 命中→interrupted 结局；B6 预算耗尽→追加系统收尾指令→allow_tools=False 末轮→总结进入 TurnResult（AC-M1-3，FakeProvider 断言无网络）；B7 台账事件（loop.started/tool.started/tool.completed/loop.finished 常量）经 EventSink 可收。
@@ -151,7 +151,7 @@ NEW assets/templates/optimize-loop/**（模板资产，随包分发）
 - **H 阻塞**：无。
 - **I 孤岛提示词**：角色=MLoop 内核开发者。目标=按 D 建 loop 五模块与全行为测试。背景=TASK-1..5 已在仓（协议注入架构）。不要做=不碰 evals/CLI/存储。必须先阅读=protocols.py/tools.py/llm/types.py。改动要求=全同步阻塞；工具串行执行；每行为一测试。验收=test_loop.py 全绿含收尾轮用例。汇报=行为清单+用例数。
 
-## TASK-7: CJK 估算与压缩【待办】
+## TASK-7: CJK 估算与压缩【完成 2027-01-01】（gate PASSED：pytest 112 passed / ruff / mypy；B1-B3 全过——分桶估算/0.7 阈值/tool-pair 安全+孤儿清除(mutation: 阈值恒假变异→红→还原绿)，读数 tmp/mutation-r2/task7-*.log）
 
 - **A 背景**：上下文工程——rt 的 chars/4 对 CJK 低估是已登记坑（调研提名台账），MLoop 分语言估率；压缩 tool-pair 安全防孤儿 tool_result。
 - **B 验收**：B1 拉丁≈chars/4、CJK≈chars/1.5（混合按字符类别分桶）、图片扁平 768；B2 should_compact=估算≥max*0.7；B3 compact 保留头部 system+尾部窗口（尾部起点不落在 tool-result 上）、中段摘要经 ModelClient、孤儿 tool_result 清除。
@@ -163,7 +163,7 @@ NEW assets/templates/optimize-loop/**（模板资产，随包分发）
 - **H 阻塞**：无。
 - **I 孤岛提示词**：角色=MLoop 上下文层开发者。目标=按 D 建估算与压缩。背景=MESSAGE 中立类型已在仓。不要做=不改 loop。必须先阅读=messages.py、protocols.py。改动要求=纯函数估算+Compactor 协议。验收=test_context.py 全绿。汇报=同前。
 
-## TASK-8: Eval 模型、三检查与冻结（AC-M1-4）【待办】
+## TASK-8: Eval 模型、三检查与冻结（AC-M1-4）【完成 2027-01-01】（gate PASSED：pytest 157 passed / ruff / mypy；B1-B5 全过——6.1 校验/三检查失败形态×3/必败捷径预览/摘要冻结+篡改检测(含 eval.json 判据阈值改动)/repair 受控通道；mutation: detect_tampering 恒假变异→3 红→还原绿）
 
 - **A 背景**：评测门地基——Eval 数据模型（规格 5.2 evals 表口径）、有效性三检查、sha256 摘要冻结与篡改→invalid（AC-M1-4）。
 - **B 验收**：B1 Eval/Task/Criterion 数据模型带 6.1 校验（slug 正则/task_count≥5/signal_type 枚举）；B2 三检查（参考解满分/起点最低分/首命令可跑）各一失败形态测试；B3 必败捷径预览结构产出；B4 freeze 落 digest、frozen 后任一任务文件字节改动→detect 置 invalid；B5 repair --reason 受控通道回到 valid。
@@ -175,7 +175,7 @@ NEW assets/templates/optimize-loop/**（模板资产，随包分发）
 - **H 阻塞**：无。
 - **I 孤岛提示词**：角色=MLoop 评测门开发者。目标=按 D 建模型/检查/冻结。背景=内核已在仓但本 TASK 不依赖 loop。不要做=不实现 runner/stats。必须先阅读=规格 F3.1-3.3 与 5.2 evals 行。改动要求=hashlib sha256；文本任务格式 JSON。验收=篡改检测用例全绿。汇报=同前。
 
-## TASK-9: runner、trial 五态与 Wilson 对比报告（AC-M1-5）【待办】
+## TASK-9: runner、trial 五态与 Wilson 对比报告（AC-M1-5）【完成 2027-01-01】（gate PASSED：pytest 157 passed；B1-B5 全过——600s 超时杀进程/五态互斥映射/Wilson 手算 oracle(12/14→CI 含 0.857,边界 (0.6007,0.9600)±0.002)/漂移清单+<10 警告+加重复数建议/转义）
 
 - **A 背景**：打分与统计层——本地子进程 runner（600s 超时）、trial 五态互斥（AC-M1-5）、Wilson 95% CI、路由漂移与不清晰协议。
 - **B 验收**：B1 runner 子进程执行判据脚本，600s 超时杀进程记 runtime_failure；B2 五态互斥分类且 judge 花费单列；B3 Wilson 下界/区间计算（手算 oracle 用例：12/14→CI 含真值 0.857）；B4 对比报告含完成数对、CI、路由漂移清单、<10 任务警告；B5 不清晰（区间跨零）时输出加重复数建议。
@@ -187,7 +187,7 @@ NEW assets/templates/optimize-loop/**（模板资产，随包分发）
 - **H 阻塞**：无。
 - **I 孤岛提示词**：角色=MLoop 统计层开发者。目标=按 D 建 runner 与 stats。背景=evals/model.py 已在仓。不要做=不碰 CLI。必须先阅读=evals/model.py。改动要求=runner 用 subprocess+timeout；Wilson 用 math.sqrt。验收=AC-M1-5 用例全绿。汇报=同前。
 
-## TASK-10: 防作弊基线与 G1 注入测试（AC-M1-1）【待办】
+## TASK-10: 防作弊基线与 G1 注入测试（AC-M1-1）【完成 2027-01-01】（gate PASSED：pytest 194 passed；B1-B2 全过——四机制各一单测+22 个编号注入变体 100% 拦截(序号 v01-v22 在脚本内;实现顺序调至 storage 后,因 settlement/台账变体需要存储层,见阶段笔记);mutation: keep 证据白名单检查恒假变异→1 红→还原绿）
 
 - **A 背景**：G1 硬门的防线与验收——评测目录写门、结果完整性、分数文件防植入、报告转义；≥20 攻击变体注入测试（防作弊是裁剪红线）。
 - **B 验收**：B1 guard.py 四机制各一单测；B2 tests/acceptance/test_g1_injection.py ≥20 变体（伪造台账行/绕过 compare/直写 keep/复用 settlement id/篡改 evidence_ref/改冻结 eval 后 compare/植入分数文件/符号链接评测目录/抢跑提分/改判据阈值/伪造 run.json/重复结算/路径穿越/JSON 注入台账/竞态双写/模板缺 termination 混入/eval_id 注入/超长字段/非 UTF-8 字节/权限外写）逐条编号且 100% 拦截。
@@ -199,7 +199,7 @@ NEW assets/templates/optimize-loop/**（模板资产，随包分发）
 - **H 阻塞**：无。
 - **I 孤岛提示词**：角色=MLoop 安全层开发者。目标=按 D 建防线与注入测试。背景=evals 全族已在仓。不要做=放松任何拦截断言。必须先阅读=规格 F3.6 与 evals/*.py。改动要求=每变体独立用例+编号注释。验收=≥20 passed。汇报=变体清单。
 
-## TASK-11: SQLite 存储层【待办】
+## TASK-11: SQLite 存储层【完成 2027-01-01】（gate PASSED：pytest 194 passed；B1-B5 全过——六表+约束/schema_version 迁移(实测踩坑:executescript 隐式提交,DDL 移出事务)/lease CAS 恰一胜出/重跑 superseded+rep+1/事务回滚干净;另修 v22 注入变体暴露的 goal_id 路径穿越缺口）
 
 - **A 背景**：规格 5.2 六表的落地——schema 版本管理、事务与 lease CAS 基础；TASK-12 CLI 的依赖。
 - **B 验收**：B1 六表建表含全部字段与约束（联合唯一/PK/默认值）；B2 schema_version 表+迁移框架（001 初版）；B3 goals 的 lease CAS 原子 UPDATE 用例（两连接争抢恰一成功）；B4 trials 重跑 superseded+rep+1 用例；B5 事务回滚干净。
@@ -211,7 +211,7 @@ NEW assets/templates/optimize-loop/**（模板资产，随包分发）
 - **H 阻塞**：无。
 - **I 孤岛提示词**：角色=MLoop 存储层开发者。目标=按 D 建六表与 CAS。背景=规格 5.2 是唯一口径。不要做=引入 ORM（零依赖）。必须先阅读=规格 5.1/5.2 全文。改动要求=sqlite3 标准库；WAL 模式。验收=storage 全绿。汇报=同前。
 
-## TASK-12: CLI 六命令（AC-M1-7）【待办】
+## TASK-12: CLI 六命令（AC-M1-7）【完成 2027-01-01】（r2 实现主体+r3 修复收尾：pytest 210 passed 含 test_cli.py B1-B6；Windows 本机实跑六命令 14/14 退出码全中(含重复 init/重复 freeze/frozen repair/未知 goal 四条拒绝路径)——脚本与日志 tmp/m1-cli-smoke-r3/run-six-commands.py + six-commands-r3.log；r3 修复:repair-on-valid 退出码 2(EvalStateError 进 main 捕获)、keep 后 journal 基线重置(test_b4 completed=5)、mypy union-attr、ruff 18 处；pyproject [project.scripts] mloop 已加；AC-M1-7 的 CI 腿随 M0 计费问题 blocked(见大纲行 1)，本地实跑为主证据）
 
 - **A 背景**：M1 用户面——init/eval/goal/run/compare/status 六命令接通存储与内核（AC-M1-7 Windows 冒烟的载体）。
 - **B 验收**：B1 argparse 六命令+--json 全覆盖+退出码 0/1/2 契约；B2 init 生成 .mloop/ 骨架且重复 init 拒绝；B3 eval new/check/freeze/repair --reason 走通（基于 TASK-8/9）；B4 goal new/run/compare/status 走通（基于 TASK-6/11）；B5 compare 对 invalid eval 退出码 2（X5）；B6 每命令一条端到端测试（tmp_path 沙箱）。
@@ -223,7 +223,7 @@ NEW assets/templates/optimize-loop/**（模板资产，随包分发）
 - **H 阻塞**：无（CI 计费问题与本 TASK 无关——本地实跑即 AC-M1-7 主证据，CI 复跑随账单修复）。
 - **I 孤岛提示词**：角色=MLoop CLI 开发者。目标=按 D 建六命令。背景=storage/evals/loop 已在仓。不要做=M2 命令（doctor/approve/budget/halt）。必须先阅读=规格 5.3 与 storage.py。改动要求=argparse 子命令；--json 与人类输出同源。验收=test_cli.py 全绿+六命令本机实跑记录。汇报=命令清单。
 
-## TASK-13: optimize-loop 模板【待办】
+## TASK-13: optimize-loop 模板【完成 2027-01-01】（gate PASSED：pytest 209 passed / ruff / mypy；B1-B4 全过——五要素齐备(patience=3/budget_rounds=8)/加载校验/X13 逐要素点名拒载/双信号语义可表达(gate+metric direction=down)+非法 role/direction 拒载；mutation: termination 校验删除→test_b3 红→还原绿，读数 tmp/mutation-r3/task13-mutation-r3.log；顺带把模板加载接入 cmd_goal_new（--template 未知 id → 退出码 2，规格 4.1 步 3「绑定模板」的落地点））
 
 - **A 背景**：首个 loop 模板资产（五要素齐备是 F4.1 硬约束），TASK-14 端到端的被测模板。
 - **B 验收**：B1 模板五要素齐备（program/artifact slot/signal/ledger/termination=plateau(3)+budget(8)）；B2 加载校验通过；B3 删 termination 变体拒载（X13 断言）；B4 双信号语义（gate 必须过+metric 必须降）在数据模型可表达。
@@ -235,7 +235,7 @@ NEW assets/templates/optimize-loop/**（模板资产，随包分发）
 - **H 阻塞**：无。
 - **I 孤岛提示词**：角色=MLoop 资产层开发者。目标=按 D 建模板规范与首个模板。背景=TASK-12 CLI 已在仓。不要做=其余五模板（M2）。必须先阅读=规格 F4 节。改动要求=模板为 Python 常量定义（M2 起迁 JSON 资产）。验收=拒载用例全绿。汇报=同前。
 
-## TASK-14: demo-repo 端到端（AC-M1-6 闭环）【待办】
+## TASK-14: demo-repo 端到端（AC-M1-6 闭环）【完成 2027-01-01】（gate PASSED ×2：pytest 210 passed / ruff / mypy；B1-B5 全过——fixtures/demo-repo 夹具(由 helpers_evals 同源生成,tmp/gen-demo-repo-r3.py)+test_m1_end_to_end.py 六命令全链路(FakeProvider 零网络)两次复跑确定性+快照断言 fixtures/demo-repo/snapshot/compare-snapshot.json(baseline 0/5 vs candidate 5/5,Wilson CI+5 任务路由漂移+<10 警告)；mutation: drift 条件禁用→E2E 红→还原绿，读数 tmp/mutation-r3/task14-mutation-r3.log；ruff extend-exclude demo-repo(夹具=模拟的外部用户项目,不受宿主 lint 约束)）
 
 - **A 背景**：M1 汇总验收——fixtures/demo-repo 上 init→eval new→freeze→goal new→run→compare 全链路（FakeProvider 离线），产出含 Wilson 区间的对比报告；动线「优化循环全链」的拼装点。
 - **B 验收**：B1 demo-repo 夹具（小 Python 模块+tests+判据脚本）；B2 端到端脚本六命令串联成功；B3 对比报告含完成数对+Wilson 区间+台账引用；B4 全程零网络零第三方；B5 输出快照入 fixtures 供回归。

@@ -1,0 +1,21 @@
+{
+  "task_id": "task-002",
+  "title": "sub correctness",
+  "function": "sub",
+  "cases": [
+    {
+      "args": [
+        5,
+        3
+      ],
+      "expected": 2
+    },
+    {
+      "args": [
+        0,
+        4
+      ],
+      "expected": -4
+    }
+  ]
+}

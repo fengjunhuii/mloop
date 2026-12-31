@@ -19,6 +19,9 @@ classifiers = [
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
 
+[project.scripts]
+mloop = "mloop.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
@@ -33,6 +36,8 @@ testpaths = ["tests"]
 line-length = 100
 src = ["src", "tests"]
 target-version = "py312"
+# demo-repo is fixture data simulating an external user project; it is not host code
+extend-exclude = ["tests/fixtures/demo-repo"]
 
 [tool.mypy]
 python_version = "3.12"

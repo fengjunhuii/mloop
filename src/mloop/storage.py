@@ -1,0 +1,437 @@
+"""SQLite storage: six tables, schema versioning, lease CAS, settlements (TASK-11, ITEM-24).
+
+Spec 5.1/5.2 is the only contract. sqlite3 stdlib, WAL mode, no ORM.
+Settlement idempotency: a repeated settlement with the same id returns the
+original row and never double-counts. Ledger rows go through the guard
+validator before they may touch disk.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+from mloop.evals.guard import (
+    LEDGER_DECISIONS,
+    GuardViolation,
+    assert_no_path_traversal,
+    sanitize_line_value,
+    validate_ledger_row,
+)
+from mloop.evals.model import TrialOutcome, TrialRecord
+
+SCHEMA_VERSION = 1
+
+GOAL_STATUSES = ("draft", "running", "paused", "blocked", "report_only", "done", "archived")
+PAUSE_REASONS = ("provider_error", "kill_switch", "manual", "eval_invalid")
+BUDGET_STATES = ("ok", "warn", "exhausted")
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS schema_version (
+  version INTEGER NOT NULL,
+  applied_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS goals (
+  goal_id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  template_id TEXT NOT NULL,
+  eval_id TEXT,
+  status TEXT NOT NULL DEFAULT 'draft',
+  budget_rounds INTEGER NOT NULL DEFAULT 8,
+  budget_tokens INTEGER NOT NULL DEFAULT 200000,
+  budget_state TEXT NOT NULL DEFAULT 'ok',
+  lease_owner TEXT,
+  lease_until INTEGER,
+  kill_flag INTEGER NOT NULL DEFAULT 0,
+  pause_reason TEXT,
+  paused_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS todos (
+  todo_id TEXT PRIMARY KEY,
+  goal_id TEXT NOT NULL REFERENCES goals(goal_id),
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  claimed_by TEXT,
+  settlement_id TEXT
+);
+CREATE TABLE IF NOT EXISTS evals (
+  eval_id TEXT PRIMARY KEY,
+  signal_type TEXT NOT NULL,
+  task_count INTEGER NOT NULL,
+  freeze_digest TEXT,
+  frozen_at INTEGER,
+  repair_reason TEXT,
+  validity TEXT NOT NULL DEFAULT 'draft'
+);
+CREATE TABLE IF NOT EXISTS trials (
+  trial_id TEXT PRIMARY KEY,
+  eval_id TEXT NOT NULL,
+  variant TEXT NOT NULL,
+  task_id TEXT NOT NULL,
+  rep INTEGER NOT NULL,
+  outcome TEXT NOT NULL,
+  score REAL,
+  latency_ms INTEGER NOT NULL DEFAULT 0,
+  tokens_in INTEGER NOT NULL DEFAULT 0,
+  tokens_out INTEGER NOT NULL DEFAULT 0,
+  superseded INTEGER NOT NULL DEFAULT 0,
+  evidence_digest TEXT,
+  settlement_id TEXT,
+  created_at INTEGER NOT NULL,
+  UNIQUE (eval_id, variant, task_id, rep)
+);
+CREATE TABLE IF NOT EXISTS approvals (
+  approval_id TEXT PRIMARY KEY,
+  goal_id TEXT NOT NULL REFERENCES goals(goal_id),
+  action TEXT NOT NULL,
+  preview_payload TEXT NOT NULL,
+  decision TEXT,
+  decided_by TEXT,
+  decided_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS defaults (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+"""
+
+
+class StorageError(Exception):
+    """Storage-level violation (duplicate settlement, lease conflict...)."""
+
+
+class Store:
+    """One SQLite file, one connection; use Store(db_path) per process."""
+
+    def __init__(self, db_path: Path | str) -> None:
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(str(self.db_path), isolation_level=None)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA journal_mode=WAL")
+        self._conn.execute("PRAGMA foreign_keys=ON")
+        self._migrate()
+
+    def close(self) -> None:
+        self._conn.close()
+
+    def _migrate(self) -> None:
+        # executescript commits implicitly (stdlib sqlite3), so DDL runs outside
+        # the version transaction; every statement is idempotent IF NOT EXISTS
+        self._conn.executescript(_SCHEMA)
+        with self._transaction():
+            row = self._conn.execute("SELECT version FROM schema_version").fetchone()
+            if row is None:
+                self._conn.execute(
+                    "INSERT INTO schema_version (version, applied_at) VALUES (?, ?)",
+                    (SCHEMA_VERSION, int(time.time())),
+                )
+            elif row["version"] != SCHEMA_VERSION:
+                raise StorageError(f"schema version {row['version']} != {SCHEMA_VERSION}")
+
+    @contextmanager
+    def _transaction(self) -> Iterator[None]:
+        self._conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield
+        except BaseException:
+            self._conn.execute("ROLLBACK")
+            raise
+        else:
+            self._conn.execute("COMMIT")
+
+    # ------------------------------------------------------------------ goals
+
+    def insert_goal(self, goal: dict) -> str:
+        now = int(time.time())
+        title = str(goal["title"])
+        if not 1 <= len(title) <= 200:
+            raise StorageError(f"goal title must be 1-200 chars, got {len(title)}")
+        if not goal.get("goal_id"):
+            raise StorageError("goal_id is required")
+        with self._transaction():
+            self._conn.execute(
+                """INSERT INTO goals (goal_id, title, template_id, eval_id, status,
+                   budget_rounds, budget_tokens, budget_state, kill_flag,
+                   created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    goal["goal_id"],
+                    goal["title"],
+                    goal.get("template_id", "optimize-loop"),
+                    goal.get("eval_id"),
+                    goal.get("status", "draft"),
+                    goal.get("budget_rounds", 8),
+                    goal.get("budget_tokens", 200000),
+                    goal.get("budget_state", "ok"),
+                    0,
+                    now,
+                    now,
+                ),
+            )
+        return goal["goal_id"]
+
+    def get_goal(self, goal_id: str) -> dict | None:
+        row = self._conn.execute("SELECT * FROM goals WHERE goal_id=?", (goal_id,)).fetchone()
+        return dict(row) if row else None
+
+    def list_goals(self) -> list[dict]:
+        rows = self._conn.execute("SELECT * FROM goals ORDER BY created_at").fetchall()
+        return [dict(row) for row in rows]
+
+    def update_goal(self, goal_id: str, **fields: object) -> None:
+        if not fields:
+            return
+        allowed = {
+            "status",
+            "eval_id",
+            "budget_state",
+            "budget_rounds",
+            "budget_tokens",
+            "lease_owner",
+            "lease_until",
+            "kill_flag",
+            "pause_reason",
+            "paused_at",
+            "template_id",
+            "title",
+        }
+        unknown = set(fields) - allowed
+        if unknown:
+            raise StorageError(f"unknown goal fields: {sorted(unknown)}")
+        assignments = ", ".join(f"{name}=?" for name in fields)
+        values = list(fields.values()) + [int(time.time()), goal_id]
+        with self._transaction():
+            self._conn.execute(
+                f"UPDATE goals SET {assignments}, updated_at=? WHERE goal_id=?", values
+            )
+
+    def acquire_lease(self, goal_id: str, owner: str, ttl_seconds: int = 600) -> bool:
+        """Atomic CAS: exactly one caller wins; expired leases may be retaken."""
+        now = int(time.time())
+        with self._transaction():
+            cursor = self._conn.execute(
+                """UPDATE goals SET lease_owner=?, lease_until=?, updated_at=?
+                   WHERE goal_id=? AND (lease_until IS NULL OR lease_until < ?)""",
+                (owner, now + ttl_seconds, now, goal_id, now),
+            )
+            return cursor.rowcount == 1
+
+    def release_lease(self, goal_id: str, owner: str) -> bool:
+        """Only the owner may release; a forced takeover cannot be undone here."""
+        with self._transaction():
+            cursor = self._conn.execute(
+                """UPDATE goals SET lease_owner=NULL, lease_until=NULL, updated_at=?
+                   WHERE goal_id=? AND lease_owner=?""",
+                (int(time.time()), goal_id, owner),
+            )
+            return cursor.rowcount == 1
+
+    def set_kill_flag(self, on: bool) -> None:
+        self.update_goal_flags_all(1 if on else 0)
+
+    def update_goal_flags_all(self, value: int) -> None:
+        with self._transaction():
+            self._conn.execute("UPDATE goals SET kill_flag=?, updated_at=?", (value, int(time.time())))
+
+    # ------------------------------------------------------------------ evals mirror
+
+    def upsert_eval(self, eval_id: str, signal_type: str, task_count: int, **fields: object) -> None:
+        with self._transaction():
+            existing = self._conn.execute(
+                "SELECT eval_id FROM evals WHERE eval_id=?", (eval_id,)
+            ).fetchone()
+            if existing is None:
+                self._conn.execute(
+                    """INSERT INTO evals (eval_id, signal_type, task_count, freeze_digest,
+                       frozen_at, repair_reason, validity) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        eval_id,
+                        signal_type,
+                        task_count,
+                        fields.get("freeze_digest"),
+                        fields.get("frozen_at"),
+                        fields.get("repair_reason"),
+                        str(fields.get("validity", "draft")),
+                    ),
+                )
+            else:
+                assignments = ", ".join(f"{name}=?" for name in fields)
+                self._conn.execute(
+                    f"UPDATE evals SET {assignments} WHERE eval_id=?",
+                    [*list(fields.values()), eval_id],
+                )
+
+    def get_eval_row(self, eval_id: str) -> dict | None:
+        row = self._conn.execute("SELECT * FROM evals WHERE eval_id=?", (eval_id,)).fetchone()
+        return dict(row) if row else None
+
+    # ------------------------------------------------------------------ trials
+
+    def insert_trial(self, trial: TrialRecord) -> str:
+        if trial.outcome not in TrialOutcome.ALL:
+            raise StorageError(f"invalid trial outcome: {trial.outcome!r}")
+        values = self._trial_values(trial)
+        with self._transaction():
+            try:
+                self._conn.execute(
+                    """INSERT INTO trials (trial_id, eval_id, variant, task_id, rep, outcome,
+                       score, latency_ms, tokens_in, tokens_out, superseded, evidence_digest,
+                       settlement_id, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    values,
+                )
+            except sqlite3.IntegrityError as error:
+                raise StorageError(f"trial constraint refused: {error}") from error
+        return trial.trial_id
+
+    def _trial_values(self, trial: TrialRecord) -> list[object]:
+        return [
+            trial.trial_id,
+            trial.eval_id,
+            trial.variant,
+            trial.task_id,
+            trial.rep,
+            trial.outcome,
+            trial.score,
+            trial.latency_ms,
+            trial.tokens_in,
+            trial.tokens_out,
+            trial.superseded,
+            trial.evidence_digest,
+            trial.settlement_id,
+            trial.created_at or int(time.time()),
+        ]
+
+    def supersede_trials(self, eval_id: str, variant: str, task_id: str) -> int:
+        """Mark every live row of this cell superseded=1 (rerun protocol)."""
+        with self._transaction():
+            cursor = self._conn.execute(
+                "UPDATE trials SET superseded=1 WHERE eval_id=? AND variant=? AND task_id=? AND superseded=0",
+                (eval_id, variant, task_id),
+            )
+            return cursor.rowcount
+
+    def list_trials(self, eval_id: str | None = None, variant: str | None = None) -> list[TrialRecord]:
+        query = "SELECT * FROM trials WHERE 1=1"
+        params: list[object] = []
+        if eval_id is not None:
+            query += " AND eval_id=?"
+            params.append(eval_id)
+        if variant is not None:
+            query += " AND variant=?"
+            params.append(variant)
+        rows = self._conn.execute(query + " ORDER BY created_at, rep", params).fetchall()
+        return [
+            TrialRecord(
+                trial_id=row["trial_id"],
+                eval_id=row["eval_id"],
+                variant=row["variant"],
+                task_id=row["task_id"],
+                rep=row["rep"],
+                outcome=row["outcome"],
+                score=row["score"],
+                latency_ms=row["latency_ms"],
+                tokens_in=row["tokens_in"],
+                tokens_out=row["tokens_out"],
+                superseded=row["superseded"],
+                evidence_digest=row["evidence_digest"],
+                settlement_id=row["settlement_id"],
+                created_at=row["created_at"],
+            )
+            for row in rows
+        ]
+
+    def record_trial_settlement(self, trial: TrialRecord) -> tuple[str, bool]:
+        """Idempotency: same settlement_id never double-counts (returns (id, created))."""
+        if not trial.settlement_id:
+            self.insert_trial(trial)
+            return trial.trial_id, True
+        with self._transaction():
+            existing = self._conn.execute(
+                "SELECT trial_id FROM trials WHERE settlement_id=?",
+                (trial.settlement_id,),
+            ).fetchone()
+            if existing is not None:
+                return existing["trial_id"], False
+            self._conn.execute(
+                """INSERT INTO trials (trial_id, eval_id, variant, task_id, rep, outcome,
+                   score, latency_ms, tokens_in, tokens_out, superseded, evidence_digest,
+                   settlement_id, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    trial.trial_id,
+                    trial.eval_id,
+                    trial.variant,
+                    trial.task_id,
+                    trial.rep,
+                    trial.outcome,
+                    trial.score,
+                    trial.latency_ms,
+                    trial.tokens_in,
+                    trial.tokens_out,
+                    trial.superseded,
+                    trial.evidence_digest,
+                    trial.settlement_id,
+                    trial.created_at or int(time.time()),
+                ),
+            )
+        return trial.trial_id, True
+
+    # ------------------------------------------------------------------ ledger (JSONL file)
+
+    def append_ledger(
+        self,
+        mloop_dir: Path,
+        goal_id: str,
+        row: dict,
+        *,
+        known_evidence: set[str] | None = None,
+    ) -> dict:
+        """Validate through the guard, then append exactly one canonical JSON line."""
+        canonical = validate_ledger_row(row, known_evidence=known_evidence)
+        assert_no_path_traversal(goal_id)
+        if "/" in goal_id or "\\" in goal_id or goal_id in {".", ".."}:
+            raise GuardViolation(f"goal_id must be a single safe path segment: {goal_id!r}")
+        ledger_dir = Path(mloop_dir) / "ledgers" / sanitize_line_value(goal_id)
+        ledger_dir.mkdir(parents=True, exist_ok=True)
+        ledger_file = ledger_dir / "ledger.jsonl"
+        with ledger_file.open("a", encoding="utf-8") as handle:
+            handle.write(canonical + "\n")
+        return json.loads(canonical)
+
+    def read_ledger(self, mloop_dir: Path, goal_id: str) -> list[dict]:
+        ledger_file = Path(mloop_dir) / "ledgers" / goal_id / "ledger.jsonl"
+        if not ledger_file.is_file():
+            return []
+        rows: list[dict] = []
+        with ledger_file.open("r", encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if line:
+                    rows.append(json.loads(line))
+        return rows
+
+    def trial_digests(self) -> set[str]:
+        rows = self._conn.execute(
+            "SELECT DISTINCT evidence_digest FROM trials WHERE evidence_digest IS NOT NULL"
+        ).fetchall()
+        return {row["evidence_digest"] for row in rows}
+
+
+__all__ = [
+    "BUDGET_STATES",
+    "GOAL_STATUSES",
+    "LEDGER_DECISIONS",
+    "PAUSE_REASONS",
+    "SCHEMA_VERSION",
+    "StorageError",
+    "Store",
+]
