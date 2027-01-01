@@ -112,7 +112,13 @@
 14. **心跳过期断言的在途续约竞态**：stop() 与在途 renew 竞争时，租约可被延到「stop 时刻+interval」，固定 sleep(1.2) 断言过期在边界上必挂（gate-r10-run2 实测）——环境类时序断言用轮询截止（deadline 内重试），不赌固定睡眠时长；heartbeat 循环对 sqlite3.Error 下一 tick 重试（精确异常，仓库禁盲捕获），只认 CAS False 为真丢失。
 15. **process_gate pre-commit 三项 FAIL 的自评（r10 收口，与 r9 同为存量仓状态，非本轮引入）**：①路由纪律常驻=本仓无 CLAUDE.md 路由表（M0-M2 各轮收口均如此，非本行交付物）；②契约×前端消费对账=docs/api_contract.md 未建，契约事实源=规格 §5.3 CLI 契约表（R-C-9 口径已登记 docs/README.md；library 形态无前端消费面，步骤 5/6 N/A）；③门禁证据落盘=gate_evidence 凭证协议未启用（gate-contracts 明文「协议未启用的存量项目记 [W] 不打回」，验收包 #3 登记在案）。三项均属形态/环境误配类，与 doc_drift 两项（§7.8）同性质，显式声明维持现状；启用协议/建契约文件列 M3 收口时一并评估。
 
-## 7.5 演练/门禁读数（r9 评审修复复验 + r10 承接消化复验 + rw2 返工轮复验 + rw3 返工轮复验）
+## 7.5 演练/门禁读数（r9 评审修复复验 + r10 承接消化复验 + rw2 返工轮复验 + rw3 返工轮复验 + rw4 证据链 + rw5 返工轮复验）
+
+- rw5（返工轮，2027-01-01，run autopilot-20270101-131747 第 1 轮 rework）：
+  - 门禁两连绿（不复覆盖）：run1=**314 passed + ruff(src tests scripts) + mypy 35 文件全绿 exit 0**（tmp/gate-rw5-run1.log）；run2=同绿（tmp/gate-rw5-run2.log）。
+  - 冒烟 24/24 exit 0（tmp/m2-smoke-rw5-console-r1.log）。
+  - mutation 三连（Store 连接重试逻辑）：tmp/mutation-rw5-store-retry-baseline.log（12 passed exit 0）/-red.log（禁用重试变异→2 failed exit 1，两只 retry 用例均红）/-restore.log（还原 12 passed exit 0）。
+- rw4（上一轮半成品补记，2027-01-01，提交 7e618da+0cae4a1；笔记/台账/验收包/大纲未随轮更新——rw5 补记）：门禁×5 留档（run1/2/4 绿、run3=台账族同签名 FAIL[test_f01] + 半成品态 ruff I001、run5 中断截尾，tmp/gate-rw4-run1..5.log）；mutation 三连 tmp/mutation-rw4-store-retry-*.log；熔断用例 5x 复现 tmp/repro-rw4-breaker-test-5x.log；冒烟 24/24 tmp/m2-smoke-rw4-console-r1.log。
 
 - rw3（返工轮，2027-01-01，HEAD=7441e7a 零代码改动同树复跑；证据命名用行 3 返工序号 rw3——r5 序号已被行 2 M1 期 tmp/gate-r5-run*.log 占用）：
   - 门禁两连绿（不复覆盖）：run1=**312 passed + ruff(src tests scripts) + mypy 35 文件全绿 exit 0**（tmp/gate-rw3-run1.log）；run2=同绿（tmp/gate-rw3-run2.log）。
@@ -134,8 +140,20 @@
   - 冒烟 24/24（tmp/m2-smoke-r9-console-r1.log，exit 0）。
   - 门禁×2 同轮同树（当时最终树）：tmp/gate-r9-run4.log、gate-r9-run5.log（300 passed ×2）。
 
+## 返工轮 rw4/rw5 记录（2027-01-01；rw4 半成品补记 + run autopilot-20270101-131747 第 1 轮 rework）
+
+- **rw4 轮补记（上一 run，执行者被内存回收终止、收口未走完）**：代码改动=Store 连接重试 8 次/线性 0.25s 步进（~9s 窗口）+ tests/test_storage.py 两只 retry 用例（提交 7e618da）；证据链入库（0cae4a1）：门禁×5（run1/2/4 绿、run3 台账族同签名 FAIL+半成品态 ruff I001、run5 中断截尾）、mutation 三连 tmp/mutation-rw4-store-retry-*.log、熔断用例 5x 复现 tmp/repro-rw4-breaker-test-5x.log、冒烟 24/24 tmp/m2-smoke-rw4-console-r1.log。**rw4 未完成的部分**=阶段笔记/验收包/台账/大纲未随轮更新，本轮补齐。
+- **rw5 轮（本 run 第 1 轮，类型 rework）返工依据**：runner 冒烟门 s001（.harness/autopilot/autopilot-20270101-131747/logs/s001-smoke.log）——gate.py FAIL：tests/test_doctor.py::test_b4_healthy_example_repo_scores_full 于 Store._open_connection 8 次重试耗尽后仍 `sqlite3.OperationalError: unable to open database file`（storage.py PRAGMA WAL 处）→ **台账族第 5 次复现，实测持锁 >9s，rw4 窗口不足**。verdict 无（本轮依据为冒烟门非机器初审）。
+- 改动（只做依据点名项）：src/mloop/storage.py 重试改指数退避（0.25s 起、上限 8s、12 次，失败路径最坏窗口 ~55.75s，正常路径零开销）；tests/test_storage.py 持久失败用例改名 `test_store_connection_retry_fails_closed_after_bounded_retries` 并按 `storage_module._CONNECT_RETRIES` 断言次数。无其他文件改动、无规格改动。
+- 复验读数：门禁两连绿 tmp/gate-rw5-run1.log、tmp/gate-rw5-run2.log（各 314 passed + ruff + mypy，exit 0 ×2）；冒烟 24/24 exit 0（tmp/m2-smoke-rw5-console-r1.log）；mutation 三连 tmp/mutation-rw5-store-retry-{baseline,red,restore}.log（绿/红/绿）。
+- 收口机器门：discipline_gate 81 测试文件零违规（tmp/discipline-gate-rw5.log）；doc_drift_check exit 1=**同 rw3 两项形态误配**（library 形态无 backend/app/api、services 默认路径——非漂移，显式声明缓办，tmp/doc-drift-rw5.log）。
+- 台账：.harness/flaky-ledger.md 登记第 5 次复现行；处置=窗口扩至 ~56s；升级判据=再挂同签名且 56s 窗口内不恢复 → 升级真 bug 复查。
+- AC 对账：10 条 AC 本地证据与语义不变（存储连接加固为质量面，不触任何 AC 行为），AC 表零改行。
+- 行 3 保持 ⏳ 不翻 ✅，待机器重验（runner 冒烟门）+人追认。
+
 ## 8. 遗留与下一步
 
+- **rw5（2027-01-01，run autopilot-20270101-131747 第 1 轮 rework）**：冒烟门 s001 再挂（台账族第 5 次，>9s 持锁耗尽 rw4 的 8 次/~9s 窗）→ Store 重试扩窗至指数退避 12 次/~56s（证据见「返工轮 rw4/rw5 记录」节与 §7.5）；rw4 半成品的文档链（笔记/台账/验收包/大纲）本轮补齐。行 3 保持 ⏳，待机器重验+人追认。以下 rw3 块为历史记录。
 - **rw3（2027-01-01，run autopilot-20270101-115455 第 5 轮 exec）**：机器初审第 1 次 FAIL=runner 解析伪影（verdict 正文 PASS 10/10、返工清单「无」、零代码改动；探针读数与重验格式要求见「返工轮 rw3 复核记录」节）。行 3 保持 ⏳，待机器重验+人追认。以下 rw2 块为历史记录。
 - **机器初审与返工（rw2，2027-01-01）**：docs/phases/phase_03_verdict.md 判 FAIL（7 PASS/3 BLOCKED）。返工清单 3 条逐条复核结论：①AC-M2-2 Ubuntu CI 计时腿——规格原文点名「Ubuntu CI」，行 1 blocked_on（GitHub 计费，人修账单或转公开仓）未解除，本机无 WSL 发行版（`wsl -l -q`/`wsl -e` 均回落帮助文本；装发行版=装依赖，授权 install_deps=false）→ blocked 随行 1；②AC-M2-4 POSIX kill -9 腿——规格点名「Ubuntu」平台（未限定 CI），本机可行路径只有 CI 或 WSL，均不可达 → blocked 随行 1（CI 解封后 `tests/test_resume.py` 全量跑即产出，用例内平台条件自动激活）；③AC-M2-7 TTY 正路径人工腿——规格原文「Windows 物理机手动冒烟一次并归档截图」，verdict 点名验收人执行，无人值守不代跑人工腿 → blocked 待人（自验路径=验收包 #8⑧）。三条均非代码缺陷（对应机器腿全部 PASS 且 rw2 复跑复绿），零代码改动；rw2 复跑读数见 §7.5。行 3 保持 ⏳ 不翻 ✅，blocked_on 记入 ROADMAP 行 3 备注。
 - AC-M2-2 Ubuntu CI 干净环境腿：随大纲行 1（GitHub 计费）blocked_on，本地 Windows 读数 17.3s≤30min（r10，tmp/g3-timing-run/；r9 16.9s/r8 15.9s 同留档），CI 修复后补跑即为「两行读数」的第二行。
