@@ -17,7 +17,7 @@ MLoop 是面向开发者与小团队的开源 agent loop 平台（Python 3.12、
 
 技术路线（用户 2026-12-31 确认）：案 B「核心自研+资产移植」——自研统一内核与产品面，机制级移植六候选已验证设计（映射见 PRD 4.4）；单语言 Python 3.12；SQLite+JSONL 存储；argparse CLI；运行时第三方依赖 = 0（dev 依赖 pytest/ruff/mypy 不限）。
 
-现状锚点（Current Code Context）：MLoop 实现位于本仓（C:\fengjunhuii\mloop\mloop\，独立 git 仓，D-1 已确认）。已落地：M0 骨架全量（含 AC-M0-2 CI 双平台实跑绿）→ M1 全量（AC-M1-1..7，含 CI 腿）→ M2 控制面+资产全量（AC-M2-1..10，机器初审 PASS，含 GAP-1/防植入复检/lease 心跳/task_id 白名单四项承接首修与 AV 抖动族根因处置）→ M3 看板+宿主主体（dashboard/MCP 三只读工具/宿主腿：Claude Code 腿 PASS，Codex 腿接入 PASS 会话腿待配额窗口，见 tmp/m3-host-leg/run-summary.md）。状态与证据以 docs/plan/ROADMAP.md 为准。六个候选仓（agent-runtime、loopx、loop-engineering、agent-eval-loop、Agent-Loop-Skills、single-agent-loop-kit，位于工作区上级目录）是只读参考，不进入运行时、不作为 import 基线。
+现状锚点（Current Code Context）：MLoop 实现位于本仓（C:\fengjunhuii\mloop\mloop\，独立 git 仓，D-1 已确认）。已落地：M0 骨架全量（含 AC-M0-2 CI 双平台实跑绿）→ M1 全量（AC-M1-1..7，含 CI 腿）→ M2 控制面+资产全量（AC-M2-1..10，机器初审 PASS，含 GAP-1/防植入复检/lease 心跳/task_id 白名单四项承接首修与 AV 抖动族根因处置）→ M3 看板+宿主主体（dashboard/MCP 三只读工具/宿主腿：宿主双腿 PASS（Claude Code 三工具真会话验证 + Codex 会话腿三源一致，见 tmp/m3-host-leg/run-summary.md））。状态与证据以 docs/plan/ROADMAP.md 为准。六个候选仓（agent-runtime、loopx、loop-engineering、agent-eval-loop、Agent-Loop-Skills、single-agent-loop-kit，位于工作区上级目录）是只读参考，不进入运行时、不作为 import 基线。
 
 ## 2. 用户与使用场景
 
