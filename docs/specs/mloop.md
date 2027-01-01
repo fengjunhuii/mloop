@@ -255,6 +255,9 @@ budget_rounds=8；budget_tokens=200000；crash 熔断=3（Goal 生命周期累�
 | D-11 | pause_reason 枚举 | paused(provider_error/eval_invalid) 两形态暂不可达（实现偏安全侧：run 中段异常走 crash/熔断路径）；M3 看板接线时收敛枚举或移除，不在 M2 回改 | 用户（AskUserQuestion 按推荐收编），2027-01-01；依据=phase_03_notes.md F-14 |
 | D-12 | 独立复审 brief 通道 | F3.2 的「工具生成复审 brief」在 M1-M2 以**过程文档通道**实现（docs/phases/phase_0N_review.md 先例；不内置第二 agent 原则不变）；产品化 `eval brief` 类命令列 M3 候选，不承诺 | 用户（AskUserQuestion 按推荐收编），2027-01-01；依据=phase_02_gate_review.md §2.3 两案权衡 |
 | D-13 | 验收平台口径 | 用户本机无 Ubuntu 环境，裁定 **Windows 单平台为验收基准**：AC-M2-2（G3 计时）与 AC-M2-4（POSIX kill 腿）按 Windows 本地证据验收；CI 中的 ubuntu gate 作业与 POSIX 腿保留为**回归参考**（不作验收依据）；AC-M0-2 的「CI 双平台」按 workflow 双平台矩阵实跑绿判定（2027-01-01 windows+ubuntu gate 均 success） | 用户（AskUserQuestion waived），2027-01-01 |
+| D-14 | 机器初审解析伪影口径 | 行 3（115455-a1）verdict 正文 **PASS 10/10** 被 runner 记 FAIL 系 AC 首列括注解析伪影（探针 tmp/verdict-parse-rw3-probe.*；同族第三次：行 2 #8④、行 1 rw1）——追认「FAIL=伪影、实质 PASS」口径；harness AC_ID_RE 已放宽为 `AC-(?:M\d+-)?\d+`（2027-01-01），重验 verdict 首列用裸 AC-n 编号防复发 | 用户（AskUserQuestion 按推荐收编），2027-01-01 |
+| D-15 | 模板 termination 运行期接线 | F-10：模板 JSON 的 termination 字段保持声明性（缺要素拒载 X13 已钉），运行期接线列 **M3** 承接 | 用户（AskUserQuestion 按推荐收编），2027-01-01 |
+| D-16 | M1 遗留功能项去向 | F-15（init 四问引导）、F-16（compare --last）列 **M3 候选**，不承诺必做；M3 任务包落盘时逐项判定收编或再延 | 用户（AskUserQuestion 按推荐收编），2027-01-01 |
 
 ## 9. 遗留与承接
 
