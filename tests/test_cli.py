@@ -155,6 +155,42 @@ def test_b4_goal_lifecycle(tmp_path) -> None:
     _run(["goal", "show", "missing-goal"], cwd=workspace, expect=2)
 
 
+def test_audit_rows_for_goal_delete_and_eval_freeze(tmp_path) -> None:
+    # AC-M4-4 (AC-G-3 clearance): D-7's audited-action families were missing
+    # goal_delete and eval_freeze - both must land in audit.jsonl, readable
+    # back with their identifiers (goal_id / eval_id + freeze_digest).
+    import io
+    import os
+    from contextlib import redirect_stdout
+
+    from mloop.approvals import read_audit
+
+    workspace = _setup_repo(tmp_path)
+    source = tmp_path / "evalsrc" / "evals" / "demo-fix"
+    _run(["eval", "new", "demo-fix", "--tasks-dir", str(source)], cwd=workspace, expect=0)
+    _run(["eval", "check", "demo-fix"], cwd=workspace, expect=0)
+    _run(["eval", "freeze", "demo-fix", "--yes"], cwd=workspace, expect=0)
+
+    os.chdir(workspace)
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        cli.main(["--json", "goal", "new", "--title", "audit demo", "--eval", "demo-fix"])
+    goal_id = json.loads(buffer.getvalue())["goal_id"]
+    os.chdir(tmp_path)
+    _run(["goal", "delete", goal_id, "--yes"], cwd=workspace, expect=0)
+
+    rows = read_audit(workspace / ".mloop")
+    freeze_rows = [r for r in rows if r.get("action") == "eval_freeze"]
+    delete_rows = [r for r in rows if r.get("action") == "goal_delete"]
+    assert freeze_rows, "eval freeze must write an audit row"
+    assert freeze_rows[0]["eval_id"] == "demo-fix"
+    assert freeze_rows[0]["freeze_digest"]
+    assert "ts" in freeze_rows[0]
+    assert delete_rows, "goal delete must write an audit row"
+    assert delete_rows[0]["goal_id"] == goal_id
+    assert "ts" in delete_rows[0]
+
+
 def test_b6_run_requires_config_when_not_dry(tmp_path) -> None:
     workspace = _setup_repo(tmp_path)
     source = tmp_path / "evalsrc" / "evals" / "demo-fix"

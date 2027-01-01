@@ -64,7 +64,7 @@
 - **G 验证**：新用例绿+gate 全绿。
 - **H 阻塞**：无。
 
-## TASK-4: 审计行补齐【状态：待办】
+## TASK-4: 审计行补齐【状态：完成 r1（goal delete 写 goal_delete 行、eval freeze 写 eval_freeze 行（含 freeze_digest）——AC-G-3 清偿；读回断言测试 1 条；gate 378 passed tmp/gate-m4-t4-run1.log）】
 
 - **A 背景**：R-B/R-C 双发现——goal delete（cli.py:395-402）与 eval freeze（cli.py:259-281）无 audit 行，AC-G-3 半缺（D-7 四类动作仅此二缺）。
 - **B 验收**：B1 goal delete 写 `{"action":"goal_delete","goal_id":...,"ts":...}`；B2 eval freeze 写 `{"action":"eval_freeze","eval_id":...,"freeze_digest":...,"ts":...}`；B3 测试：两动作后 audit.jsonl 含对应行（读回断言）。

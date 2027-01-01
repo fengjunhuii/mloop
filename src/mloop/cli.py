@@ -277,6 +277,13 @@ def cmd_eval_freeze(args: argparse.Namespace) -> tuple[dict, int]:
         )
     finally:
         store.close()
+    # AC-M4-4 (AC-G-3 clearance): freezing records a tamper digest - the
+    # audit trail gets the same fact (digest is the auditable identifier)
+    _audit(mloop_dir, {
+        "action": "eval_freeze",
+        "eval_id": frozen.eval_id,
+        "freeze_digest": frozen.freeze_digest,
+    })
     payload = {"eval_id": frozen.eval_id, "validity": "frozen", "freeze_digest": frozen.freeze_digest}
     return payload, EXIT_OK
 
@@ -399,6 +406,9 @@ def cmd_goal_lifecycle(args: argparse.Namespace) -> tuple[dict, int]:
                 store._conn.execute("DELETE FROM todos WHERE goal_id=?", (args.goal_id,))
                 store._conn.execute("DELETE FROM approvals WHERE goal_id=?", (args.goal_id,))
                 store._conn.execute("DELETE FROM goals WHERE goal_id=?", (args.goal_id,))
+            # AC-M4-4 (AC-G-3 clearance): the D-7 audited-action set had goal
+            # delete as its one CLI gap - destructive removal is audited too
+            _audit(mloop_dir, {"action": "goal_delete", "goal_id": args.goal_id})
             return {"goal_id": args.goal_id, "status": "deleted"}, EXIT_OK
         elif action == "lease":
             if not getattr(args, "force", False):
