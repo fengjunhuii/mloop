@@ -248,6 +248,12 @@ budget_rounds=8；budget_tokens=200000；crash 熔断=3（Goal 生命周期累�
 | D-4 | 看板端口与 token | 默认端口 7737、无 token（仅绑定回环地址）；M3 按此实装，如需改口 M3 开工前重议 | 用户（门 1 默认确认），2027-01-01 |
 | D-5 | 独立复审通道形态 | 文档通道（工具生成复审 brief，用户新鲜会话执行回填；不内置第二 agent） | 用户追认，2027-01-01 |
 | D-6 | 开发期真实模型调用 | 用户 2027-01-01 授权真实 LLM key（凭证文件 C:\fengjunhuii\mllm\llm_config.json，仓外；智谱优先）；AC 验收测试一律离线 FakeProvider，真实调用仅限开发期冒烟/行为验证：显式开关 MLOOP_LIVE_MODEL=1、key 只经参数/env/外部配置传入，永不入仓/入测试/入日志/入提交 | 用户（门 1），2027-01-01 |
+| D-7 | audit.jsonl 存储登记 | `.mloop/audit.jsonl` 纳入 5.1 存储布局（破坏性/接管类操作审计行：goal delete/lease_force/approve/halt 等）；验收包 #8⑨ 报批项落地 | 用户（AskUserQuestion 按推荐收编），2027-01-01 |
+| D-8 | 熔断计数口径 | crash/unscored 熔断计数=**连续尾**（同一 run 内连续 N 次才熔断；与 4.2 状态机及 X4 口径一致）；5.4 表中「生命周期累计」措辞按连续尾理解，实现不回改 | 用户（AskUserQuestion 按推荐收编），2027-01-01；依据=phase_03_notes.md F-04 |
+| D-9 | quota 口径 | quota 预算为 **per-run**（单次 run 的 budget/轮数/token 上限；M1 起既定声明 §2.2），非 goal 生命周期累计 | 用户（AskUserQuestion 按推荐收编），2027-01-01；依据=phase_03_notes.md F-07 |
+| D-10 | 审批门粒度 | 审批门=**全局粒度**（任一 pending 审批阻塞整个 run 领取，宁严勿松；Storage API 保留 per-goal 能力不接线） | 用户（AskUserQuestion 按推荐收编），2027-01-01；依据=phase_03_notes.md F-08 |
+| D-11 | pause_reason 枚举 | paused(provider_error/eval_invalid) 两形态暂不可达（实现偏安全侧：run 中段异常走 crash/熔断路径）；M3 看板接线时收敛枚举或移除，不在 M2 回改 | 用户（AskUserQuestion 按推荐收编），2027-01-01；依据=phase_03_notes.md F-14 |
+| D-12 | 独立复审 brief 通道 | F3.2 的「工具生成复审 brief」在 M1-M2 以**过程文档通道**实现（docs/phases/phase_0N_review.md 先例；不内置第二 agent 原则不变）；产品化 `eval brief` 类命令列 M3 候选，不承诺 | 用户（AskUserQuestion 按推荐收编），2027-01-01；依据=phase_02_gate_review.md §2.3 两案权衡 |
 
 ## 9. 遗留与承接
 
