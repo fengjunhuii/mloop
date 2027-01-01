@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 from typing import Protocol
 
+from mloop.approvals import write_audit
 from mloop.errors import MLoopError
 from mloop.storage import PAUSE_REASONS, Store
 
@@ -27,6 +28,13 @@ GOAL_TRANSITIONS: dict[str, frozenset[str]] = {
     "done": frozenset({"archived"}),
     "archived": frozenset(),
 }
+
+# heartbeat store-init retry shape mirrors Store._CONNECT_RETRIES: the
+# flaky-ledger AV-hold family lasts tens of seconds under full-suite churn,
+# and the heartbeat thread has no caller to surface the error - it must
+# out-wait the hold or fail loudly via lost + audit row (AC-M4-2).
+_HB_INIT_RETRIES = 12
+_HB_INIT_BACKOFF_CAP_S = 8.0
 
 
 class TransitionError(MLoopError):
@@ -228,8 +236,32 @@ class LeaseHeartbeat:
         self._thread.start()
 
     def _loop(self) -> None:
-        store = Store(self._db_path)
+        # AC-M4-2: store construction used to sit outside any retry, so an
+        # AV/indexer hold or long lock past one connect attempt killed this
+        # thread silently and ``lost`` never flipped - reopening exactly the
+        # dual-writer window the heartbeat exists to close. Bounded retries in
+        # the Store._CONNECT_RETRIES shape, then an honest lost + audit row,
+        # then exit.
+        store: Store | None = None
         try:
+            for attempt in range(_HB_INIT_RETRIES):
+                try:
+                    store = Store(self._db_path)
+                    break
+                except sqlite3.OperationalError:
+                    if attempt < _HB_INIT_RETRIES - 1:
+                        time.sleep(min(0.25 * 2**attempt, _HB_INIT_BACKOFF_CAP_S))
+            if store is None:
+                self._lost.set()  # first: the run-side poll (cli lost check) must win even if the audit write fails
+                write_audit(
+                    self._db_path.parent,
+                    {
+                        "action": "lease_lost",
+                        "goal_id": self._goal_id,
+                        "reason": "heartbeat_store_init",
+                    },
+                )
+                return
             while not self._stop.wait(self._interval):
                 try:
                     if not store.renew_lease(self._goal_id, self._owner, ttl_seconds=self._ttl):
@@ -240,7 +272,8 @@ class LeaseHeartbeat:
                     # only the owner-matched CAS returning False proves loss
                     continue
         finally:
-            store.close()
+            if store is not None:
+                store.close()
 
     @property
     def lost(self) -> bool:

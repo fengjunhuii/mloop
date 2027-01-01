@@ -249,3 +249,83 @@ def test_renew_lease_owner_cas_semantics(tmp_path) -> None:
         assert store.get_goal("cas-goal")["lease_owner"] == "run:1:1"
     finally:
         store.close()
+
+
+# ---------------------------------------------------------------- heartbeat store-init hardening (AC-M4-2)
+
+def test_heartbeat_store_init_failure_sets_lost_and_writes_audit(tmp_path, monkeypatch) -> None:
+    # R-A-3 / AC-M4-2: Store construction used to sit outside any retry - a
+    # transient lock family lasting past one attempt killed the heartbeat
+    # thread silently and ``lost`` never flipped. Exhaustion must be honest:
+    # lost flips (the run-side poll reads exactly this flag) and an audit row
+    # lands with reason=heartbeat_store_init.
+    import sqlite3
+
+    from mloop import goals as goals_module
+    from mloop.goals import LeaseHeartbeat
+
+    mloop_dir = tmp_path / ".mloop"
+    mloop_dir.mkdir()
+    db_path = mloop_dir / "mloop.db"
+
+    attempts: list[int] = []
+
+    def failing_store(_path):
+        attempts.append(1)
+        raise sqlite3.OperationalError("database is locked (simulated AV hold)")
+
+    monkeypatch.setattr(goals_module, "Store", failing_store)
+    monkeypatch.setattr(goals_module.time, "sleep", lambda _s: None)  # no real backoff in-test
+
+    beat = LeaseHeartbeat(db_path, "hb-goal", "run:1:1", interval=0.05)
+    beat.start()
+    beat.stop()  # joins the thread
+    assert attempts, "Store construction must have been attempted"
+    assert beat.lost is True, "store-init exhaustion must flip lost (run side observable)"
+    rows = [
+        json.loads(line)
+        for line in (mloop_dir / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    hits = [
+        row for row in rows
+        if row.get("action") == "lease_lost" and row.get("reason") == "heartbeat_store_init"
+    ]
+    assert hits and hits[0]["goal_id"] == "hb-goal"
+
+
+def test_heartbeat_store_init_retry_then_success_recovers(tmp_path, monkeypatch) -> None:
+    # the retry loop must actually retry: a hold that clears on attempt 2 is
+    # survived (no lost, no audit row, thread keeps renewing)
+    import sqlite3
+
+    from mloop import goals as goals_module
+    from mloop.goals import LeaseHeartbeat
+    from mloop.storage import Store
+
+    db = tmp_path / "mloop.db"
+    store = Store(db)
+    try:
+        _goal(store)
+        assert store.acquire_lease("hb-goal", "run:1:1", ttl_seconds=600) is True
+        real_store = goals_module.Store
+        state = {"calls": 0}
+
+        def flaky_store(path):
+            state["calls"] += 1
+            if state["calls"] == 1:
+                raise sqlite3.OperationalError("transient hold, clears next attempt")
+            return real_store(path)
+
+        monkeypatch.setattr(goals_module, "Store", flaky_store)
+        monkeypatch.setattr(goals_module.time, "sleep", lambda _s: None)
+        beat = LeaseHeartbeat(db, "hb-goal", "run:1:1", ttl_seconds=600, interval=0.1)
+        beat.start()
+        deadline = time.time() + 5
+        while time.time() < deadline and store.get_goal("hb-goal")["lease_until"] <= int(time.time()) + 500:
+            time.sleep(0.05)
+        beat.stop()
+        assert state["calls"] >= 2, "second attempt must have happened"
+        assert beat.lost is False, "a hold that clears within the retry window must not flip lost"
+    finally:
+        store.close()

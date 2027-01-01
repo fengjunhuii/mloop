@@ -42,7 +42,7 @@
 - **G 验证**：新增测试绿+gate 全绿+test_dashboard mtime/ast 门不回退。
 - **H 阻塞**：无。
 
-## TASK-2: 心跳线程加固【状态：待办】
+## TASK-2: 心跳线程加固【状态：完成 r1（Store 构造移入 12 次指数退避循环（同 _CONNECT_RETRIES 形态）→耗尽置 lost+写 audit 行 lease_lost/heartbeat_store_init；新测试 2 条（耗尽置位+重试窗内恢复不置位）；gate 375 passed tmp/gate-m4-t2-run1.log）】
 
 - **A 背景**：行 3 门 2 R-A-3——goals.py:231 `Store(self._db_path)` 在 try 外，AV 锁族 56s 耗尽时线程静默死亡、lost 永不置位。
 - **B 验收**：B1 Store 构造移入带重试的循环（指数退避同 Store._CONNECT_RETRIES 风格）；B2 重试耗尽→置 lost+写 audit 行（lease_lost，reason=heartbeat_store_init）+线程退出；B3 测试：monkeypatch Store 构造抛 OperationalError→断言 lost 置位（run 侧可观测）。
