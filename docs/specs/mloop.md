@@ -17,7 +17,7 @@ MLoop 是面向开发者与小团队的开源 agent loop 平台（Python 3.12、
 
 技术路线（用户 2026-12-31 确认）：案 B「核心自研+资产移植」——自研统一内核与产品面，机制级移植六候选已验证设计（映射见 PRD 4.4）；单语言 Python 3.12；SQLite+JSONL 存储；argparse CLI；运行时第三方依赖 = 0（dev 依赖 pytest/ruff/mypy 不限）。
 
-现状锚点（Current Code Context）：MLoop 实现位于本仓（C:\fengjunhuii\mloop\mloop\，独立 git 仓，D-1 已确认）。已落地：M0 骨架（gate 单入口/CI workflow/ADR/零依赖机器门，AC-M0-1/3/4 passed，AC-M0-2 CI 实跑待远端计费修复）与 M1 的 TASK-1..4（中立类型/双 wire 适配器/roundtrip 一致性=AC-M1-2，见 docs/tasks/M1-kernel-eval-tasks.md 状态行）。六个候选仓（agent-runtime、loopx、loop-engineering、agent-eval-loop、Agent-Loop-Skills、single-agent-loop-kit，位于工作区上级目录）是只读参考，不进入运行时、不作为 import 基线。
+现状锚点（Current Code Context）：MLoop 实现位于本仓（C:\fengjunhuii\mloop\mloop\，独立 git 仓，D-1 已确认）。已落地：M0 骨架全量（含 AC-M0-2 CI 双平台实跑绿）→ M1 全量（AC-M1-1..7，含 CI 腿）→ M2 控制面+资产全量（AC-M2-1..10，机器初审 PASS，含 GAP-1/防植入复检/lease 心跳/task_id 白名单四项承接首修与 AV 抖动族根因处置）→ M3 看板+宿主主体（dashboard/MCP 三只读工具/宿主腿：Claude Code 腿 PASS，Codex 腿接入 PASS 会话腿待配额窗口，见 tmp/m3-host-leg/run-summary.md）。状态与证据以 docs/plan/ROADMAP.md 为准。六个候选仓（agent-runtime、loopx、loop-engineering、agent-eval-loop、Agent-Loop-Skills、single-agent-loop-kit，位于工作区上级目录）是只读参考，不进入运行时、不作为 import 基线。
 
 ## 2. 用户与使用场景
 
@@ -121,6 +121,7 @@ MLoop 是面向开发者与小团队的开源 agent loop 平台（Python 3.12、
 ├── mloop.db          # SQLite 权威：goals/todos/evals/trials/approvals/defaults 六表
 ├── mloop.toml        # 全局默认覆盖（预算/超时/熔断阈值；缺省=5.4 默认值表）
 ├── safety.yaml       # 硬 denylist（路径模式列表 + max_files）
+├── audit.jsonl       # 破坏性/接管类操作审计行（goal delete/lease_force/lease_force_resume/approve/halt 等；D-7）
 ├── ledgers/<goal_id>/ledger.jsonl
 └── evals/<eval_id>/  # 任务文件与判据（冻结摘要覆盖此目录全部内容）
 ```
@@ -139,7 +140,7 @@ MLoop 是面向开发者与小团队的开源 agent loop 平台（Python 3.12、
 
 **approvals**：approval_id(TEXT UUIDv7, PK)、goal_id、action(TEXT 非空；M2 内置枚举 write_file/close_issue/merge_pr，M3 宿主集成扩枚举需迁移登记)、preview_payload(TEXT JSON)、decision(TEXT approved/denied/always_deny)、decided_by/decided_at(人裁决)。
 
-### 5.3 CLI 契约（14 命令；`--json` 全覆盖；退出码统一 0=成功/1=有发现或警告/2=用法或环境错误）
+### 5.3 CLI 契约（12 命令组/28 叶子子命令；`--json` 全覆盖；退出码统一 0=成功/1=有发现或警告/2=用法或环境错误；§1/F6.1 的「14 命令」旧称按此口径理解，D-14 同批口径统一）
 
 | 命令 | 作用 | 特殊约束 |
 |---|---|---|
@@ -249,7 +250,7 @@ budget_rounds=8；budget_tokens=200000；crash 熔断=3（Goal 生命周期累�
 | D-5 | 独立复审通道形态 | 文档通道（工具生成复审 brief，用户新鲜会话执行回填；不内置第二 agent） | 用户追认，2027-01-01 |
 | D-6 | 开发期真实模型调用 | 用户 2027-01-01 授权真实 LLM key（凭证文件 C:\fengjunhuii\mllm\llm_config.json，仓外；智谱优先）；AC 验收测试一律离线 FakeProvider，真实调用仅限开发期冒烟/行为验证：显式开关 MLOOP_LIVE_MODEL=1、key 只经参数/env/外部配置传入，永不入仓/入测试/入日志/入提交 | 用户（门 1），2027-01-01 |
 | D-7 | audit.jsonl 存储登记 | `.mloop/audit.jsonl` 纳入 5.1 存储布局（破坏性/接管类操作审计行：goal delete/lease_force/approve/halt 等）；验收包 #8⑨ 报批项落地 | 用户（AskUserQuestion 按推荐收编），2027-01-01 |
-| D-8 | 熔断计数口径 | crash/unscored 熔断计数=**连续尾**（同一 run 内连续 N 次才熔断；与 4.2 状态机及 X4 口径一致）；5.4 表中「生命周期累计」措辞按连续尾理解，实现不回改 | 用户（AskUserQuestion 按推荐收编），2027-01-01；依据=phase_03_notes.md F-04 |
+| D-8 | 熔断计数口径 | crash/unscored 熔断计数=**连续尾**（对 goal 台账做尾扫描，跨 run 累计——drill2 三次独立 run [2,2,1] 实证该读法为实现语义；与 4.2 状态机及 X4 口径一致）；5.4 表中「生命周期累计」措辞按连续尾理解，实现不回改（2027-01-01 R-B 评审指出原括注「同一 run 内」偏窄，据实修正登记文本） | 用户（AskUserQuestion 按推荐收编），2027-01-01；依据=phase_03_notes.md F-04 + 行 3 门 2 R-B 复核 |
 | D-9 | quota 口径 | quota 预算为 **per-run**（单次 run 的 budget/轮数/token 上限；M1 起既定声明 §2.2），非 goal 生命周期累计 | 用户（AskUserQuestion 按推荐收编），2027-01-01；依据=phase_03_notes.md F-07 |
 | D-10 | 审批门粒度 | 审批门=**全局粒度**（任一 pending 审批阻塞整个 run 领取，宁严勿松；Storage API 保留 per-goal 能力不接线） | 用户（AskUserQuestion 按推荐收编），2027-01-01；依据=phase_03_notes.md F-08 |
 | D-11 | pause_reason 枚举 | paused(provider_error/eval_invalid) 两形态暂不可达（实现偏安全侧：run 中段异常走 crash/熔断路径）；M3 看板接线时收敛枚举或移除，不在 M2 回改 | 用户（AskUserQuestion 按推荐收编），2027-01-01；依据=phase_03_notes.md F-14 |

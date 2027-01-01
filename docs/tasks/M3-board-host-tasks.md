@@ -34,3 +34,21 @@
 - 看板零写路径：dashboard/projection 两模块禁 Store 实例化、禁任何 execute 写语句、禁文件写调用（AC-M3-1 ast 门+运行时 mtime 门双保险）；
 - MCP 无写工具：tools 列表恰好 3 个（AC-M3-3 列表断言），超集/写工具=AC 失败；
 - 密钥/真实模型：本轮全部离线 FakeProvider/无网络；7737 仅回环绑定；授权端口表只用 7737。
+
+## 遗留与承接（行 3 门 2 委托专家评审移交 + 行 4 宿主腿过程新增，2027-01-01；记录=docs/phases/phase_03_gate_review.md）
+
+> 优先级：【首修】=行 4 收口前必做；【顺手】=行内顺手；【缓办】=登记后续里程碑；R-A/R-B/R-C=行 3 门 2 评审编号。
+
+1. 【顺手】R-A-3 心跳线程静默死亡：goals.py:231 `Store(self._db_path)` 构造在 try 外，AV 锁族 56s 耗尽时线程死、lost 永不置位→双写者窗重开。修法：Store 构造移入 try/重试或线程级 watchdog 置 lost。
+2. 【顺手】R-A-3 denylist 大小写绕过（Windows，D-13 验收平台）：safety.py:145-147 首规则 startswith 大小写敏感，裸目录模式 `secrets` 拦不住 `SECRETS/`。修法：规则 1 改 normcase 比对 + 补 case 用例。
+3. 【顺手】R-A-1/R-A-4 防植入残余（超出主威胁模型，登记即可）：_verify_provenance 只核文件存在+哈希不核分数内容（真哈希+伪分数直插可过）；glob 通配 task_id 宽匹配。M3 若扩 Store API 面则必须先补分数内容比对。
+4. 【顺手】R-B-1 goal delete 无 audit 行（D-7 四类动作唯一缺失，AC-G-3 半缺）：cli.py:395-402。补 `goal_delete` 审计行+测试。
+5. 【顺手】R-B-2 eval freeze 无 audit 行（AC-G-3 点名三命令之二）：cli.py:259-281。同上。
+6. 【顺手】R-C-3/R-A-6 wrapup ModelCallError 未捕获（裸 traceback 退 1、无 crash 台账行）：cli.py:907-918。接 X1 口径。
+7. 【顺手】R-C-4 traversal 批未动：read_ledger 裸拼（storage.py:639）、compare 报告名内插（cli.py:1011）、CLI eval_id 段 slug 校验、eval new 半成品目录。
+8. 【顺手】R-C-5 F1.7 压缩仍未接线（loop.py 零调用点）+ _summarize 丢 middle 工具结果。
+9. 【顺手】R-C-8 口径批残余：trial_id uuid4→UUIDv7（spec 5.2）、ledger fsync/锁/iter 单调、interrupt 后 tool_use/result 配对、anthropic 流式 input_tokens、test os.chdir→monkeypatch.chdir。
+10. 【缓办】judge adopt 政策文档化（行 2 承接 5 的 M2 最小处置至今无落点——本行补：integrations/ 或 docs/ 增判据声明模板）+ judge 沙箱化设计列 M4/后续。
+11. 【缓办】mloop.toml 零消费方（F2.3 quota 覆盖）——行 4/后续接线或移除写入。
+12. 【缓办】文档批残余：spec「14 命令」已改口径（2027-01-01）✓；§1 锚点已刷新 ✓；README M2 行 SHA 与 ROADMAP 对齐（0c82755 vs 3aad60d 二选一统一）；CI g3-timing 绿读数归档（run 53084998602 total=8.8s 已有，补 tmp 归档链接）。
+13. 【观察】AC-M2-7 TTY 腿三选演示仅走 y 一选（n/always_deny 由 API 级用例承载）——可选补真机 n 腿。
