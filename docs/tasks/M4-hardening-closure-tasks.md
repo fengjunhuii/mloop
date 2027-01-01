@@ -130,7 +130,7 @@
 - **G 验证**：新用例绿+gate 全绿。
 - **H 阻塞**：无。
 
-## TASK-10: report_only 收尾边【状态：待办】
+## TASK-10: report_only 收尾边【状态：完成 r1（选型：lifecycle 子命令扩展——`mloop goal done <goal_id>`，与既有 lifecycle 动作同构（通用 goal_done audit 行自动入账）；非 report_only 状态 UsageError 退 2；新测试 2 条（report_only→done 闭环走 budget warn 路径+draft 拒绝）；gate 393 passed tmp/gate-m4-t10-run1.log 一次绿）】
 
 - **A 背景**：R-A 行3-5——规格 §4.2 合法边 report_only→done 在 CLI 无入口（API 层可达）；人裁定收尾无法经 CLI 闭环。
 - **B 验收**：B1 CLI 提供 report_only goal 收尾动作（形态自选：`goal done --goal <id>` 或 lifecycle 子命令扩展；写明选择）；B2 非 report_only 状态拒绝该动作（UsageError 退 2）；B3 测试：report_only→done 绿+draft→done 拒。

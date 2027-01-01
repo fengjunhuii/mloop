@@ -764,3 +764,38 @@ def test_ac_m4_9_init_template_carries_runner_defaults(tmp_path: Path) -> None:
     defaults = load_run_defaults(workspace / ".mloop")
     assert (defaults.budget_rounds, defaults.budget_tokens) == (8, 200000)
     assert (defaults.step_timeout_seconds, defaults.crash_circuit, defaults.unscored_circuit) == (600, 3, 3)
+# ---------------------------------------------------------------- AC-M4-10: report_only -> done CLI edge
+
+
+def test_ac_m4_10_goal_done_closes_report_only(tmp_path: Path, monkeypatch) -> None:
+    workspace = _repo(tmp_path)
+    eval_id = _frozen_eval(workspace, tmp_path)
+    _run(["goal", "new", "--title", "to-close", "--eval", eval_id, "--budget-rounds", "5"], cwd=workspace, expect=0)
+    goal_id = json.loads(_capture_json(["--json", "goal", "list"], workspace))["goals"][0]["goal_id"]
+    responses = [text_response(f"iter {i}") for i in range(8)]
+    monkeypatch.setattr(cli, "_build_model_client", lambda: FakeModelClient(responses=list(responses)))
+    # budget warn (4/5 = 80%) parks the goal in report_only for human review
+    _run(["run", "--goal", goal_id, "--variant", "cand", "--patience", "99"], cwd=workspace, expect=0)
+    store = Store(workspace / ".mloop" / "mloop.db")
+    status_mid = store.get_goal(goal_id)["status"]
+    store.close()
+    assert status_mid == "report_only"  # budget exhaustion parked the goal for human review
+    _run(["goal", "done", goal_id], cwd=workspace, expect=0)
+    store = Store(workspace / ".mloop" / "mloop.db")
+    row = store.get_goal(goal_id)
+    audit = read_audit(workspace / ".mloop")
+    store.close()
+    assert row is not None and row["status"] == "done"
+    assert any(entry.get("action") == "goal_done" and entry.get("goal_id") == goal_id for entry in audit)
+
+
+def test_ac_m4_10_goal_done_refuses_non_report_only(tmp_path: Path) -> None:
+    workspace = _repo(tmp_path)
+    _run(["goal", "new", "--title", "drafty"], cwd=workspace, expect=0)
+    goal_id = json.loads(_capture_json(["--json", "goal", "list"], workspace))["goals"][0]["goal_id"]
+    code = _run(["goal", "done", goal_id], cwd=workspace)
+    assert code == 2  # draft is not a closeable state (UsageError)
+    store = Store(workspace / ".mloop" / "mloop.db")
+    row = store.get_goal(goal_id)
+    store.close()
+    assert row is not None and row["status"] == "draft"

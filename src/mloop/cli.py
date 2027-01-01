@@ -422,6 +422,14 @@ def cmd_goal_lifecycle(args: argparse.Namespace) -> tuple[dict, int]:
             updated = transition_goal(store, args.goal_id, "running", current=goal)
         elif action == "archive":
             updated = transition_goal(store, args.goal_id, "archived", current=goal)
+        elif action == "done":
+            # AC-M4-10 (spec 4.2): the human close-out edge report_only -> done.
+            # A machine-settled goal is closed by the run itself, never here.
+            if goal["status"] != "report_only":
+                raise UsageError(
+                    f"goal done closes report_only goals only; current status: {goal['status']}"
+                )
+            updated = transition_goal(store, args.goal_id, "done", current=goal)
         elif action == "delete":
             if not args.yes:
                 raise UsageError("goal delete needs --yes (double-confirm policy)")
@@ -1358,7 +1366,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_gshow = goal_sub.add_parser("show")
     p_gshow.add_argument("goal_id")
     p_gshow.set_defaults(func=cmd_goal_show)
-    for action in ("pause", "resume", "unblock", "archive", "delete", "lease"):
+    for action in ("pause", "resume", "unblock", "archive", "delete", "lease", "done"):
         p_g = goal_sub.add_parser(action)
         p_g.add_argument("goal_id")
         p_g.add_argument("--yes", action="store_true")
