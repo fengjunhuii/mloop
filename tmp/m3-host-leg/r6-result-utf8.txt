@@ -1,0 +1,20 @@
+两次结果如实报告如下。
+
+## 1) 三个工具的调用结果
+
+**调用未能执行，因此没有 JSON 可贴。** 三个工具的 schema 都成功加载了（说明 mloop MCP 服务器已连接、工具已注册），但我以无参数方式调用时，三次全部被权限系统拦截：
+
+```
+Claude requested permissions to use mcp__plugin_mloop_mloop__should_run, but you haven't granted it yet.
+Claude requested permissions to use mcp__plugin_mloop_mloop__goal_status, but you haven't granted it yet.
+Claude requested permissions to use mcp__plugin_mloop_mloop__ledger_tail, but you haven't granted it yet.
+```
+
+另外需要指出一个事实：这三个工具的 schema 都把 `goal_id`（UUIDv7）列为 **required** 参数（`ledger_tail` 另有可选 `n`）。也就是说即使权限放行，「无参数调用」也会因缺必填参数而失败——无法真正做到无参调用。
+
+如果你希望拿到真实 JSON，我可以在你授权后带上 goal_id 重试（goal_id 需要你提供，或从 `.mloop/` 的 goal 文件里找）。
+
+## 2) /mloop 命令与 mloop-loop skill
+
+- **mloop-loop skill：看到了。** 可用 skills 列表中有 `mloop:mloop-loop`（插件 mloop 下，无描述文本）。
+- **/mloop 命令：看到了对应项。** 列表中有 `mloop:mloop`，描述为 "Drive the MLoop agent loop platform from Claude Code (read-only MCP tools + mloop CLI)"。它是插件形式的 skill，调用形态应为 `/mloop:mloop`；我没有看到字面名为裸 `/mloop` 的独立命令条目。

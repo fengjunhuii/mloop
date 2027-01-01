@@ -218,4 +218,17 @@ def serve() -> None:
 if __name__ == "__main__":
     serve()
 
-__all__ = ["SUPPORTED_TOOLS", "ProjectionToolError", "call_tool", "handle_message", "serve"]
+
+def main() -> int:
+    """Console-script entry (``mloop-mcp``): same stdio loop as ``python -I -m mloop.mcp``.
+
+    Exists so hosts can launch the server via a PATH-resolved wrapper whose
+    interpreter is the pip-installed environment itself — immune to the
+    ``-I``/user-site resolution gap that breaks plain ``python -I -m mloop.mcp``
+    when mloop is only in the user site-packages.
+    """
+    serve()
+    return 0
+
+
+__all__ = ["SUPPORTED_TOOLS", "ProjectionToolError", "call_tool", "handle_message", "main", "serve"]

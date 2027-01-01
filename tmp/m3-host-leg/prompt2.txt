@@ -1,0 +1,5 @@
+你在装了 mloop 插件的 Claude Code 会话里(当前目录含 .mloop/,其中有一个 goal)。请依次完成并如实报告:
+1) 调用 mloop MCP 工具 should_run(参数 goal_id=""),原样贴出返回 JSON;
+2) 调用 mloop MCP 工具 goal_status(参数 goal_id=""),原样贴出返回 JSON;
+3) 调用 mloop MCP 工具 ledger_tail(参数 goal_id="", n=2),原样贴出返回 JSON;
+4) 确认 /mloop:mloop 命令与 mloop:mloop-loop skill 在你的环境中可见。

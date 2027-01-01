@@ -3,5 +3,7 @@
 # 或按 Codex 文档放入项目级配置。python 需指向已 `pip install -e <本仓>` 的环境。
 
 [mcp_servers.mloop]
-command = "python"
-args = ["-I", "-m", "mloop.mcp"]
+# 推荐：pip install -e . 后的 mloop-mcp 包装器（免疫 -I/用户区坑）；
+# 若 PATH 不含该命令所在 Scripts 目录，改为其绝对路径。
+command = "mloop-mcp"
+args = []

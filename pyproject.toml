@@ -21,6 +21,7 @@ dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
 
 [project.scripts]
 mloop = "mloop.cli:main"
+mloop-mcp = "mloop.mcp:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

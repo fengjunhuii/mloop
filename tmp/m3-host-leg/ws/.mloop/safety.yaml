@@ -1,0 +1,4 @@
+# MLoop hard denylist (F2.7). Path patterns, one per line. A hit refuses the
+# write outright - it can never be approved past (X6a).
+denylist: []
+max_files: 200

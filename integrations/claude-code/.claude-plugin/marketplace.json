@@ -1,0 +1,13 @@
+{
+  "name": "mloop-local",
+  "owner": {
+    "name": "fengjunhuii"
+  },
+  "plugins": [
+    {
+      "name": "mloop",
+      "source": "./",
+      "description": "MLoop: measurable, verification-gated agent loop platform. Read-only MCP tools plus /mloop command and mloop-loop skill."
+    }
+  ]
+}

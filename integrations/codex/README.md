@@ -19,3 +19,7 @@
 ## 纪律
 
 MCP 三工具只读；一切写经 `mloop` CLI。Codex 侧无写工具（AC-M3-3 恰 3 工具断言覆盖）。
+
+## 环境注（2027-01-01 宿主腿实测）
+
+同 Claude Code 腿：`config-snippet.toml` 的 `command` 建议改为已安装环境的 `mloop-mcp`（或其绝对路径）——`python -I -m mloop.mcp` 形态在用户区安装（pip 默认 --user）+ `-I` 隔离模式下连不上（实测复现）。本机实测并入 `~/.codex/config.toml` 后 mloop 服务器成功接入（未出现在 MCP 初始化失败列表）。

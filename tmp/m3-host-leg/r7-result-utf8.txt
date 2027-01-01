@@ -1,0 +1,39 @@
+全部完成，如实报告如下。
+
+## 1) should_run(goal_id="")
+
+**原样返回（失败）**：
+
+```json
+"goal_id must be a non-empty string"
+```
+
+空 `goal_id` 被 MCP 参数校验直接拒绝，不会自动解析到当前目录 `.mloop/` 的 goal。我从 `.mloop/mloop.db` 中 grep 到实际 goal_id `01a2d12b-a303-73ca-a869-067ebe521cfb`（title: host-leg-probe-2），用真实 id 重试成功：
+
+```json
+{"goal_id": "01a2d12b-a303-73ca-a869-067ebe521cfb", "should_run": false, "reason": "goal has no eval bound; bind with 'mloop goal new --eval' (keep hard gate)", "status": "draft", "budget_state": "ok", "eval_id": null}
+```
+
+## 2) goal_status(goal_id="")
+
+**原样返回（失败）**：同上，`"goal_id must be a non-empty string"`。真实 id 重试成功：
+
+```json
+{"goal_id": "01a2d12b-a303-73ca-a869-067ebe521cfb", "title": "host-leg-probe-2", "template_id": "optimize-loop", "eval_id": null, "status": "draft", "budget_rounds": 8, "budget_tokens": 200000, "budget_state": "ok", "lease_owner": null, "lease_until": null, "kill_flag": 0, "pause_reason": null, "paused_at": null, "created_at": 1798805627, "updated_at": 1798805627, "iterations": 0, "best": null, "calibration": {"iterations_recorded": 0, "scoreable": 0, "hits": 0, "rate": null, "computable_at": 5, "computable": false}}
+```
+
+## 3) ledger_tail(goal_id="", n=2)
+
+**原样返回（失败）**：同上。真实 id 重试成功（账本为空，符合 status=draft、iterations=0）：
+
+```json
+{"goal_id": "01a2d12b-a303-73ca-a869-067ebe521cfb", "n": 2, "rows": []}
+```
+
+## 4) 命令与 skill 可见性
+
+两者均在我的可用 skill 列表中可见：
+- `mloop:mloop` — 描述为 "Drive the MLoop agent loop platform from Claude Code (read-only MCP tools + mloop CLI)"
+- `mloop:mloop-loop` — 已列出（无描述文本）
+
+**结论**：mloop 插件三条只读 MCP 工具链路正常；但 `goal_id=""` 不会被自动解析，必须传显式 goal_id。当前 goal 处于 draft 状态、未绑定 eval，`should_run` 判定为 false。

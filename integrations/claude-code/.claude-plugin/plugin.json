@@ -4,8 +4,8 @@
   "version": "0.0.1",
   "mcpServers": {
     "mloop": {
-      "command": "python",
-      "args": ["-I", "-m", "mloop.mcp"]
+      "command": "mloop-mcp",
+      "args": []
     }
   }
 }

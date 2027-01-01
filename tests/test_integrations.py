@@ -29,8 +29,8 @@ def test_claude_plugin_manifest_declares_the_mcp_server() -> None:
     servers = manifest["mcpServers"]
     assert set(servers) == {"mloop"}
     server = servers["mloop"]
-    assert server["command"] == "python"
-    assert "-m" in server["args"] and "mloop.mcp" in server["args"]
+    assert server["command"] == "mloop-mcp"
+    assert server["args"] == []
 
 
 def test_standalone_mcp_json_matches_plugin_manifest() -> None:
@@ -55,8 +55,8 @@ def test_command_and_skill_files_have_frontmatter() -> None:
 def test_codex_snippet_declares_the_same_server() -> None:
     snippet = tomllib.loads(_read(CODEX_ROOT / "config-snippet.toml"))
     server = snippet["mcp_servers"]["mloop"]
-    assert server["command"] == "python"
-    assert server["args"] == ["-I", "-m", "mloop.mcp"]
+    assert server["command"] == "mloop-mcp"
+    assert server["args"] == []
     plugin = json.loads(_read(CC_ROOT / ".claude-plugin" / "plugin.json"))["mcpServers"]["mloop"]
     assert tuple(server["args"]) == tuple(plugin["args"])
 

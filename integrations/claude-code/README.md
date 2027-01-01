@@ -24,3 +24,9 @@
 ## 写路径纪律
 
 三工具与看板全部只读；一切写经 CLI（`mloop ...`）。MCP server 从启动时的 cwd 向上找 `.mloop/`——在仓库根启动宿主即可。
+
+## 环境注（2027-01-01 宿主腿实测）
+
+MCP server 有两种启动形态：
+- **`mloop-mcp`**（推荐）：`pip install -e .` 后 PATH 上出现的包装器 exe，解释器自带正确环境，免疫 `-I` 隔离模式不加载用户级 site-packages 的坑（用户区安装时 `python -I -m mloop.mcp` 会 ModuleNotFoundError）。plugin.json 实装即此形态（本仓 D-1 单机环境为绝对路径；其他机器改为各自环境的 `mloop-mcp` 或其绝对路径）。
+- **`python -I -m mloop.mcp`**（原文档形态）：仅当 mloop 装进该 python 的**系统级** site-packages 时可用。
