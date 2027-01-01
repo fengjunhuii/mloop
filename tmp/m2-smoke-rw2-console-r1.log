@@ -1,0 +1,184 @@
+error: run refused: kill switch is active (mloop unhalt to clear)
+error: run refused: goal status 'paused' refuses run
+transition error: illegal goal transition: 'done' -> 'paused' (spec 4.2)
+error: goal lease needs --force (takeover kills an existing lease; X10)
+error: budget raise needs --yes (double-confirm policy)
+error: approve y/n needs an interactive TTY (non-interactive calls refuse, X12); run it in a real console
+error: approve y/n needs an interactive TTY (non-interactive calls refuse, X12); run it in a real console
+workspace: C:\Users\27833\AppData\Local\Temp\mloop-m2-smoke-qxezzxg7\demo-repo
+
+$ mloop init
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\mloop-m2-smoke-qxezzxg7\demo-repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+  exit=0 (expected 0) -> OK
+
+$ mloop eval new demo-fix --tasks-dir C:\Users\27833\AppData\Local\Temp\mloop-m2-smoke-qxezzxg7\demo-repo\eval-source
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+  exit=0 (expected 0) -> OK
+
+$ mloop eval check demo-fix
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+  exit=0 (expected 0) -> OK
+
+$ mloop eval freeze demo-fix --yes
+eval_id: demo-fix
+validity: frozen
+freeze_digest: d1b767d32bfb4e6d3e8f1a9ab1429a8bbd65338dd93a575ce9164c67b14de15a
+  exit=0 (expected 0) -> OK
+
+$ mloop run --goal 01a2cf4e-eb42-738a-90dc-56fc14c8c107 --variant baseline --patience 9
+goal_id: 01a2cf4e-eb42-738a-90dc-56fc14c8c107
+variant: baseline
+iterations: 4
+outcome: budget_exhausted
+best_score: 0.0
+best_iter: 0
+budget_state: exhausted
+approvals_applied: 0
+summary: nothing to do
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  exit=0 (expected 0) -> OK
+
+$ mloop halt
+switch: halt
+global_kill_flag: True
+goals_updated: 1
+  exit=0 (expected 0) -> OK
+
+$ mloop run --goal 01a2cf4e-eb42-738a-90dc-56fc14c8c107 --variant baseline
+  exit=2 (expected 2) -> OK
+
+$ mloop unhalt
+switch: unhalt
+global_kill_flag: False
+goals_updated: 1
+  exit=0 (expected 0) -> OK
+
+$ mloop goal pause 01a2cf4e-f362-7e8a-a44b-ffbfbeecaac8 --yes
+goal_id: 01a2cf4e-f362-7e8a-a44b-ffbfbeecaac8
+status: paused
+  exit=0 (expected 0) -> OK
+
+$ mloop run --goal 01a2cf4e-f362-7e8a-a44b-ffbfbeecaac8 --variant baseline
+  exit=2 (expected 2) -> OK
+
+$ mloop goal resume 01a2cf4e-f362-7e8a-a44b-ffbfbeecaac8 --yes
+goal_id: 01a2cf4e-f362-7e8a-a44b-ffbfbeecaac8
+status: running
+  exit=0 (expected 0) -> OK
+
+$ mloop goal pause 01a2cf4e-eb42-738a-90dc-56fc14c8c107 --yes
+  exit=2 (expected 2) -> OK
+
+$ mloop goal lease 01a2cf4e-f362-7e8a-a44b-ffbfbeecaac8
+  exit=2 (expected 2) -> OK
+
+$ mloop goal lease 01a2cf4e-f362-7e8a-a44b-ffbfbeecaac8 --force
+goal_id: 01a2cf4e-f362-7e8a-a44b-ffbfbeecaac8
+lease_acquired: True
+forced: True
+  exit=0 (expected 0) -> OK
+
+$ mloop approve list
+approvals: 0 item(s)
+  exit=0 (expected 0) -> OK
+
+$ mloop budget raise 01a2cf4e-eb42-738a-90dc-56fc14c8c107 --rounds 9
+  exit=2 (expected 2) -> OK
+
+$ mloop budget raise 01a2cf4e-eb42-738a-90dc-56fc14c8c107 --rounds 9 --yes
+goal_id: 01a2cf4e-eb42-738a-90dc-56fc14c8c107
+status: done
+budget_rounds: 9
+budget_state: ok
+  exit=0 (expected 0) -> OK
+
+$ mloop budget show 01a2cf4e-eb42-738a-90dc-56fc14c8c107
+goal_id: 01a2cf4e-eb42-738a-90dc-56fc14c8c107
+budget_rounds: 9
+budget_tokens: 200000
+rounds_used: 4
+budget_state: ok
+status: done
+  exit=0 (expected 0) -> OK
+
+$ mloop audit
+goals: 2 item(s)
+  - {"goal_id": "01a2cf4e-eb42-738a-90dc-56fc14c8c107", "title": "m2 smoke", "template_id": "optimize-loop", "eval_id": "demo-fix"}
+  - {"goal_id": "01a2cf4e-f362-7e8a-a44b-ffbfbeecaac8", "title": "m2 smoke draft", "template_id": "optimize-loop", "eval_id": "demo-fix"}
+approvals: 0 item(s)
+ledgers: {"01a2cf4e-eb42-738a-90dc-56fc14c8c107": [{"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep", "evidence_ref": "5142bc112c1c621bb9ded689609d024504bc34c3c475a1cd
+audit_log: 11 item(s)
+  - {"action": "iteration_claim", "goal_id": "01a2cf4e-eb42-738a-90dc-56fc14c8c107", "iter": 0, "todo_id": "81bff20f-0255-4bed-899c-dfb23d5fe6fe"}
+  - {"action": "iteration_claim", "goal_id": "01a2cf4e-eb42-738a-90dc-56fc14c8c107", "iter": 1, "todo_id": "07486734-0b6c-4a72-b02a-b2efaed88d7d"}
+  - {"action": "iteration_claim", "goal_id": "01a2cf4e-eb42-738a-90dc-56fc14c8c107", "iter": 2, "todo_id": "9e69d6f8-f145-4606-b5dc-4335ef3a0f3e"}
+  - {"action": "iteration_claim", "goal_id": "01a2cf4e-eb42-738a-90dc-56fc14c8c107", "iter": 3, "todo_id": "537391ac-1990-405d-935c-62a2e82d8716"}
+  - {"action": "run_finished", "goal_id": "01a2cf4e-eb42-738a-90dc-56fc14c8c107", "outcome": "budget_exhausted", "ts": 1798774387.5317996}
+  exit=0 (expected 0) -> OK
+
+$ mloop doctor
+score: 100
+exit_code: 0
+findings: 0 item(s)
+top_actions: 0 item(s)
+  exit=0 (expected 0) -> OK
+
+$ mloop approve show apr-3e9ebde47bc1
+approval_id: apr-3e9ebde47bc1
+goal_id: 01a2cf4e-eb42-738a-90dc-56fc14c8c107
+action: write_file
+preview_payload: {"action": "write_file", "goal_id": "01a2cf4e-eb42-738a-90dc-56fc14c8c107", "payload": {"path": "notes.md", "content": "hi"}}
+decision: None
+decided_by: None
+decided_at: None
+  exit=0 (expected 0) -> OK
+
+$ mloop approve y apr-3e9ebde47bc1
+  exit=2 (expected 2) -> OK
+
+$ mloop approve y apr-3e9ebde47bc1 --always
+  exit=2 (expected 2) -> OK
+  approval decision still NULL after non-TTY y: True -> OK
+
+=== summary ===
+  OK  exit=0 init (safety.yaml template lands)
+  OK  exit=0 eval new
+  OK  exit=0 eval check
+  OK  exit=0 eval freeze
+  OK  exit=0 run baseline
+  OK  exit=0 halt
+  OK  exit=2 run refused under kill switch
+  OK  exit=0 unhalt
+  OK  exit=0 goal pause (draft goal)
+  OK  exit=2 run refused while paused
+  OK  exit=0 goal resume
+  OK  exit=2 pause done goal refused (no such edge)
+  OK  exit=2 goal lease without --force refused
+  OK  exit=0 goal lease --force (audited takeover)
+  OK  exit=0 approve list (empty)
+  OK  exit=2 budget raise without --yes refused
+  OK  exit=0 budget raise --yes
+  OK  exit=0 budget show
+  OK  exit=0 audit export
+  OK  exit=0 doctor
+  OK  exit=0 approve show
+  OK  exit=2 approve y non-TTY refused (X12)
+  OK  exit=2 approve y --always refused (F-12)
+  OK  exit=0 non-TTY y left decision NULL
+
+24/24 invocations matched expected outcomes

@@ -1,0 +1,111 @@
+=== gate: pytest ===
+...............................................................F........ [ 23%]
+........................................................................ [ 46%]
+........................................................................ [ 69%]
+........................................................................ [ 92%]
+........................                                                 [100%]
+================================== FAILURES ===================================
+__________________ test_run_crash_breaker_blocks_after_three __________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2433/test_run_crash_breaker_blocks_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002730C18EDB0>
+
+    def test_run_crash_breaker_blocks_after_three(tmp_path: Path, monkeypatch) -> None:
+        from mloop.errors import ModelCallError
+    
+        workspace = _repo(tmp_path)
+        eval_id = _frozen_eval(workspace, tmp_path)
+        _run(["goal", "new", "--title", "breaker", "--eval", eval_id, "--budget-rounds", "8"], cwd=workspace, expect=0)
+        goal_id = json.loads(_capture_json(["--json", "goal", "list"], workspace))["goals"][0]["goal_id"]
+    
+        class AlwaysFails:
+            def complete(self, request):
+                raise ModelCallError("provider down")
+    
+        monkeypatch.setattr(cli, "_build_model_client", lambda: AlwaysFails())
+        for attempt in range(2):
+            code = _run(["run", "--goal", goal_id, "--variant", "cand", "--resume"], cwd=workspace)
+            assert code == 2  # crash is an environment failure exit
+>       third = _run(["run", "--goal", goal_id, "--variant", "cand", "--resume"], cwd=workspace)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_cli_m2.py:255: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\test_cli_m2.py:25: in _run
+    code = cli.main(argv)
+           ^^^^^^^^^^^^^^
+C:\fengjunhuii\mloop\mloop\src\mloop\cli.py:1258: in main
+    payload, code = args.func(args)
+                    ^^^^^^^^^^^^^^^
+C:\fengjunhuii\mloop\mloop\src\mloop\cli.py:554: in cmd_run
+    store = Store(mloop_dir / "mloop.db", evidence_root=mloop_dir / "runs")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <mloop.storage.Store object at 0x000002730C1525D0>
+db_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2433/test_run_crash_breaker_blocks_0/repo/.mloop/mloop.db')
+evidence_root = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2433/test_run_crash_breaker_blocks_0/repo/.mloop/runs')
+
+    def __init__(self, db_path: Path | str, *, evidence_root: Path | None = None) -> None:
+        self.db_path = Path(db_path)
+        self.evidence_root = Path(evidence_root) if evidence_root is not None else None
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(str(self.db_path), isolation_level=None)
+        self._conn.row_factory = sqlite3.Row
+>       self._conn.execute("PRAGMA journal_mode=WAL")
+E       sqlite3.OperationalError: unable to open database file
+
+C:\fengjunhuii\mloop\mloop\src\mloop\storage.py:128: OperationalError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2433\test_run_crash_breaker_blocks_0\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: ce3042e1e743949f4e7ff6903f03ecc063445cc37a75008c96080e13d1a96ace
+goal_id: 01a2cf4d-9aad-7ac1-a4f6-60afcb6648f7
+title: breaker
+eval_id: demo-fix
+status: draft
+goal_id: 01a2cf4d-9aad-7ac1-a4f6-60afcb6648f7
+variant: cand
+iterations: 1
+outcome: crash
+best_score: None
+best_iter: None
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 1 item(s)
+  - {"iter": 0, "change": "model call failed after retries; reverted 0 file(s)", "signal_value": "n/a", "decision": "crash"}
+goal_id: 01a2cf4d-9aad-7ac1-a4f6-60afcb6648f7
+variant: cand
+iterations: 1
+outcome: crash
+best_score: None
+best_iter: None
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 1 item(s)
+  - {"iter": 1, "change": "model call failed after retries; reverted 0 file(s)", "signal_value": "n/a", "decision": "crash"}
+=========================== short test summary info ===========================
+FAILED tests/test_cli_m2.py::test_run_crash_breaker_blocks_after_three - sqli...
+1 failed, 311 passed in 132.85s (0:02:12)
+=== gate: ruff ===
+All checks passed!
+=== gate: mypy ===
+Success: no issues found in 35 source files
+gate FAILED: pytest
