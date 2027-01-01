@@ -1,0 +1,7 @@
+E       env = dict(os.environ, PYTHONDONTWRITEBYTECODE="0"  # MUTATED)
+E                 ^
+E   SyntaxError: '(' was never closed
+=========================== short test summary info ===========================
+ERROR tests/test_evals_runner.py
+1 error in 0.14s
+exit=4

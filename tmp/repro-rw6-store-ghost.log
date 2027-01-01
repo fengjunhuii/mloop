@@ -1,0 +1,281 @@
+probe root: C:\Users\27833\AppData\Local\Temp\rw6-probe-w_c8gkto
+=== Part A: mechanism proof ===
+[a1-nodelete] sidecars after clean close: ['mloop.db']
+[a1-nodelete] child: Traceback (most recent call last):
+[a1-nodelete] child failed to hold:   File "C:\Users\27833\AppData\Local\Temp\rw6-probe-w_c8gkto\hold_child.py", line 5, in <module>
+    handles = [open(p, 'rb') for p in paths]
+               ^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\27833\\AppData\\Local\\Temp\\rw6-probe-w_c8gkto\\a-a1-nodelete\\mloop.db\\mloop.db-wal'
+
+[a2-ghost] sidecars after clean close: ['mloop.db']
+[a2-ghost] child: OPENFAIL C:\Users\27833\AppData\Local\Temp\rw6-probe-w_c8gkto\a-a2-ghost\mloop.db\mloop.db-wal 3
+[a2-ghost] child failed to hold: OPENFAIL C:\Users\27833\AppData\Local\Temp\rw6-probe-w_c8gkto\a-a2-ghost\mloop.db\mloop.db-shm 3
+OPENFAIL 20 2
+HELD
+
+[a3-skippragma] sidecars after clean close: ['mloop.db']
+[a3] pragma under ghost (baseline): unable to open database file
+[a3] select-1 without pragma: unable to open database file
+=== Part B: field-sequence stress x12 under churn ===
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\rw6-probe-w_c8gkto\b-iter-0\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: f4bc9a5440ed91914229870d0b091b72a7150e01c6f004db7d24dfcddb895186
+[iter 0] ok
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\rw6-probe-w_c8gkto\b-iter-1\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 1e2f72ae26b5bce084be1032808ca5df9ce56f9b7d4b1dd4977b6b8f9142740f
+[iter 1] ok
+Exception in thread Thread-3 (churn_worker):
+Traceback (most recent call last):
+  File "C:\Program Files\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\fengjunhuii\mloop\mloop\tmp\repro-rw6-store-ghost.py", line 164, in churn_worker
+    d.mkdir(parents=True)
+  File "C:\Program Files\Python312\Lib\pathlib.py", line 1311, in mkdir
+    os.mkdir(self, mode)
+FileExistsError: [WinError 183] 当文件已存在时，无法创建该文件。: 'C:\\Users\\27833\\AppData\\Local\\Temp\\rw6-churn-2\\tree-0'
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\rw6-probe-w_c8gkto\b-iter-2\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 0730fe4cf46080ee2366d8250b177cf403673b442d1ddfa00bc64b00c30ffb1d
+[iter 2] ok
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\rw6-probe-w_c8gkto\b-iter-3\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: e693b6a564da0ec65527bd2dbfc87b28c91762a80c9677adb68b10d493dcec60
+[iter 3] ok
+Exception in thread Thread-2 (churn_worker):
+Traceback (most recent call last):
+  File "C:\Program Files\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\fengjunhuii\mloop\mloop\tmp\repro-rw6-store-ghost.py", line 164, in churn_worker
+    d.mkdir(parents=True)
+  File "C:\Program Files\Python312\Lib\pathlib.py", line 1311, in mkdir
+    os.mkdir(self, mode)
+FileExistsError: [WinError 183] 当文件已存在时，无法创建该文件。: 'C:\\Users\\27833\\AppData\\Local\\Temp\\rw6-churn-1\\tree-1'
+Exception in thread Thread-1 (churn_worker):
+Traceback (most recent call last):
+  File "C:\Program Files\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\fengjunhuii\mloop\mloop\tmp\repro-rw6-store-ghost.py", line 164, in churn_worker
+    d.mkdir(parents=True)
+  File "C:\Program Files\Python312\Lib\pathlib.py", line 1311, in mkdir
+    os.mkdir(self, mode)
+FileExistsError: [WinError 183] 当文件已存在时，无法创建该文件。: 'C:\\Users\\27833\\AppData\\Local\\Temp\\rw6-churn-0\\tree-2'
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\rw6-probe-w_c8gkto\b-iter-4\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 52a68e759f5d9a2ab0440842f4ed895683a25e4b747c41ae9277c11d6ba2cad3
+[iter 4] ok
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\rw6-probe-w_c8gkto\b-iter-5\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 7c3c0e309b98631ea24847d4bc2e1007b692d45bbd444dbb7870eefefe34e870
+[iter 5] ok
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\rw6-probe-w_c8gkto\b-iter-6\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: b984b376c07158de3d83befd8dbf447aa90d26414b9937ff448279cef3f3d3d7
+[iter 6] ok
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\rw6-probe-w_c8gkto\b-iter-7\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 7612588054cb3bfa6fed465dd5262eedcf11ac97ff82a546b66401a3b18f5d8d
+[iter 7] ok
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\rw6-probe-w_c8gkto\b-iter-8\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 348066c022ad48aed25a33adcca42b7b8b44b28a70677e26d4433c376f34a627
+[iter 8] ok
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\rw6-probe-w_c8gkto\b-iter-9\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 515c177c6026fdb30165fe8404e3da2bfb804f873a6a85326d1b4da911b71b90
+[iter 9] ok
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\rw6-probe-w_c8gkto\b-iter-10\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 1a9b1ae8d6dd5d0aaf435c17e4d1479821d35b2b9a1ca0bc9d1615d974d64602
+[iter 10] ok
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\rw6-probe-w_c8gkto\b-iter-11\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 0b6d91a4ff0764152783bc8a789b840d59a262e018606660668e5b6a4a15bc7a
+[iter 11] ok
+=== Part B summary: 0/12 failed ===

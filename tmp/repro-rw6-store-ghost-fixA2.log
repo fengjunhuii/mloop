@@ -1,0 +1,19 @@
+probe root: C:\Users\27833\AppData\Local\Temp\rw6-probe-p2kweps8
+=== Part A: mechanism proof (v2, path bug fixed) ===
+[a1-nodelete] sidecars while conn1 open: ['mloop.db-wal', 'mloop.db-shm']
+[a1-nodelete] child: HELD 2
+[a1-nodelete] reopen under hold: OK
+[a1-nodelete] reopen after release: OK
+[a1-nodelete] verdict: REOPEN-OK
+[a2-ghost] sidecars while conn1 open: ['mloop.db-wal', 'mloop.db-shm']
+[a2-ghost] child: HELD 2
+[a2-ghost] ghost failed mloop.db-wal: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\Users\\27833\\AppData\\Local\\Temp\\rw6-probe-p2kweps8\\a-a2-ghost\\mloop.db-wal'
+[a2-ghost] ghost failed mloop.db-shm: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\Users\\27833\\AppData\\Local\\Temp\\rw6-probe-p2kweps8\\a-a2-ghost\\mloop.db-shm'
+[a2-ghost] reopen under hold: OK
+[a2-ghost] reopen after release: OK
+[a2-ghost] verdict: REOPEN-OK
+[a3-exclusive] sidecars while conn1 open: ['mloop.db-wal', 'mloop.db-shm']
+[a3-exclusive] child: OPENFAIL C:\Users\27833\AppData\Local\Temp\rw6-probe-p2kweps8\a-a3-exclusive\mloop.db-wal 32
+[a3-exclusive] reopen under hold: OK
+[a3-exclusive] reopen after release: OK
+[a3-exclusive] verdict: REOPEN-OK

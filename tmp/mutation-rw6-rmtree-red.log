@@ -1,0 +1,7 @@
+
+tests\test_evals_checks.py:161: OSError
+=========================== short test summary info ===========================
+FAILED tests/test_evals_checks.py::test_robust_rmtree_retries_errno_transient_then_succeeds
+FAILED tests/test_evals_checks.py::test_robust_rmtree_retries_winerror_145_shape
+2 failed, 2 passed, 9 deselected in 0.17s
+exit=1

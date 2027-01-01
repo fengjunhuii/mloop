@@ -1,0 +1,7 @@
+E        +  where False = all(<generator object test_b1_judge_runs_with_bytecode_disabled_and_workspace_stays_clean.<locals>.<genexpr> at 0x000002616CCE4AD0>)
+
+tests\test_evals_runner.py:84: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_evals_runner.py::test_b1_judge_runs_with_bytecode_disabled_and_workspace_stays_clean
+1 failed in 0.62s
+exit=1

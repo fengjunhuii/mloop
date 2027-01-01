@@ -1,0 +1,44 @@
+=== gate: pytest ===
+........................................................................ [ 22%]
+........................................................................ [ 44%]
+........................................................................ [ 67%]
+........................................................................ [ 89%]
+.................................                                        [100%]
+321 passed in 132.85s (0:02:12)
+=== gate: ruff ===
+I001 [*] Import block is un-sorted or un-formatted
+  --> src\mloop\evals\checks.py:10:1
+   |
+ 8 |   """
+ 9 |
+10 | / from __future__ import annotations
+11 | |
+12 | | import errno
+13 | | import shutil
+14 | | import tempfile
+15 | | import time
+16 | | from dataclasses import dataclass, field
+17 | | from pathlib import Path
+18 | |
+19 | | from mloop.evals.model import (
+20 | |     REFERENCE_DIR,
+21 | |     START_DIR,
+22 | |     Eval,
+23 | |     EvalValidationError,
+24 | |     TrialOutcome,
+25 | |     load_tasks,
+26 | | )
+27 | | from mloop.evals.runner import EvalRunner, TaskResult
+   | |_____________________________________________________^
+help: Organize imports
+   |
+28 |
+   -
+29 | # Windows AV real-time scanners hold just-written files (pyc/db sidecars)
+   |
+
+Found 1 error.
+[*] 1 fixable with `--fix`.
+=== gate: mypy ===
+Success: no issues found in 35 source files
+gate FAILED: ruff

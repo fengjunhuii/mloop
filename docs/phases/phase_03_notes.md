@@ -1,6 +1,6 @@
 # 阶段笔记：M2 控制面+资产（phase_03）
 
-> 执行：autopilot-20270101-005619 r7（实现主体）+ r8（修复/演练/收口）+ r9（独立评审 20 发现处置收口）+ autopilot-20270101-045934 r10（行 2 门 2 承接首修消化：GAP-1 验证+provenance/lease/task_id 三处安全修复，TASK-17）+ autopilot-20270101-111415 rw2（行 3 机器初审 FAIL 返工轮：3 BLOCKED 复核定性，全外部阻塞，零代码改动）+ autopilot-20270101-115455 rw3（行 3 机器初审第 1 次 FAIL 复核：解析伪影定性——verdict 正文 PASS 10/10，零代码改动），无人值守模式（门 1 已过，规格不动；行收口写 ⏳ 不翻 ✅）。r7-r9 半成品由交互会话核验后代为提交（d7434c2），r10 从该基线续做。
+> 执行：autopilot-20270101-005619 r7（实现主体）+ r8（修复/演练/收口）+ r9（独立评审 20 发现处置收口）+ autopilot-20270101-045934 r10（行 2 门 2 承接首修消化：GAP-1 验证+provenance/lease/task_id 三处安全修复，TASK-17）+ autopilot-20270101-111415 rw2（行 3 机器初审 FAIL 返工轮：3 BLOCKED 复核定性，全外部阻塞，零代码改动）+ autopilot-20270101-115455 rw3（行 3 机器初审第 1 次 FAIL 复核：解析伪影定性——verdict 正文 PASS 10/10，零代码改动）+ autopilot-20270101-131747 rw5/rw6（冒烟门抖动族两轮返工：rw5 重试扩窗、rw6 结构性降扰动），无人值守模式（门 1 已过，规格不动；行收口写 ⏳ 不翻 ✅）。r7-r9 半成品由交互会话核验后代为提交（d7434c2），r10 从该基线续做。
 
 ## 1. 目标与范围
 
@@ -30,6 +30,7 @@
 17. **防植入的 store 边界复检（r10 承接②，R-A 发现 2）**：cmd_run 内 guard 校验在「证据字节→digest→trial」同窗内构造性自洽，digest 成员判定只可能靠 store 侧独立事实源——`Store(evidence_root=runs)` 武装后，scored trial 两个写入口（insert_trial/record_trial_settlement 新插分支）必须在 runs 树上找到哈希匹配的 runner 证据文件，否则 GuardViolation；幂等回放（同 settlement_id）不复查；cmd_run 同时把 validate 提前到「登记自身 digest 进 trial_digests」之前（known=trial_digests|iter_digests，iter_digests 是 runner 在证据落盘时的登记）。处方「Store/读侧至少一处」取 Store 侧；读侧残留（直改 DB 植入行不被 compare 拒）显式披露进验收包 #6。
 18. **lease 心跳续约（r10 承接③余项，R-A 发现 3）**：合法长跑（单步 600s 上限+judge 串行）必然越过单次 TTL，r9 的接管门只管「第二个 run 起步时」，管不住「持租者租约过期后被 acquire_lease 正当夺走」——`renew_lease`（owner 匹配 CAS）+ `LeaseHeartbeat` 后台线程（独立连接，interval=ttl/3=200s；CAS False 才判 lost，sqlite3.Error 下一 tick 重试防瞬时锁误杀）+ run 每迭代边界查 lost（审计 lease_lost、outcome=lease_lost、exit 2、零新迭代）。残余窗=单次迭代内（心跳周期间隔）持有者被 force——与 F-02 接管门共同覆盖，随笔记披露。
 19. **task_id 加载面白名单（r10 承接④，R-A 发现 4）**：`TASK_ID_PATTERN` 与 eval_id 同规格（^[a-z0-9-]{3,40}$），load_task 对声明值与 stem 回退统一校验——judge argv（读）与证据写盘（写）的穿越入口在加载面封死；store 复检侧（决策 17）对直写 scored trial 复用 assert_no_path_traversal 作纵深。既有夹具 task-00N 形态天然合规，零迁移。
+20. **Windows AV 抖动族结构性降扰动（rw6）**：抖动台账族第 6 次+56s 重试窗被耗尽触发升级复查后，处置从「扩重试窗」转向「消除扰动源+收缩暴露窗」：①judge 子进程 `PYTHONDONTWRITEBYTECODE=1`（scratch 不再产 fresh pyc——WinError 145 的直接根源+全件文件风暴的主要单体）②overlay 拷贝（checks._overlaid）与 eval new（_copy_eval_content）统一忽略 `__pycache__`（后者兼封 freeze rglob 全树摘 digest 的机器相关隐患——pyc 内容跨机不稳定会污染 freeze_digest）③checks 清理改 mkdtemp+robust_rmtree（精确 OSError 子集有界重试，非盲捕）④cmd_eval_check 的 Store 打开收缩到写库瞬间（db/sidecar 不再跨 15-judge 风暴存活）。机制诚实披露：受控探针未能把字段持锁者在 Win32 层钉死（侧车共享持锁不拦重开/独占打开连接期被拒），AV 实时扫描无界持锁为唯一自洽理论（Defender 实测 ON+挂点时序强相关），残留风险随验收包 #6⑧ 延续。
 
 ## 3. 接口变更
 
@@ -57,12 +58,15 @@
 - scripts/g2_drill.py（三触发演练独立证据跑者；r9 起 drill3 的 halt 走 `mloop halt` CLI 真实入口——F-19①）+ tests/acceptance/test_m2_drills.py（同机制 pytest 防回归载体，双载体同源）；scripts/g3_timing.py（干净 venv→离线 pip install --no-index --no-build-isolation --no-deps→demo 全流程→compare 计时，断言 import 自 venv site-packages 而非源树/roaming 旧装）；scripts/m2_smoke.py（M2 命令面 24 断言冒烟，r9 增 lease --force 契约与 y--always 拒绝，入画像 run_smoke）。
 - r9 新增：goals.py lease 活性助手四件（lease_owner_tag/lease_owner_pid/pid_alive/lease_takeover_allowed）；storage.py takeover_lease（CAS）/force_lease/max_trial_rep；cli.py cmd_run 重排（dry 前置、rep 变量与迭代解耦、接管门、_resume_state direction 参数）；safety.py 严格解析+SafetyConfigError；approvals.py approval_todo_id 同步。gate.py ruff 面扩为 `src tests scripts`（CI 同一入口自动继承）。
 - r10 新增：storage.py `Store.__init__` evidence_root 参数 + `_verify_provenance`（glob runs/*/<rep>/<task>.json 哈希匹配，入口=insert_trial 与 record_trial_settlement 新插分支）+ `renew_lease`；goals.py `LeaseHeartbeat`（daemon 线程、独立 Store 连接、Event 停止、lost 旗标）；cli.py cmd_run 持租即起心跳/迭代边界查 lost/finally 停线程、validate 提前重排（trial_digests.add 移到 validate 之后）、Store 以 runs 武装；model.py TASK_ID_PATTERN+load_task 校验。
+- rw6 新增：runner.py `_run_one` judge 子进程 env 注入 `PYTHONDONTWRITEBYTECODE=1`（os.environ 拷贝合并，PATH 等原样继承）；checks.py `robust_rmtree`（精确瞬态 OSError 子集 winerror{5,32,145}+errno{EBUSY,ENOTEMPTY}，6 次/0.5s 有界重试，非瞬态立即重抛——run() 改 mkdtemp+try/finally 接管清理）+ `_overlaid` overlay 拷贝 ignore `__pycache__`；cli.py `_copy_eval_content` overlay 拷贝 ignore `__pycache__` + cmd_eval_check Store 打开移入「report.ok 且 draft」写库分支（payload 构建仍在 validity 变更后，输出形状不变；require_usable 早退路径本就不用 store）。storage.py 重试逻辑本轮零改动（rw5 mutation 三连继续有效）。
 
 ## 6. 测试策略
 
-- 最终树全量：**r10 后 312 passed ×2**（tmp/gate-r10-run3.log、gate-r10-run4.log，pytest+ruff[src tests scripts]+mypy 三件套同轮同树两连绿；r9 基线 300×2 = tmp/gate-r9-run4/5.log）；r10 过程读数全留档：run1=2 失败（ruff C417 list(generator)+heartbeat 过期断言窗口不足）、run2=1 失败（heartbeat 在途续约竞态——改轮询截止后绿），run1/run2 读数均留 tmp/gate-r10-run1.log、run2.log 不复覆盖。
+- 最终树全量：**rw6 后 321 passed ×2**（tmp/gate-rw6-run2.log、gate-rw6-run3.log，pytest+ruff[src tests scripts]+mypy 三件套同轮同树两连绿；314→321=+7 只 rw6 新用例；r10 后 312 passed ×2 = tmp/gate-r10-run3/4.log；r9 基线 300×2 = tmp/gate-r9-run4/5.log）；rw6 过程读数留档：gate-rw6-run1.log=pytest 321 绿但 ruff I001（新 import 排序）红——--fix 后 run2/run3 两连绿，run1 不复覆盖；r10 过程读数（run1=2 失败、run2=1 失败、run3/4 绿）同留档。
+- rw6 新增测试面（7 只）：runner judge 环境钉（PYTHONDONTWRITEBYTECODE=1 且 5 次 import 后 workspace 零 `__pycache__`）+ checks overlay 拒载 stale `__pycache__` + check 零 scratch 残留断言 + robust_rmtree 四用例（嵌套树清理/errno 瞬态重试一跳成功/winerror 145 形态重试一跳成功/非瞬态立即重抛）。
 - r10 新增测试面：G1 组合路径 v23-v26（直写 Store 植入拒/无文件拒/真证据放行/task_id 穿越直写拒）；lease 心跳三用例（保活 2.5×TTL 且竞争者拿不到/强制接管被感知/续约 CAS 语义）+ run 接线两用例（lost→exit 2+audit lease_lost+零 trial；dry 路径心跳已起）；task_id slug 五用例（穿越/绝对路径/空格/长度界/stem 回退）。
 - mutation 抽查 ×2（r10，三连读数落 tmp/mutation-r10-*.log）：M1=store 复检比较符翻转（== → !=）→ v25 控制组红 → 还原绿；M2=renew_lease 去 owner 匹配 → 强制接管感知用例红 → 还原绿。r8/r9 继承读数有效（denylist/kill-switch/resume-rep 检查函数 r10 未触碰）。
+- mutation 双三连（rw6，读数落 tmp/mutation-rw6-*.log）：M1=robust_rmtree 瞬态集合清空（两类瞬态按非瞬态处置）→ 两只重试用例红 → 还原绿；M2=judge env 变量 "1"→"0" → 环境钉用例红（score 0.0）→ 还原绿。首轮 judgeenv 红腿为行内注释变异致语法错误伪红（exit=4 收集错误）——无效证据已改名 mutation-rw6-judgeenv-syntaxerr-*.log 存档，语义变异重跑为 judgeenv2 三连；rmtree 首轮读数被 driver 复跑同名覆盖（前后形态同为绿/红/绿，无歧义）。storage 重试逻辑 rw6 零触碰（rw5 mutation 三连继续有效）。
 - 三层分工：单测守计算（状态机表驱动/解析器/断点数学/评分/lease 活性真值表）、acceptance 守机制（drills 三触发/lease 双进程/resume 强杀/杀窗孤儿重做）、冒烟守装配（m2_smoke 24 断言命令面+exit 码，r9：tmp/m2-smoke-r9-console-r1.log）。
 - 关键断言钉：r9 新增 F-1 变异三连——resume 复用 rep 变异（回退到 ledger iter 当 rep）→ test_f01_resume_redoes 红；还原绿（基线绿/变异红/还原绿三读数同目录：tmp/mutation-r9/ 三文件）；r8 两组继承有效（denylist_hit/kill-switch 检查函数 r9 未触碰，tmp/mutation-r8/ 四文件）。
 - 测试纪律门：`discipline_gate.py --paths tests` 81 文件零违规（r9 复验）。
@@ -111,8 +115,17 @@
 13. **r10 行尾往返坑**：用 Python `Path.write_text` 做变异-还原时，Windows 默认 newline 把 LF 原件写成 CRLF，git diff 显示整文件重写；且本仓行尾惯例混合（storage/goals/model 等=LF，cli/test_cli_m2=CRLF 入库），`git show | grep $'\r'` 在 Git Bash 管道下会假报 CRLF——真 blob 行尾必须 `git show HEAD:f > 文件` 再字节查。教训：**脚本改文件用 read_bytes/write_bytes 保字节；判定行尾惯例以重定向文件为准，不信管道输出**。
 14. **心跳过期断言的在途续约竞态**：stop() 与在途 renew 竞争时，租约可被延到「stop 时刻+interval」，固定 sleep(1.2) 断言过期在边界上必挂（gate-r10-run2 实测）——环境类时序断言用轮询截止（deadline 内重试），不赌固定睡眠时长；heartbeat 循环对 sqlite3.Error 下一 tick 重试（精确异常，仓库禁盲捕获），只认 CAS False 为真丢失。
 15. **process_gate pre-commit 三项 FAIL 的自评（r10 收口，与 r9 同为存量仓状态，非本轮引入）**：①路由纪律常驻=本仓无 CLAUDE.md 路由表（M0-M2 各轮收口均如此，非本行交付物）；②契约×前端消费对账=docs/api_contract.md 未建，契约事实源=规格 §5.3 CLI 契约表（R-C-9 口径已登记 docs/README.md；library 形态无前端消费面，步骤 5/6 N/A）；③门禁证据落盘=gate_evidence 凭证协议未启用（gate-contracts 明文「协议未启用的存量项目记 [W] 不打回」，验收包 #3 登记在案）。三项均属形态/环境误配类，与 doc_drift 两项（§7.8）同性质，显式声明维持现状；启用协议/建契约文件列 M3 收口时一并评估。
+16. **探针自伤：路径拼接 bug 制造假复现（rw6）**：tmp/repro-rw6-store-ghost.py 首版的 fresh_db 返回 db 文件路径、调用点又拼了一层 `mloop.db`，a3「无人为持锁者下连续两次 CANTOPEN」实为 connect 进了以文件为父的路径（必然 CANTOPEN）——若不复核脚本就引用，会把假复现写进台账当机制证据。修正版探针（fixA/fixA2）随后实证：侧车共享持锁根本不拦重开——**引用任何「复现」前先重读探针脚本本体**；假阳性比没有证据更危险。
+17. **变异红腿必须是语义红（rw6）**：judgeenv 变异首版把行内注释拼进 `dict(os.environ, KEY="0"  # comment`，右括号被吞→语法错误→pytest exit=4 收集错误——这种红腿对任何用例都红，证明不了测试敏感性；无效三连改名 syntaxerr 存档，改用无注释语义变异重跑。变异判据：红腿必须是断言失败，不是导入/收集错误。
+18. **线程级扰动复现不了套件级 AV 竞争（rw6 负结果）**：3 线程每 0.05s 建/删 240 文件的扰动下，字段序列 36 迭代 0 复现——全件门的抖动需要整树 pytest 生命周期（数千子进程+tmp 保留清理风暴）的并发强度；小规模压力探针的 0 失败不能反证机制不存在，只能如实记「不可缩比」。同族处置转向「降扰动源」而非「继续加压复现」。
 
-## 7.5 演练/门禁读数（r9 评审修复复验 + r10 承接消化复验 + rw2 返工轮复验 + rw3 返工轮复验 + rw4 证据链 + rw5 返工轮复验）
+## 7.5 演练/门禁读数（r9 评审修复复验 + r10 承接消化复验 + rw2 返工轮复验 + rw3 返工轮复验 + rw4 证据链 + rw5 返工轮复验 + rw6 返工轮复验）
+
+- rw6（返工轮，2027-01-01，run autopilot-20270101-131747 第 3 轮 rework）：
+  - 门禁两连绿（不复覆盖）：run2=**321 passed + ruff(src tests scripts) + mypy 35 文件全绿 exit 0**（tmp/gate-rw6-run2.log）；run3=同绿（tmp/gate-rw6-run3.log）。过程读数：run1=pytest 321 绿+ruff I001 红（--fix 后重跑），tmp/gate-rw6-run1.log 不复覆盖。
+  - 冒烟 24/24 exit 0（tmp/m2-smoke-rw6-console-r1.log）。
+  - mutation 双三连：tmp/mutation-rw6-rmtree-{baseline,red,restore}.log（4 passed/2 failed/4 passed）+ tmp/mutation-rw6-judgeenv2-{baseline,red,restore}.log（1/1 failed/1）；无效语法伪红三连存档 tmp/mutation-rw6-judgeenv-syntaxerr-*.log。
+  - 探针四读数：tmp/repro-rw6-store-ghost.log（v1 基线 0/12，a3 假复现）+ -after.log（修复后 12/12）+ -fixA.log/-fixA2.log（机制修正实验，a3 路径bug 撤回与独占变体 OPENFAIL 32）。
 
 - rw5（返工轮，2027-01-01，run autopilot-20270101-131747 第 1 轮 rework）：
   - 门禁两连绿（不复覆盖）：run1=**314 passed + ruff(src tests scripts) + mypy 35 文件全绿 exit 0**（tmp/gate-rw5-run1.log）；run2=同绿（tmp/gate-rw5-run2.log）。
@@ -140,6 +153,21 @@
   - 冒烟 24/24（tmp/m2-smoke-r9-console-r1.log，exit 0）。
   - 门禁×2 同轮同树（当时最终树）：tmp/gate-r9-run4.log、gate-r9-run5.log（300 passed ×2）。
 
+## 返工轮 rw6 记录（2027-01-01；run autopilot-20270101-131747 第 3 轮 rework）
+
+- **返工依据**：runner 冒烟门 s005（.harness/autopilot/autopilot-20270101-131747/logs/s005-smoke.log）双失败：①test_drill_2_termination_dry_and_crash_breaker 于 `Store._open_connection` **12 次/~56s 指数退避耗尽后仍 CANTOPEN**——rw5 台账自设升级判据（「再挂同签名且 56s 窗口内不恢复=升级真 bug 复查」）触发，台账族第 6 次；②test_gap1_draft_check_still_becomes_valid 新签名：evals/checks.py 临时目录清理 rmtree 于 `mloop-check-*/shortcut/__pycache__` 上 `OSError: WinError 145 目录不是空的`。时间线（rounds.csv）：s001 冒烟挂（同族①）→ rw5 收口（7c3fbbc）→ **s003 冒烟全绿 314 passed** → validate 超时（runner 侧 900s，非本行产物）→ s005 挂——同树零代码差下绿红交替=时序竞争形态实锤。
+- **升级复查（源码级+环境实证+探针三轮）**：
+  - 环境事实：Windows Defender 实时防护 ON（AMRunningMode=Normal）+ SysMain/WSearch 运行（Get-MpComputerStatus 实测）。
+  - 挂点共性：历次全部落在「紧随 eval check 的 15-judge 子进程风暴」之后的下一个 Store 打开（freeze/doctor b4）或同一风暴的 scratch 清理（WinError 145）——init/new 等无风暴邻接的 Store 打开从未挂。
+  - 探针（tmp/repro-rw6-store-ghost.py + 4 份 log，读数见 §7.5）：v1 的 a3「复现」经复核为**探针自身路径拼接 bug**（fresh_db 返回 db 路径后调用点又拼一层 `mloop.db`，connect 进以文件为父的路径必然 CANTOPEN）——已撤回并修正；修正版实证四条：干净 close 即删侧车/外部共享读持侧车不拦重开（a1 REOPEN-OK）/share-delete+ghost 不拦（a2 REOPEN-OK，sqlite 自身句柄使 ghost 先于实验成立失败）/连接存活期独占打开侧车被拒（a3-exclusive OPENFAIL 32）。**结论：字段持锁者未能在 Win32 层钉死**——「AV 实时扫描对风暴期 freshly-written db/侧车/pyc 的无界持锁」为唯一自洽理论（环境事实+挂点时序强相关+56s 耗尽），受控实验未证实；线程级扰动 36 迭代 0 复现（套件级风暴不可缩比，负结果如实记录）。
+  - 处置转向：纯重试扩窗对抗无界持锁是输面（9s→56s 两轮实证），改**结构性降扰动**四件（§2.20）。
+- **改动（只做依据点名的两签名，storage.py 重试逻辑零改动）**：src/mloop/evals/runner.py（judge env PYTHONDONTWRITEBYTECODE=1）+ src/mloop/evals/checks.py（robust_rmtree 有界重试+overlay ignore pycache+清理改 mkdtemp/finally）+ src/mloop/cli.py（_copy_eval_content overlay ignore pycache + cmd_eval_check Store 收缩到写库分支，payload 形状不变）+ tests/test_evals_checks.py（+6）+ tests/test_evals_runner.py（+1）。无规格改动、无 AC 语义变化。
+- **复验读数**：门禁两连绿 321 passed ×2（tmp/gate-rw6-run2/3.log；run1=ruff I001 过程读数留档）+冒烟 24/24（tmp/m2-smoke-rw6-console-r1.log）+mutation 双三连绿/红/绿（rmtree/judgeenv2）+探针修复后 12/12×2（after/fixA 两轮 Part B）。s005 两只失败用例本体在聚焦复跑（54 passed）与全量两连绿中均绿。
+- **收口机器面**：discipline_gate 81 测试文件零违规（tmp/discipline-gate-rw6.log）；doc_drift_check exit 1=**同 rw3/rw5 两项形态误配**（library 形态无 backend/app/api、services 默认路径——非漂移，显式声明缓办，tmp/doc-drift-rw6.log）。
+- 台账：.harness/flaky-ledger.md 第 3 行登记第 6 次复现+升级复查全记录；新升级判据=再挂同签名且 56s 窗口内不恢复 → 复查 AV 排除清单配置（需人授权，属运维面）或评估环境隔离。
+- AC 对账：10 条 AC 本地证据与语义不变（四件改动均为质量/稳定面：判分行为零变化——probe 钉测试断言 judge 评分路径不变），AC 表零改行。
+- 行 3 保持 ⏳ 不翻 ✅，待机器重验（runner 冒烟门）+人追认。
+
 ## 返工轮 rw4/rw5 记录（2027-01-01；rw4 半成品补记 + run autopilot-20270101-131747 第 1 轮 rework）
 
 - **rw4 轮补记（上一 run，执行者被内存回收终止、收口未走完）**：代码改动=Store 连接重试 8 次/线性 0.25s 步进（~9s 窗口）+ tests/test_storage.py 两只 retry 用例（提交 7e618da）；证据链入库（0cae4a1）：门禁×5（run1/2/4 绿、run3 台账族同签名 FAIL+半成品态 ruff I001、run5 中断截尾）、mutation 三连 tmp/mutation-rw4-store-retry-*.log、熔断用例 5x 复现 tmp/repro-rw4-breaker-test-5x.log、冒烟 24/24 tmp/m2-smoke-rw4-console-r1.log。**rw4 未完成的部分**=阶段笔记/验收包/台账/大纲未随轮更新，本轮补齐。
@@ -153,6 +181,7 @@
 
 ## 8. 遗留与下一步
 
+- **rw6（2027-01-01，run autopilot-20270101-131747 第 3 轮 rework）**：冒烟门 s005 双失败（台账族第 6 次 CANTOPEN 56s 耗尽=升级线触发真 bug 复查 + gap1 WinError 145 新签名）→ 结构性降扰动四件（judge 禁字节码/overlay 与 eval new 忽略 pycache/robust_rmtree 有界重试/check Store 收缩到写库瞬间），机制诚实披露=Win32 层未钉死（探针记录+撤回过程见「返工轮 rw6 记录」节与 §7.16-18）；321 passed ×2+冒烟 24/24+mutation 双三连。行 3 保持 ⏳，待机器重验+人追认。以下 rw5 块为历史记录。
 - **rw5（2027-01-01，run autopilot-20270101-131747 第 1 轮 rework）**：冒烟门 s001 再挂（台账族第 5 次，>9s 持锁耗尽 rw4 的 8 次/~9s 窗）→ Store 重试扩窗至指数退避 12 次/~56s（证据见「返工轮 rw4/rw5 记录」节与 §7.5）；rw4 半成品的文档链（笔记/台账/验收包/大纲）本轮补齐。行 3 保持 ⏳，待机器重验+人追认。以下 rw3 块为历史记录。
 - **rw3（2027-01-01，run autopilot-20270101-115455 第 5 轮 exec）**：机器初审第 1 次 FAIL=runner 解析伪影（verdict 正文 PASS 10/10、返工清单「无」、零代码改动；探针读数与重验格式要求见「返工轮 rw3 复核记录」节）。行 3 保持 ⏳，待机器重验+人追认。以下 rw2 块为历史记录。
 - **机器初审与返工（rw2，2027-01-01）**：docs/phases/phase_03_verdict.md 判 FAIL（7 PASS/3 BLOCKED）。返工清单 3 条逐条复核结论：①AC-M2-2 Ubuntu CI 计时腿——规格原文点名「Ubuntu CI」，行 1 blocked_on（GitHub 计费，人修账单或转公开仓）未解除，本机无 WSL 发行版（`wsl -l -q`/`wsl -e` 均回落帮助文本；装发行版=装依赖，授权 install_deps=false）→ blocked 随行 1；②AC-M2-4 POSIX kill -9 腿——规格点名「Ubuntu」平台（未限定 CI），本机可行路径只有 CI 或 WSL，均不可达 → blocked 随行 1（CI 解封后 `tests/test_resume.py` 全量跑即产出，用例内平台条件自动激活）；③AC-M2-7 TTY 正路径人工腿——规格原文「Windows 物理机手动冒烟一次并归档截图」，verdict 点名验收人执行，无人值守不代跑人工腿 → blocked 待人（自验路径=验收包 #8⑧）。三条均非代码缺陷（对应机器腿全部 PASS 且 rw2 复跑复绿），零代码改动；rw2 复跑读数见 §7.5。行 3 保持 ⏳ 不翻 ✅，blocked_on 记入 ROADMAP 行 3 备注。
@@ -165,7 +194,7 @@
 - M1 移交 GAP-2（symlink 判据近似）未列本行范围，保持披露状态。
 - 行 4（M3 看板+宿主）为本行后续：report-only 执行模式、宿主实装冒烟需宿主环境。
 
-### AC 对账（收口时逐条填；状态指本地证据达成度，行级翻 ✅ 由验收人裁定；r10 承接消化后复验读数；rw2 返工轮按机器初审 verdict 修订 AC-M2-2/4/7 三行；rw3 轮按人解除+D-13 口径与 TTY 腿闭环补记对齐三行状态，机器初审 115455-a1 判 10/10 PASS）
+### AC 对账（收口时逐条填；状态指本地证据达成度，行级翻 ✅ 由验收人裁定；r10 承接消化后复验读数；rw2 返工轮按机器初审 verdict 修订 AC-M2-2/4/7 三行；rw3 轮按人解除+D-13 口径与 TTY 腿闭环补记对齐三行状态，机器初审 115455-a1 判 10/10 PASS；rw6 轮全量两连绿 321 passed 复验 10/10 读数不变——四件改动为稳定面，判分/控制面行为零变化）
 
 | AC | 本地证据 | 状态 |
 |---|---|---|
