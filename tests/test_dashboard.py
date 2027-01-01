@@ -297,6 +297,71 @@ def test_post_405_survives_late_arriving_body(board) -> None:
         assert b" 405 " in reply, f"405 lost to RST race, got: {reply!r}"
 
 
+def test_corrupt_ledger_file_still_serves_json(board) -> None:
+    # AC-M4-1: a corrupt (non-UTF-8) read-only file must surface as a JSON
+    # error response (500, symmetric with mcp's -32603), never a bare RST -
+    # the old except chain covered FileNotFoundError/JSONDecodeError/
+    # OperationalError only, so UnicodeDecodeError escaped and dropped the
+    # connection.
+    workspace, goal_id, base = board
+    ledger = workspace / ".mloop" / "ledgers" / goal_id / "ledger.jsonl"
+    assert ledger.is_file()
+    ledger.write_bytes(b"\xff\xfe not utf-8 \x80\x81")
+    status, body = _get(base, f"/api/goals/{goal_id}/ledger")
+    assert status == 500
+    assert isinstance(body, dict) and "internal error" in body["error"]
+    status, body = _get(base, f"/api/goals/{goal_id}")  # detail reads the same ledger
+    assert status == 500 and isinstance(body, dict)
+    status, body = _get(base, "/api/goals")  # listing reads every ledger
+    assert status == 500 and isinstance(body, dict)
+
+
+def test_405_drain_bounds_close_oversized_and_chunked(board) -> None:
+    # AC-M4-1: bodies beyond the 1 MiB cap (declared or chunked) are drained
+    # up to the cap and answered with Connection: close - a kept-alive socket
+    # would misparse the unread remainder as the next request. A small
+    # declared body still drains fully without forcing a close (r2 behavior).
+    _workspace, goal_id, base = board
+    port = urllib.parse.urlsplit(base).port
+    host_header = f"127.0.0.1:{port}"
+
+    def exchange(head: bytes, body: bytes, shutdown: bool) -> bytes:
+        with socket.create_connection(("127.0.0.1", port), timeout=10) as sock:
+            sock.sendall(head)
+            if body:
+                sock.sendall(body)
+            if shutdown:
+                sock.shutdown(socket.SHUT_WR)
+            chunks = []
+            while True:
+                part = sock.recv(4096)
+                if not part:
+                    break
+                chunks.append(part)
+            return b"".join(chunks)
+
+    oversized_head = (f"POST /api/goals/{goal_id} HTTP/1.1\r\nHost: {host_header}\r\n"
+                      "Content-Length: 2097152\r\n\r\n").encode()
+    reply = exchange(oversized_head, b"x" * 1024, shutdown=True)
+    assert b" 405 " in reply
+    assert b"connection: close" in reply.lower()
+
+    chunked_head = (f"POST /api/goals/{goal_id} HTTP/1.1\r\nHost: {host_header}\r\n"
+                    "Transfer-Encoding: chunked\r\n\r\n").encode()
+    reply = exchange(chunked_head, b"2\r\n{}\r\n0\r\n\r\n", shutdown=True)
+    assert b" 405 " in reply
+    assert b"connection: close" in reply.lower()
+
+    small_head = (f"POST /api/goals/{goal_id} HTTP/1.1\r\nHost: {host_header}\r\n"
+                  "Content-Length: 2\r\n\r\n").encode()
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as sock:
+        sock.sendall(small_head)
+        sock.sendall(b"{}")
+        reply = sock.recv(4096)
+    assert b" 405 " in reply
+    assert b"connection: close" not in reply.lower()
+
+
 def test_variant_report_discloses_corrupt_latest(board) -> None:
     # review F-6 (r5): a corrupt newest report used to be skipped silently,
     # serving an older report as if it were the latest; the skip is now

@@ -31,14 +31,25 @@ class BoardHandler(BaseHTTPRequestHandler):
 
     server: BoardServer
 
+    # AC-M4-1: a stalled client must not pin a handler thread forever - this
+    # is the socket-level timeout (seconds) StreamRequestHandler applies to
+    # the connection. Thread model: each connection runs on a daemon worker
+    # thread (BoardServer.daemon_threads), so shutdown never joins a stuck
+    # handler and any single hung request is bounded by this timeout instead.
+    timeout = 30
+
     def log_message(self, format: str, *args: object) -> None:
         pass  # silent: the board is a local projection, not an audit surface
 
-    def _send_json(self, status: int, payload: dict) -> None:
+    def _send_json(self, status: int, payload: dict, *, close: bool = False) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        if close:
+            # send_header("Connection", "close") also flips close_connection,
+            # so keep-alive clients learn both ways that the socket ends here
+            self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(body)
 
@@ -70,6 +81,13 @@ class BoardHandler(BaseHTTPRequestHandler):
             self._send_json(404, {"error": f"not readable: {error}"})
         except sqlite3.OperationalError as error:
             self._send_json(503, {"error": f"read-only store unavailable: {error}"})
+        except Exception as error:  # noqa: BLE001 - deliberately the last-resort net, same contract as mcp.py:194
+            # AC-M4-1 last-resort net: an unclassified failure (e.g. a corrupt
+            # read-only file raising UnicodeDecodeError, which none of the
+            # arms above cover) must still come back as a JSON response -
+            # symmetric with mcp's -32603 internal error - never a bare
+            # connection reset.
+            self._send_json(500, {"error": f"internal error: {type(error).__name__}: {error}"})
 
     def _route_api(self, path: str, query: dict[str, list[str]]) -> None:
         mloop_dir = self.server.mloop_dir
@@ -121,23 +139,59 @@ class BoardHandler(BaseHTTPRequestHandler):
             return
         self._send_json(404, {"error": "not found"})
 
+    _DRAIN_CAP = 1 << 20  # 1 MiB: the most body bytes any single request may make us read
+
     def do_POST(self) -> None:
         # Read the declared body before replying: closing the socket with
         # unread inbound bytes makes Windows send RST, which can discard the
         # 405 response before the client reads it (r2 smoke: WinError 10053).
-        self._drain_request_body()
-        self._send_json(405, {"error": "board is read-only (F6.2): writes go through the CLI"})
+        # Bodies beyond the cap (or chunked) are drained up to the cap and
+        # answered with Connection: close - the unread remainder would
+        # otherwise be misparsed as the next request on a kept-alive socket
+        # (AC-M4-1).
+        must_close = self._drain_request_body()
+        self._send_json(405, {"error": "board is read-only (F6.2): writes go through the CLI"},
+                        close=must_close)
 
-    def _drain_request_body(self) -> None:
+    def _drain_request_body(self) -> bool:
+        """Drain the request body; return True when the socket must close.
+
+        Fully draining is only safe for a declared, cap-sized body; chunked
+        or oversized bodies are read up to the cap, then abandoned with
+        Connection: close. A drain error (client hung up, socket timeout)
+        still lets the 405 go out - over a closing connection.
+        """
+        transfer = (self.headers.get("Transfer-Encoding") or "").lower()
+        if "chunked" in transfer:
+            return self._drain_capped()
         declared = self.headers.get("Content-Length")
         if not declared:
-            return
+            return False  # not chunked and no declared length: no body (RFC 9112 6.3)
         try:
-            remaining = min(int(declared), 1 << 20)  # a bogus huge length must not hang the handler
+            length = int(declared)
         except ValueError:
-            return
-        if remaining > 0:
-            self.rfile.read(remaining)
+            return True  # bogus framing: the stream content is untrustworthy
+        if length == 0:
+            return False
+        if length < 0:
+            return True
+        if length <= self._DRAIN_CAP:
+            return self._drain_exact(length)
+        return self._drain_capped()
+
+    def _drain_exact(self, length: int) -> bool:
+        try:
+            self.rfile.read(length)
+        except (TimeoutError, OSError):
+            return True  # partial read: stream state unknown, do not reuse
+        return False
+
+    def _drain_capped(self) -> bool:
+        try:
+            self.rfile.read(self._DRAIN_CAP)
+        except (TimeoutError, OSError):
+            pass  # keep whatever reply path is still possible
+        return True
 
     do_PUT = do_POST
     do_DELETE = do_POST
@@ -145,6 +199,9 @@ class BoardHandler(BaseHTTPRequestHandler):
 
 
 class BoardServer(ThreadingHTTPServer):
+    # Thread model (AC-M4-1): one daemon worker per connection - the process
+    # can exit without joining a stuck handler, and per-request hangs are
+    # bounded by BoardHandler.timeout (30s socket timeout).
     daemon_threads = True
     # review F2: HTTPServer's default allow_reuse_address=1 means SO_REUSEADDR
     # on Windows, which lets a second board silently double-bind the same port

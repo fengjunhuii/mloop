@@ -31,7 +31,7 @@
 
 ## TASK 清单（顺序即依赖，串行单任务）
 
-## TASK-1: 看板加固【状态：待办】
+## TASK-1: 看板加固【状态：完成 r1（dashboard timeout=30s+do_GET 兜底网 500+排空 capped/Connection: close；新增测试 2 条；gate 373 passed tmp/gate-m4-t1-run1.log（ruff BLE001 拦截）→run2 绿；test_dashboard 21/21）】
 
 - **A 背景**：行 4 门 2 R-A-1/6/7——do_GET except 链四类外无兜底网；handler 无连接超时、线程无界；405 排空上限 1MB 不处理 chunked。
 - **B 验收**：B1 do_GET 未分类异常→500 JSON（与 mcp -32603 对称）；B2 BaseHTTPRequestHandler.timeout 显式设置（如 30s）+daemon 线程模型注释；B3 405 排空：Content-Length>1MB 或 chunked 时安全处置（读上限即止+Connection: close）；B4 测试：注入损坏 ledger 文件（非 UTF-8 字节）→GET 该端点仍得 JSON 响应（500 而非连接重置）；测试排空边界。
