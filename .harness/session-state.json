@@ -1,29 +1,55 @@
 {
-  "task": "行3 M2 控制面+资产（AC-M2-1..10）——rw5 返工轮收口（run autopilot-20270101-131747 第 1 轮 rework）",
-  "current_phase": "行 3 ⏳：rw5 收口完成（Store 重试扩窗 ~56s+文档链补齐），待机器重验+人追认",
+  "task": "行3 M2 控制面+资产（AC-M2-1..10）——rw6 返工轮收口（run autopilot-20270101-131747 第 3 轮 rework）",
+  "current_phase": "行 3 ⏳：rw6 收口完成（AV 抖动族结构性降扰动四件+机制诚实披露），待机器重验+人追认",
   "last_updated": "2027-01-01",
   "next_3_steps": [
-    "机器重验：runner 冒烟门 → 第 3 次机器初审（verdict 首列须裸 AC-1..AC-10 防解析伪影，格式要求见 phase_03_notes.md rw3 节）",
-    "人追认：验收包 docs/phases/phase_03_package.md #8（含⑪解析伪影口径、⑫rw5 返工追认；历史待裁 F-10/F-15/F-16）",
+    "机器重验：runner 冒烟门 → 第 4 次机器初审（verdict 首列须裸 AC-1..AC-10 防解析伪影，格式要求见 phase_03_notes.md rw3 节）",
+    "人追认：验收包 docs/phases/phase_03_package.md #8（追加⑬rw6 返工追认=降扰动方向+机制未钉死收口口径；历史待裁 F-10/F-15/F-16/⑪解析伪影/⑫rw5）",
     "追认后翻 ✅（ratify），随后行 4 M3 看板+宿主"
   ],
   "blocked_on": null,
   "gate_retry": {
-    "count": 3,
-    "last_reason": "rw5 冒烟门 s001 FAIL=台账族第 5 次 %TEMP% WAL 瞬时锁（8 次/~9s 重试窗被 >9s 持锁耗尽）——runner 授权 rework 轮处置：重试扩窗指数退避 12 次/~56s，门禁两连绿+冒烟 24/24（.harness/flaky-ledger.md 第 2 行登记）；三次重开均为 runner 授权返工轮且同族抖动已台账定性，非自行微调骗门；≥3 的升级动作=本行 ⏳ 已在等机器重验+人追认"
+    "count": 4,
+    "last_reason": "rw6 冒烟门 s005 FAIL=台账族第 6 次 CANTOPEN（56s 重试窗耗尽=升级判据触发真 bug 复查）+gap1 WinError 145 新签名——结构性降扰动四件（judge 禁字节码/pyc 卫生/robust_rmtree 有界重试/check Store 收缩写库瞬间；storage 零改动），门禁两连绿 321 passed+冒烟 24/24+mutation 双三连（.harness/flaky-ledger.md 第 3 行登记）；四次重开均为 runner 授权返工轮，非自行微调骗门"
   },
   "validation": {
-    "last_commands": ["python scripts/gate.py ×2（tmp/gate-rw5-run1/2.log，各 314 passed+ruff+mypy exit 0）", "python scripts/m2_smoke.py（tmp/m2-smoke-rw5-console-r1.log，24/24 exit 0）", "discipline_gate --paths tests（81 文件零违规）+ doc_drift_check（exit 1=rw3 同源两项形态误配，笔记声明缓办）"],
+    "last_commands": [
+      "python scripts/gate.py ×2（tmp/gate-rw6-run2/3.log，各 321 passed+ruff+mypy exit 0；run1=ruff I001 过程读数留档）",
+      "python scripts/m2_smoke.py（tmp/m2-smoke-rw6-console-r1.log，24/24 exit 0）",
+      "mutation 双三连 tmp/mutation-rw6-{rmtree,judgeenv2}-*.log（绿/红/绿）+探针 tmp/repro-rw6-store-ghost*.log 四读数（机制复查，含撤回）",
+      "discipline_gate --paths tests（81 文件零违规）+ doc_drift_check（exit 1=rw3 同源两项形态误配，笔记声明缓办）"
+    ],
     "last_result": "passed",
     "unverified": [
-      { "item": "G3「干净环境」非严格（venv system-site-packages+roaming 旧装，import 来源已钉死）——声明性残余，验收包 #6①", "due_by": "2027-01-31" },
-      { "item": "G2「8h」压缩时钟等价版（必停/熔断/≤5s 语义不缩放）——声明性残余，验收包 #6②", "due_by": "2027-01-31" },
-      { "item": "resume 接管门 PID 复用误判窗（TTL 600s 界定）——声明性残余，验收包 #6③", "due_by": "2027-01-31" },
-      { "item": "compare 读侧不复查绕过 Store API 直改 DB 的 trial 行——声明性残余，验收包 #6⑤", "due_by": "2027-01-31" },
-      { "item": "Store 重试窗口 ~56s 之外的持锁仍会抖动（台账升级判据已登记）——rw5 新增声明性残余，验收包 #6⑧", "due_by": "2027-01-31" },
-      { "item": "CI g3-timing windows-latest 绿读数未归档（D-13 下仅回归参考）——验收包 #6⑦", "due_by": "2027-01-31" },
-      { "item": "状态层缺 current-task.md（仓库根不在本 run 授权 write_paths 内，未建；session-state.json 已建）——需交互会话/授权扩围后补建", "due_by": "2027-01-08" }
+      {
+        "item": "G3「干净环境」非严格（venv system-site-packages+roaming 旧装，import 来源已钉死）——声明性残余，验收包 #6①",
+        "due_by": "2027-01-31"
+      },
+      {
+        "item": "G2「8h」压缩时钟等价版（必停/熔断/≤5s 语义不缩放）——声明性残余，验收包 #6②",
+        "due_by": "2027-01-31"
+      },
+      {
+        "item": "resume 接管门 PID 复用误判窗（TTL 600s 界定）——声明性残余，验收包 #6③",
+        "due_by": "2027-01-31"
+      },
+      {
+        "item": "compare 读侧不复查绕过 Store API 直改 DB 的 trial 行——声明性残余，验收包 #6⑤",
+        "due_by": "2027-01-31"
+      },
+      {
+        "item": "rw6 口径：AV 抖动族已降扰动四件处置，持锁时长仍由用户环境决定、~56s 窗外极端风暴理论可触发，字段机制 Win32 层未实验钉死（探针记录+撤回在案）——验收包 #6⑧，新升级判据=再挂同签名且 56s 窗内不恢复→复查 AV 排除清单（需人授权）",
+        "due_by": "2027-01-31"
+      },
+      {
+        "item": "CI g3-timing windows-latest 绿读数未归档（D-13 下仅回归参考）——验收包 #6⑦",
+        "due_by": "2027-01-31"
+      },
+      {
+        "item": "状态层缺 current-task.md（仓库根不在本 run 授权 write_paths 内，未建；session-state.json 已建）——需交互会话/授权扩围后补建",
+        "due_by": "2027-01-08"
+      }
     ]
   },
-  "notes": "状态层首建：runner autopilot.log 2027-01-01 13:17:47 记「状态层两文件均缺失——首个执行轮按 dev-start 降级起步，收口时建立」；current-task.md=仓库根级文件超出本 run 授权 write_paths（.harness/auto-run.json），未越权创建，缺口在 unverified 末条跟踪。rw4（7e618da+0cae4a1）为半成品轮，文档链已由 rw5 补齐。"
+  "notes": "rw5→rw6 两轮返工链：rw5 重试扩窗（f7d6146+656cf54+1ec50ef+7c3fbbc）不足以对抗无界持锁；rw6 升级复查后改结构性降扰动（168de5e+24697a4），storage.py 重试逻辑两轮零改动。current-task.md=仓库根级文件超出本 run 授权 write_paths（.harness/auto-run.json），未越权创建，缺口在 unverified 末条跟踪。"
 }
