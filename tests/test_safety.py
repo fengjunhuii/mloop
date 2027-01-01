@@ -1,5 +1,7 @@
 """TASK-2 B1-B5 (AC-M2-6): safety.yaml denylist parse, match, write budget."""
 
+import os
+
 import pytest
 
 from mloop.safety import (
@@ -53,6 +55,28 @@ def test_b2_backslash_and_leading_dot_normalized() -> None:
     policy = SafetyPolicy(denylist=("secrets/**",))
     assert denylist_hit(policy, "secrets\\db\\cred.txt") == "secrets/**"
     assert denylist_hit(policy, "./secrets/a.txt") == "secrets/**"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="normcase case-folding is Windows semantics (D-13)")
+def test_bare_directory_pattern_catches_case_variants_windows() -> None:
+    # AC-M4-3 (R-A-3): the bare-directory first rule compared case-sensitively,
+    # so on Windows (case-insensitive filesystem) a case variant walked right
+    # past `secrets` - normcase semantics close that escape hatch.
+    policy = SafetyPolicy(denylist=("secrets",))
+    assert denylist_hit(policy, "SECRETS/token.txt") == "secrets"
+    assert denylist_hit(policy, "Secrets/x") == "secrets"
+    assert denylist_hit(policy, "secrets") == "secrets"
+    assert denylist_hit(policy, "src/main.py") is None
+    trailing = SafetyPolicy(denylist=("infra/prod/",))
+    assert denylist_hit(trailing, "INFRA/PROD/deploy.py") == "infra/prod/"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="normcase case-folding is Windows semantics (D-13)")
+def test_exact_pattern_catches_case_variant_file_windows() -> None:
+    policy = SafetyPolicy(denylist=(".env",))
+    assert denylist_hit(policy, ".ENV") == ".env"
+    assert denylist_hit(policy, "src/main.py") is None
+
 
 
 def test_b3_hit_raises_denylist_violation_named_x6a() -> None:

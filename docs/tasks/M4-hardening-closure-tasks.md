@@ -53,7 +53,7 @@
 - **G 验证**：新增测试绿+gate 全绿。
 - **H 阻塞**：无。
 
-## TASK-3: denylist 大小写【状态：待办】
+## TASK-3: denylist 大小写【状态：完成 r1（首规则比对改 os.path.normcase 语义+`_normcase` 助手统一分隔符（选型理由：编码各平台原生大小写敏感性，POSIX 恒等不收紧；fnmatch 内部本走 normcase 故通配行为天然不回退）；新测试 2 条（Windows skipif 钉裸目录与精确模式大小写变体）；gate 377 passed tmp/gate-m4-t3-run1.log）】
 
 - **A 背景**：行 3 门 2 R-A-3——safety.py:145-147 首规则 startswith 大小写敏感，Windows（D-13 验收平台）下裸目录模式可被大小写变体绕过。
 - **B 验收**：B1 首规则比对改 normcase 语义（os.path.normcase 或显式 casefold，写明选型理由）；B2 测试：裸目录模式 `secrets` 拒绝 `SECRETS/token.txt` 与 `Secrets/x`（Windows 语义），带通配模式行为不回退。

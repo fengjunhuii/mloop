@@ -11,6 +11,7 @@ and scalar keys) is parsed by a purpose-built reader, not a YAML library.
 from __future__ import annotations
 
 import fnmatch
+import os
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
@@ -133,17 +134,37 @@ def normalize_relpath(raw: str) -> str:
     return normalized.lstrip("./") if normalized.startswith("./") else normalized
 
 
+def _normcase(value: str) -> str:
+    """normcase semantics, kept forward-slash so prefix tests stay uniform.
+
+    os.path.normcase is the native per-platform case folding: lowercase +
+    native separators on Windows (the case-insensitive filesystem D-13 makes
+    first-class), identity on POSIX (where names really are case-sensitive).
+    The separator is folded back to "/" because normcase would otherwise mix
+    separators inside one startswith() comparison.
+    """
+    return os.path.normcase(value).replace(os.sep, "/")
+
+
 def denylist_hit(policy: SafetyPolicy, raw_path: str) -> str | None:
     """Return the matching pattern, or None when the path is not denied.
 
     A pattern that names a directory (with or without a trailing slash)
     denies everything under that directory; other patterns fnmatch against
     the relative path, with a basename fallback for bare suffix patterns.
+    The directory/exact comparison runs in normcase semantics (AC-M4-3): a
+    bare-directory pattern ``secrets`` must catch ``SECRETS/token.txt`` on
+    Windows - normcase is chosen over explicit casefold because it encodes
+    exactly the native filesystem's sensitivity instead of tightening POSIX
+    behavior. fnmatch already applies normcase internally, so wildcard
+    patterns keep their platform behavior unchanged.
     """
     rel = normalize_relpath(raw_path)
     for pattern in policy.denylist:
         pat = normalize_relpath(pattern)
-        if rel == pat or rel.startswith(pat.rstrip("/") + "/"):
+        rel_nc = _normcase(rel)
+        pat_nc = _normcase(pat)
+        if rel_nc == pat_nc or rel_nc.startswith(pat_nc.rstrip("/") + "/"):
             return pattern
         if fnmatch.fnmatch(rel, pat):
             return pattern
