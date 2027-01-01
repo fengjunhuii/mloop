@@ -1,23 +1,26 @@
 {
-  "task": "行3 M2 控制面+资产（AC-M2-1..10）——rw7 blocked_on 事件登记轮（run autopilot-20270101-131747 第 4 轮 rework）",
-  "current_phase": "行 3 blocked_on 已由人解除(2027-01-01):用户裁定菜单A并授权直接操作——Defender排除pytest-of-27833临时树已落地（UAC提权执行回读tmp/excl-result.txt），行为学验证门禁两连绿+冒烟24/24（tmp/gate-post-av-run1/2.log、tmp/m2-smoke-post-av-console-r1.log），大纲行3已记人解除",
+  "task": "行3 M2 控制面+资产（AC-M2-1..10）——r1 机器重验轮（run autopilot-20270101-151506 第 1 轮 rework，零代码改动）",
+  "current_phase": "行 3 机器重验完成（2027-01-01）：runner 冒烟 s001=台账族第 9 次单发（菜单 A 排除落地后 3 分钟首复发，56s 窗耗尽）→聚焦复跑绿 4.13s→门禁两连绿 321 passed×2（tmp/gate-151506-r1-run1/2.log）+冒烟 24/24（tmp/m2-smoke-151506-r1-console-r1.log）——按 rw7 菜单 A 落地协议「重跑门禁×2+冒烟 24/24 即收口」收口；行 3 保持 ⏳ 待人追认（验收包 #8⑮）",
   "last_updated": "2027-01-01",
   "next_3_steps": [
-    "人裁定环境面处置（验收包 #8⑭ 菜单）：A 管理员查证/按需增配 Defender 排除（推荐）/B 流程面容忍复跑追认/C 代码面新返工授权（不推荐）——自验入口=台账第 4 行+笔记「返工轮 rw7 记录」节",
-    "裁定落地后：门禁×2（绿时预期 321 passed）+冒烟 24/24 → 行 3 收口（⏳ 保持）→ 机器重验+人追认",
-    "追认后翻 ✅（ratify），随后行 4 M3 看板+宿主"
+    "人追认 r1 机器重验收口（验收包 #8⑮：单发抖动定性+菜单 A 落地协议收口+升级判据第 3 版）",
+    "追认后翻 ✅（ratify），随后行 4 M3 看板+宿主",
+    "若后续再挂同签名：直接升环境隔离评估（运维面需人授权，台账第 5 行判据第 3 版），不重复排查；流程面是否容忍单发属人裁定（rw7 菜单 B 型）"
   ],
   "blocked_on": null,
   "gate_retry": {
-    "count": 5,
-    "last_reason": "rw7 冒烟门 s007 FAIL=台账族第 7 次 CANTOPEN（56s 重试窗耗尽=rw6 升级判据触发：判据点名处置=运维面需人授权）——本轮按判据 blocked_on 不猜，零代码改动；复跑加重证据=第 8 次同签名连挂（.harness/flaky-ledger.md 第 4 行登记）"
+    "count": 6,
+    "last_reason": "run 151506 runner 冒烟 s001 FAIL=台账族第 9 次 CANTOPEN（56s 重试窗耗尽；菜单 A 排除落地后首复发=排除不足以根除）——按台账协议单发处置：聚焦绿+门禁两连绿+冒烟绿后收口，零代码改动（.harness/flaky-ledger.md 第 5 行登记）"
   },
   "validation": {
     "last_commands": [
-      "python scripts/gate.py（tmp/gate-r4-run1.log：1 failed/320 passed——test_f01_resume 同签名 storage.py:145 再挂，ruff+mypy 绿；复跑取证=第 8 次读数，非收口跑）",
-      "环境只读取证：Get-MpComputerStatus/Get-MpPreference/Get-Service（tmp/env-defender-rw7-r1.log）+ pytest 临时树规模（9 会话/33MB/4060 文件）"
+      "python -m pytest tests/test_resume.py::test_f01_resume_redoes_partial_iteration_on_fresh_reps -q（tmp/gate-151506-r1-focus-run1.log：1 passed 4.13s=单发抖动定性）",
+      "python scripts/gate.py ×2（tmp/gate-151506-r1-run1/2.log：321 passed+ruff+mypy 三件套 exit 0×2=收口两连绿）",
+      "python scripts/m2_smoke.py（tmp/m2-smoke-151506-r1-console-r1.log：24/24 exit 0）",
+      "环境只读取证：Get-MpComputerStatus（tmp/env-defender-151506-r1.log：实时防护 ON，排除值非管理员不可读=rw7 同型）",
+      "收口机器门：discipline_gate 81 测试文件零违规（tmp/discipline-gate-151506-r1.log）+doc_drift exit 1=library 形态误配单项（已声明缓办，tmp/doc-drift-151506-r1.log）"
     ],
-    "last_result": "blocked（复跑=同族红读数取证；历史收口读数 321×2+冒烟 24/24 仍有效，代码零改动）",
+    "last_result": "closed（r1 轮收口：门禁两连绿 321×2+冒烟 24/24，零代码改动，机器重验达成）",
     "unverified": [
       {
         "item": "G3「干净环境」非严格（venv system-site-packages+roaming 旧装，import 来源已钉死）——声明性残余，验收包 #6①",
@@ -36,8 +39,8 @@
         "due_by": "2027-01-31"
       },
       {
-        "item": "rw6 口径：AV 抖动族已降扰动四件处置，持锁时长仍由用户环境决定、~56s 窗外极端风暴理论可触发，字段机制 Win32 层未实验钉死——验收包 #6⑧——rw7 更新：升级判据已于 s007 触发+复跑第 8 次连挂（台账第 4 行），处置 blocked_on 待人裁定（AV 排除清单=运维面），due_by 改=待人裁定后重排",
-        "due_by": "待人裁定"
+        "item": "AV 抖动族残余：rw6 口径（持锁时长由用户环境决定、~56s 窗外极端风暴理论可触发、字段机制 Win32 层未钉死）延续；r1 更新=菜单 A 排除落地后 3 分钟即复发（第 9 次）——排除不足以根除；升级判据第 3 版=再挂同签名（不论窗内外）→环境隔离评估（运维面需人授权），due_by=待人追认（验收包 #6⑧+#8⑮）",
+        "due_by": "待人追认"
       },
       {
         "item": "CI g3-timing windows-latest 绿读数未归档（D-13 下仅回归参考）——验收包 #6⑦",
@@ -49,5 +52,5 @@
       }
     ]
   },
-  "notes": "rw5→rw6→rw7 三轮返工链：rw5 重试扩窗（f7d6146+656cf54+1ec50ef+7c3fbbc）不足以对抗无界持锁；rw6 升级复查后改结构性降扰动（168de5e+24697a4），storage.py 重试逻辑两轮零改动；rw7=判据触发事件轮（3aad60d 零代码改动登记+环境只读补证+blocked_on）。current-task.md=仓库根级文件超出本 run 授权 write_paths（.harness/auto-run.json），未越权创建，缺口在 unverified 末条跟踪。"
+  "notes": "返工链：rw5 重试扩窗→rw6 结构性降扰动→rw7 判据触发 blocked_on→人裁定菜单 A（排除落地+行为学两连绿）→r1 机器重验轮（本 run）：s001 同族第 9 次单发（排除后首复发）→聚焦绿+门禁两连绿+冒烟绿收口，零代码改动。「排除=根除」假设被 r1 读数证伪——排除降概率不根除，判据第 3 版在册。current-task.md=仓库根级文件超出本 run 授权 write_paths，未越权创建，缺口在 unverified 末条跟踪。"
 }

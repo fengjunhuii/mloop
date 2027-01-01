@@ -1,6 +1,6 @@
 # 阶段笔记：M2 控制面+资产（phase_03）
 
-> 执行：autopilot-20270101-005619 r7（实现主体）+ r8（修复/演练/收口）+ r9（独立评审 20 发现处置收口）+ autopilot-20270101-045934 r10（行 2 门 2 承接首修消化：GAP-1 验证+provenance/lease/task_id 三处安全修复，TASK-17）+ autopilot-20270101-111415 rw2（行 3 机器初审 FAIL 返工轮：3 BLOCKED 复核定性，全外部阻塞，零代码改动）+ autopilot-20270101-115455 rw3（行 3 机器初审第 1 次 FAIL 复核：解析伪影定性——verdict 正文 PASS 10/10，零代码改动）+ autopilot-20270101-131747 rw5/rw6（冒烟门抖动族两轮返工：rw5 重试扩窗、rw6 结构性降扰动），无人值守模式（门 1 已过，规格不动；行收口写 ⏳ 不翻 ✅）。r7-r9 半成品由交互会话核验后代为提交（d7434c2），r10 从该基线续做。
+> 执行：autopilot-20270101-005619 r7（实现主体）+ r8（修复/演练/收口）+ r9（独立评审 20 发现处置收口）+ autopilot-20270101-045934 r10（行 2 门 2 承接首修消化：GAP-1 验证+provenance/lease/task_id 三处安全修复，TASK-17）+ autopilot-20270101-111415 rw2（行 3 机器初审 FAIL 返工轮：3 BLOCKED 复核定性，全外部阻塞，零代码改动）+ autopilot-20270101-115455 rw3（行 3 机器初审第 1 次 FAIL 复核：解析伪影定性——verdict 正文 PASS 10/10，零代码改动）+ autopilot-20270101-131747 rw5/rw6（冒烟门抖动族两轮返工：rw5 重试扩窗、rw6 结构性降扰动；rw7=升级判据触发 blocked_on 登记+人解除菜单 A）+ autopilot-20270101-151506 r1（机器重验轮：runner 冒烟 s001=台账族第 9 次单发（排除落地后首复发）→聚焦绿+门禁两连绿+冒烟 24/24，零代码改动），无人值守模式（门 1 已过，规格不动；行收口写 ⏳ 不翻 ✅）。r7-r9 半成品由交互会话核验后代为提交（d7434c2），r10 从该基线续做。
 
 ## 1. 目标与范围
 
@@ -118,8 +118,17 @@
 16. **探针自伤：路径拼接 bug 制造假复现（rw6）**：tmp/repro-rw6-store-ghost.py 首版的 fresh_db 返回 db 文件路径、调用点又拼了一层 `mloop.db`，a3「无人为持锁者下连续两次 CANTOPEN」实为 connect 进了以文件为父的路径（必然 CANTOPEN）——若不复核脚本就引用，会把假复现写进台账当机制证据。修正版探针（fixA/fixA2）随后实证：侧车共享持锁根本不拦重开——**引用任何「复现」前先重读探针脚本本体**；假阳性比没有证据更危险。
 17. **变异红腿必须是语义红（rw6）**：judgeenv 变异首版把行内注释拼进 `dict(os.environ, KEY="0"  # comment`，右括号被吞→语法错误→pytest exit=4 收集错误——这种红腿对任何用例都红，证明不了测试敏感性；无效三连改名 syntaxerr 存档，改用无注释语义变异重跑。变异判据：红腿必须是断言失败，不是导入/收集错误。
 18. **线程级扰动复现不了套件级 AV 竞争（rw6 负结果）**：3 线程每 0.05s 建/删 240 文件的扰动下，字段序列 36 迭代 0 复现——全件门的抖动需要整树 pytest 生命周期（数千子进程+tmp 保留清理风暴）的并发强度；小规模压力探针的 0 失败不能反证机制不存在，只能如实记「不可缩比」。同族处置转向「降扰动源」而非「继续加压复现」。
+19. **排除落地≠抖动根除，环境绿窗可以只有分钟级（r1）**：Defender 排除 pytest 临时树落地后两连绿+冒烟绿，3 分钟后 runner 冒烟同签名复发（台账族第 9 次）——环境面处置的「已验证」只覆盖验证时点，不构成稳态保证；每次复发后先把上一版处置的假设拿出来对读数重审（本轮证伪「排除=根除」），升级判据随之改版（第 3 版=再挂即升环境隔离评估，运维面）。
 
-## 7.5 演练/门禁读数（r9 评审修复复验 + r10 承接消化复验 + rw2 返工轮复验 + rw3 返工轮复验 + rw4 证据链 + rw5 返工轮复验 + rw6 返工轮复验）
+## 7.5 演练/门禁读数（r9 评审修复复验 + r10 承接消化复验 + rw2 返工轮复验 + rw3 返工轮复验 + rw4 证据链 + rw5 返工轮复验 + rw6 返工轮复验 + r1 机器重验复验）
+
+- r1（机器重验轮，2027-01-01，run autopilot-20270101-151506 第 1 轮 rework，零代码改动）：
+  - runner 冒烟 s001=台账族第 9 次单发（1 failed/320 passed，storage.py:145 CANTOPEN 56s 耗尽；logs/s001-smoke.log，跟踪副本 tmp/gate-151506-s001-smoke.log）——菜单 A 排除落地后首复发（排除后两连绿仅 3 分钟前，提交 6eeb24d）。
+  - 聚焦复跑绿：tmp/gate-151506-r1-focus-run1.log（1 passed 4.13s）——单发抖动定性（occurrences 1-4 前例+rw7 菜单 A 落地协议「重跑门禁×2+冒烟 24/24 即收口」）。
+  - 门禁两连绿：run1=**321 passed + ruff(src tests scripts) + mypy 35 文件全绿 exit 0**（tmp/gate-151506-r1-run1.log，135.5s）；run2=同绿（tmp/gate-151506-r1-run2.log，136.8s）。
+  - 冒烟 24/24 exit 0（tmp/m2-smoke-151506-r1-console-r1.log）。
+  - 环境只读：tmp/env-defender-151506-r1.log（实时防护 ON/签名 2027-01-01/排除值非管理员不可读=rw7 同型）。
+  - 收口机器门：纪律门 81 测试文件零违规（tmp/discipline-gate-151506-r1.log）；doc_drift exit 1=library 形态误配单项（rw3/rw5/rw6 同族，显式声明缓办，tmp/doc-drift-151506-r1.log）。
 
 - rw6（返工轮，2027-01-01，run autopilot-20270101-131747 第 3 轮 rework）：
   - 门禁两连绿（不复覆盖）：run2=**321 passed + ruff(src tests scripts) + mypy 35 文件全绿 exit 0**（tmp/gate-rw6-run2.log）；run3=同绿（tmp/gate-rw6-run3.log）。过程读数：run1=pytest 321 绿+ruff I001 红（--fix 后重跑），tmp/gate-rw6-run1.log 不复覆盖。
@@ -161,6 +170,17 @@
 - **环境只读补证**（tmp/env-defender-rw7-r1.log，14:39）：Defender RealTimeProtection=True / AMRunningMode=Normal；SysMain、WSearch 均 Running（StartType=Automatic，与 rw6 实测一致）；**Get-MpPreference ExclusionPath 计数=1 但值非管理员不可读**（「Must be an administrator to view exclusions」）——现有唯一排除是否覆盖 pytest 临时树待人以管理员查证；pytest 临时树规模 9 会话目录/33MB/4060 文件。
 - **裁定菜单（台账第 4 行+验收包 #8⑭ 同口径）**：A（推荐）=管理员查证现有排除→按需 `Add-MpPreference -ExclusionPath 'C:\Users\27833\AppData\Local\Temp\pytest-of-27833'` 增配（安全权衡：temp 树排除降低对落盘恶意件的实时拦截面，人自裁）→落地后重跑门禁×2+冒烟 24/24 即收口；B=流程面容忍已知签名单发挂、复跑追认（occurrences 1-4 前例）——需人/runner 侧明示，执行者不得自开豁免；C=代码面处置（再扩窗/读路径收缩）——需新返工授权点名（违背 rw6 输面定性，不推荐）。
 - AC 对账：零代码改动，10 条 AC 证据与语义不变，AC 表零改行；无规格改动；行 3 保持 ⏳ 不翻 ✅。
+
+## 返工轮 r1 记录（2027-01-01；run autopilot-20270101-151506 第 1 轮 rework——机器重验轮，零代码改动）
+
+- **返工依据**：runner 冒烟门 s001（.harness/autopilot/autopilot-20270101-151506/logs/s001-smoke.log，15:15-15:18，跟踪副本 tmp/gate-151506-s001-smoke.log）——tests/test_resume.py::test_f01_resume_redoes_partial_iteration_on_fresh_reps 于 `Store._open_connection`（storage.py:145 PRAGMA WAL）`sqlite3.OperationalError: unable to open database file`，12 次/~56s 指数退避耗尽，1 failed/320 passed，ruff+mypy 绿=**台账族第 9 次**；无 verdict 返工清单，以冒烟日志为准。
+- **本轮关键新事实**：rw7 的 blocked_on 已由人裁定菜单 A 解除（Defender 排除 `C:\Users\27833\AppData\Local\Temp\pytest-of-27833`，15:08 UAC 落地，回读 tmp/excl-result.txt；行为学验证两连绿+冒烟 24/24=tmp/gate-post-av-run1/2.log、tmp/m2-smoke-post-av-console-r1.log；提交 6eeb24d 15:14:57，备注「待机器重验」）。本 run 的 runner 冒烟即机器重验第一跑——**排除落地仅 3 分钟后同族复发**：排除降低 AV 拦截概率但未根除持锁者，「排除=根除」的行为学假设被本轮读数证伪。
+- **定性（按台账协议，不猜）**：单发挂→聚焦复跑 tmp/gate-151506-r1-focus-run1.log=1 passed 4.13s（绿）→按 occurrences 1-4 前例单发抖动处置；同签名未两连（聚焦绿+全量两连绿+冒烟绿），不升真 bug。
+- **复验读数**：门禁两连绿 321 passed×2（tmp/gate-151506-r1-run1.log 135.5s、tmp/gate-151506-r1-run2.log 136.8s，pytest+ruff+mypy 三件套 exit 0×2）+冒烟 24/24 exit 0（tmp/m2-smoke-151506-r1-console-r1.log）——rw7 菜单 A 落地协议「重跑门禁×2+冒烟 24/24 即收口」达成，**机器重验完成**。
+- **环境只读补证**（tmp/env-defender-151506-r1.log，15:34）：RealTimeProtection=True、AMServiceEnabled=True、签名更新 2027-01-01 07:52；ExclusionPath 非管理员不可读（rw7 同型）——排除在位（15:08 回读+15:11-15:14 行为学绿）但不足以根除。
+- **处置与判据更新**：零代码改动（代码面再扩窗维持 rw6「输面」定性，rw7 菜单 C 需人点名才重启）；**升级判据第 3 版**（台账第 5 行）：「复查 AV 排除清单」分支已穷尽——再挂同签名（不论 56s 窗内外）→直接升环境隔离评估（运维面需人授权）；流程面是否继续容忍单发（rw7 菜单 B 型）由人裁定，执行者不自开豁免。
+- **收口机器门**：纪律门 81 测试文件零违规（tmp/discipline-gate-151506-r1.log）；doc_drift exit 1=library 形态误配单项（backend/app/services 缺，rw3/rw5/rw6 已声明缓办同族，本轮显式声明缓办，tmp/doc-drift-151506-r1.log）。
+- AC 对账：零代码改动，10 条 AC 证据与语义不变，AC 表零改行；无规格改动；行 3 保持 ⏳ 不翻 ✅（机器重验完成+人追认为翻 ✅ 前置）。
 
 ## 返工轮 rw6 记录（2027-01-01；run autopilot-20270101-131747 第 3 轮 rework）
 

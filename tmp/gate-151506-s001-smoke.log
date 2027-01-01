@@ -1,0 +1,81 @@
+$ python scripts/gate.py
+
+=== gate: pytest ===
+........................................................................ [ 22%]
+........................................................................ [ 44%]
+........................................................................ [ 67%]
+..................F..................................................... [ 89%]
+.................................                                        [100%]
+================================== FAILURES ===================================
+___________ test_f01_resume_redoes_partial_iteration_on_fresh_reps ____________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2545/test_f01_resume_redoes_partial0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C42EDA4E00>
+
+    def test_f01_resume_redoes_partial_iteration_on_fresh_reps(tmp_path: Path, monkeypatch) -> None:
+        """Kill inside the settlement window, then resume: no skipped settlements,
+        no stale-score rows masquerading as the redo, ledger/trial/evidence all
+        from one generation (F-01)."""
+>       workspace, goal_id = _prepare(tmp_path, budget_rounds=4)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_resume.py:196: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\test_resume.py:45: in _prepare
+    _run_in(workspace, ["eval", "freeze", "demo-fix", "--yes"], 0)
+C:\fengjunhuii\mloop\mloop\tests\test_resume.py:29: in _run_in
+    code = cli.main(argv)
+           ^^^^^^^^^^^^^^
+C:\fengjunhuii\mloop\mloop\src\mloop\cli.py:1268: in main
+    payload, code = args.func(args)
+                    ^^^^^^^^^^^^^^^
+C:\fengjunhuii\mloop\mloop\src\mloop\cli.py:263: in cmd_eval_freeze
+    store = Store(mloop_dir / "mloop.db")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\fengjunhuii\mloop\mloop\src\mloop\storage.py:136: in __init__
+    self._conn = self._open_connection()
+                 ^^^^^^^^^^^^^^^^^^^^^^^
+C:\fengjunhuii\mloop\mloop\src\mloop\storage.py:157: in _open_connection
+    raise last_error
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <mloop.storage.Store object at 0x000001C42ED2F530>
+
+    def _open_connection(self) -> sqlite3.Connection:
+        last_error: sqlite3.OperationalError | None = None
+        for attempt in range(_CONNECT_RETRIES):
+            conn: sqlite3.Connection | None = None
+            try:
+                conn = sqlite3.connect(str(self.db_path), isolation_level=None)
+                conn.row_factory = sqlite3.Row
+>               conn.execute("PRAGMA journal_mode=WAL")
+E               sqlite3.OperationalError: unable to open database file
+
+C:\fengjunhuii\mloop\mloop\src\mloop\storage.py:145: OperationalError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2545\test_f01_resume_redoes_partial0\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+=========================== short test summary info ===========================
+FAILED tests/test_resume.py::test_f01_resume_redoes_partial_iteration_on_fresh_reps
+1 failed, 320 passed in 228.41s (0:03:48)
+=== gate: ruff ===
+All checks passed!
+=== gate: mypy ===
+Success: no issues found in 35 source files
+gate FAILED: pytest
+
+
+exit=1
