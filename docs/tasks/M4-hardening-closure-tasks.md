@@ -152,7 +152,7 @@
 - **G 验证**：新用例绿+gate 全绿。
 - **H 阻塞**：无。
 
-## TASK-12: 智谱真冒烟【状态：待办】
+## TASK-12: 智谱真冒烟【状态：完成 r2（一次性脚本=tmp/m4_live_smoke.py（去向：留 tmp/ 作证据；选型注记：外部凭证为 mllm 富格式（providers/api_keys 结构），不能直喂 LLMConfig(**data)，脚本内提取 zhipu 段（default_provider=zhipu 核验）构造 LLMConfig 直调 ConfiguredHTTPClient.complete()，key 仅进程内存不落任何文件；MLOOP_LIVE_MODEL=1 由脚本自身强制检查（-I 隔离挡用户区 editable 安装，故用普通 python 跑自制脚本））；模型=glm-4-flash（provider 表 free=True），max_tokens=64，实测 usage input:10/output:3=13 tokens（<1k 预算），stop_reason=END_TURN，reply=OK；attempt1 用 fallback_keys[0] 得 401（key 已失效，如实留档 tmp/m4-live-smoke-r1-attempt1-401.log）→改用 fallback_keys[1]（file 内 PRO 指引=用第一个，实测第一个失效；401 不耗 token 非轰炸）→归档 tmp/m4-live-smoke-r1.log PASS；无 key 形态自检 grep sk-/key 片段三文件全净）】
 
 - **A 背景**：D-6 授权真实 key（智谱优先，外部凭证文件）；AC-M4-12 要求一次真调用闭环。付费上限受授权合同约束（20M tokens；本冒烟预计 <1k tokens）。
 - **B 验收**：B1 冒烟脚本（scripts/live_smoke.py 或 tmp 内一次性脚本——写明去向）：MLOOP_LIVE_MODEL=1+MLOOP_LLM_CONFIG=外部凭证文件路径 → 取智谱 provider（openai-chat-completions+base_url）→ complete() 一次（max_tokens ≤100，prompt 固定短句）→ 打印 stop_reason/usage/model（不含任何 key/凭证字段）；B2 脚本与归档输出全程无 key 形态（sk- 形态 grep 自检）；B3 归档：stdout 落 tmp/m4-live-smoke-r1.log 入库；B4 失败形态（网络/配额/鉴权）→如实归档错误（不含 key）并标 blocked_on 复跑，不冒充。

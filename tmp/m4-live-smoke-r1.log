@@ -1,0 +1,5 @@
+LIVE_SMOKE_RESULT: PASS
+model=glm-4-flash api=openai-chat-completions base_url=https://open.bigmodel.cn/api/coding/paas/v4
+stop_reason=StopReason.END_TURN
+usage=input:10 output:3
+reply=OK
