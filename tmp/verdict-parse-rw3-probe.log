@@ -1,0 +1,7 @@
+probe target: C:\fengjunhuii\mloop\mloop\docs\phases\phase_03_verdict.md
+A current: conclusion=PASS ac_total=10 recognized_rows=0 passed=False
+A current: rows[]
+B normalized copy: C:\Users\27833\AppData\Local\Temp\phase_03_verdict_rw3-normalized.md (first cells rewritten: 10)
+B normalized: conclusion=PASS ac_total=10 recognized_rows=10 passed=True
+B normalized: rows[AC-1=PASS, AC-2=PASS, AC-3=PASS, AC-4=PASS, AC-5=PASS, AC-6=PASS, AC-7=PASS, AC-8=PASS, AC-9=PASS, AC-10=PASS]
+exit=0

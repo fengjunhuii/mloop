@@ -1,6 +1,6 @@
 # 阶段笔记：M2 控制面+资产（phase_03）
 
-> 执行：autopilot-20270101-005619 r7（实现主体）+ r8（修复/演练/收口）+ r9（独立评审 20 发现处置收口）+ autopilot-20270101-045934 r10（行 2 门 2 承接首修消化：GAP-1 验证+provenance/lease/task_id 三处安全修复，TASK-17）+ autopilot-20270101-111415 rw2（行 3 机器初审 FAIL 返工轮：3 BLOCKED 复核定性，全外部阻塞，零代码改动），无人值守模式（门 1 已过，规格不动；行收口写 ⏳ 不翻 ✅）。r7-r9 半成品由交互会话核验后代为提交（d7434c2），r10 从该基线续做。
+> 执行：autopilot-20270101-005619 r7（实现主体）+ r8（修复/演练/收口）+ r9（独立评审 20 发现处置收口）+ autopilot-20270101-045934 r10（行 2 门 2 承接首修消化：GAP-1 验证+provenance/lease/task_id 三处安全修复，TASK-17）+ autopilot-20270101-111415 rw2（行 3 机器初审 FAIL 返工轮：3 BLOCKED 复核定性，全外部阻塞，零代码改动）+ autopilot-20270101-115455 rw3（行 3 机器初审第 1 次 FAIL 复核：解析伪影定性——verdict 正文 PASS 10/10，零代码改动），无人值守模式（门 1 已过，规格不动；行收口写 ⏳ 不翻 ✅）。r7-r9 半成品由交互会话核验后代为提交（d7434c2），r10 从该基线续做。
 
 ## 1. 目标与范围
 
@@ -112,8 +112,12 @@
 14. **心跳过期断言的在途续约竞态**：stop() 与在途 renew 竞争时，租约可被延到「stop 时刻+interval」，固定 sleep(1.2) 断言过期在边界上必挂（gate-r10-run2 实测）——环境类时序断言用轮询截止（deadline 内重试），不赌固定睡眠时长；heartbeat 循环对 sqlite3.Error 下一 tick 重试（精确异常，仓库禁盲捕获），只认 CAS False 为真丢失。
 15. **process_gate pre-commit 三项 FAIL 的自评（r10 收口，与 r9 同为存量仓状态，非本轮引入）**：①路由纪律常驻=本仓无 CLAUDE.md 路由表（M0-M2 各轮收口均如此，非本行交付物）；②契约×前端消费对账=docs/api_contract.md 未建，契约事实源=规格 §5.3 CLI 契约表（R-C-9 口径已登记 docs/README.md；library 形态无前端消费面，步骤 5/6 N/A）；③门禁证据落盘=gate_evidence 凭证协议未启用（gate-contracts 明文「协议未启用的存量项目记 [W] 不打回」，验收包 #3 登记在案）。三项均属形态/环境误配类，与 doc_drift 两项（§7.8）同性质，显式声明维持现状；启用协议/建契约文件列 M3 收口时一并评估。
 
-## 7.5 演练/门禁读数（r9 评审修复复验 + r10 承接消化复验 + rw2 返工轮复验）
+## 7.5 演练/门禁读数（r9 评审修复复验 + r10 承接消化复验 + rw2 返工轮复验 + rw3 返工轮复验）
 
+- rw3（返工轮，2027-01-01，HEAD=7441e7a 零代码改动同树复跑；证据命名用行 3 返工序号 rw3——r5 序号已被行 2 M1 期 tmp/gate-r5-run*.log 占用）：
+  - 门禁两连绿（不复覆盖）：run1=**312 passed + ruff(src tests scripts) + mypy 35 文件全绿 exit 0**（tmp/gate-rw3-run1.log）；run2=同绿（tmp/gate-rw3-run2.log）。
+  - 冒烟 24/24 exit 0（tmp/m2-smoke-rw3-console-r1.log）。
+  - 解析伪影探针三读数：当前 verdict（正文 PASS 10/10）解析识别 0 行 passed=False；仅首列规范化为裸 AC-n 的副本识别 10 行 passed=True；exit 0（脚本 tmp/verdict-parse-rw3-probe.py + 运行输出 tmp/verdict-parse-rw3-probe.log）。
 - rw2（返工轮，2027-01-01，HEAD=5acd440 零代码改动同树复跑）：
   - 门禁三跑留档（不复覆盖）：run1=**312 passed + ruff + mypy 全绿 exit 0**（tmp/gate-rw2-run1.log）；run2=1 failed/311 passed（tmp/gate-rw2-run2.log，`test_run_crash_breaker_blocks_after_three` 单发 `sqlite3.OperationalError`——抖动台账首条同用例同签名，聚焦复跑 1 passed 即绿）；run3=**312 passed + ruff + mypy 全绿 exit 0**（tmp/gate-rw2-run3.log）。最终树两连绿=run1+run3；run2 为台账已登记环境抖动族的第二次复现（同族形态与机器初审补充读数一致），按台账处置不重复排查。
   - 冒烟 24/24 exit 0（tmp/m2-smoke-rw2-console-r1.log）。
@@ -132,6 +136,7 @@
 
 ## 8. 遗留与下一步
 
+- **rw3（2027-01-01，run autopilot-20270101-115455 第 5 轮 exec）**：机器初审第 1 次 FAIL=runner 解析伪影（verdict 正文 PASS 10/10、返工清单「无」、零代码改动；探针读数与重验格式要求见「返工轮 rw3 复核记录」节）。行 3 保持 ⏳，待机器重验+人追认。以下 rw2 块为历史记录。
 - **机器初审与返工（rw2，2027-01-01）**：docs/phases/phase_03_verdict.md 判 FAIL（7 PASS/3 BLOCKED）。返工清单 3 条逐条复核结论：①AC-M2-2 Ubuntu CI 计时腿——规格原文点名「Ubuntu CI」，行 1 blocked_on（GitHub 计费，人修账单或转公开仓）未解除，本机无 WSL 发行版（`wsl -l -q`/`wsl -e` 均回落帮助文本；装发行版=装依赖，授权 install_deps=false）→ blocked 随行 1；②AC-M2-4 POSIX kill -9 腿——规格点名「Ubuntu」平台（未限定 CI），本机可行路径只有 CI 或 WSL，均不可达 → blocked 随行 1（CI 解封后 `tests/test_resume.py` 全量跑即产出，用例内平台条件自动激活）；③AC-M2-7 TTY 正路径人工腿——规格原文「Windows 物理机手动冒烟一次并归档截图」，verdict 点名验收人执行，无人值守不代跑人工腿 → blocked 待人（自验路径=验收包 #8⑧）。三条均非代码缺陷（对应机器腿全部 PASS 且 rw2 复跑复绿），零代码改动；rw2 复跑读数见 §7.5。行 3 保持 ⏳ 不翻 ✅，blocked_on 记入 ROADMAP 行 3 备注。
 - AC-M2-2 Ubuntu CI 干净环境腿：随大纲行 1（GitHub 计费）blocked_on，本地 Windows 读数 17.3s≤30min（r10，tmp/g3-timing-run/；r9 16.9s/r8 15.9s 同留档），CI 修复后补跑即为「两行读数」的第二行。
 - AC-M2-7 TTY 正路径：真实控制台三选裁决人工冒烟+截图——无人值守轮不可自动化，列验收包 #8 人自验路径。
@@ -142,17 +147,17 @@
 - M1 移交 GAP-2（symlink 判据近似）未列本行范围，保持披露状态。
 - 行 4（M3 看板+宿主）为本行后续：report-only 执行模式、宿主实装冒烟需宿主环境。
 
-### AC 对账（收口时逐条填；状态指本地证据达成度，行级翻 ✅ 由验收人裁定；r10 承接消化后复验读数；rw2 返工轮按机器初审 verdict 修订 AC-M2-2/4/7 三行）
+### AC 对账（收口时逐条填；状态指本地证据达成度，行级翻 ✅ 由验收人裁定；r10 承接消化后复验读数；rw2 返工轮按机器初审 verdict 修订 AC-M2-2/4/7 三行；rw3 轮按人解除+D-13 口径与 TTY 腿闭环补记对齐三行状态，机器初审 115455-a1 判 10/10 PASS）
 
 | AC | 本地证据 | 状态 |
 |---|---|---|
 | AC-M2-1 G2 演练三触发三行 PASS | r10：tmp/g2-drill-run/g2-drill-20270101-052751.log（PASS×3，exit 0，r10 最终树）；r9 归档同留；tests/acceptance/test_m2_drills.py 防回归 | ✅ 本地面（8h 场景按声明缩放） |
-| AC-M2-2 G3 计时 ≤30min | Windows 读数 17.3s（r10，tmp/g3-timing-run/g3-timing-20270101-052808.log，exit 0；r9 16.9s/r8 15.9s 同留）；Ubuntu 腿随行 1 blocked | 部分（Windows 腿 ✅，CI 腿 blocked——机器初审 rw2 同判 BLOCKED） |
+| AC-M2-2 G3 计时 ≤30min | Windows 读数 17.3s（r10，tmp/g3-timing-run/g3-timing-20270101-052808.log，exit 0；r9 16.9s/r8 15.9s 同留；验证轮独立复跑 17.7s/18.7s 同 ≤30min）；CI run 53084212858 gate ubuntu 腿实跑 success（tmp/ci-legs-m2a/，回归参考） | ✅（D-13 Windows 单平台口径，人解除 2027-01-01——机器初审 115455-a1 判 PASS） |
 | AC-M2-3 状态机全量 | tests/test_goals.py 表驱动全绿（14 合法边+非法边+不可达终态组合为零断言）+ test_f03（draft resume 边条件） | ✅ |
-| AC-M2-4 断点恢复 | tests/test_resume.py（Windows taskkill /F 子进程腿实跑；r9 F-01 杀窗孤儿 trial 全新 rep 无分叉 test_f01+mutation 三连；POSIX 腿按平台条件激活，本机未产出；CI 腿随行 1 blocked）；r10 心跳不影响 resume 数学（gate 312 全绿，rw2 复跑复绿） | 部分（Windows taskkill 腿 ✅；POSIX kill -9 腿未产出随行 1 blocked——机器初审 rw2 判 BLOCKED，规格「双平台」合并判定未闭环） |
+| AC-M2-4 断点恢复 | tests/test_resume.py（Windows taskkill /F 子进程腿实跑；r9 F-01 杀窗孤儿 trial 全新 rep 无分叉 test_f01+mutation 三连）；CI run 53084212858 gate ubuntu-latest 含 POSIX kill -9 腿实跑通过（tmp/ci-legs-m2a/run-53084212858-summary.md，回归参考）；r10 心跳不影响 resume 数学（gate 312 全绿，rw2 复跑复绿） | ✅（D-13 Windows 口径按 Windows 腿验收——机器初审 115455-a1 判 PASS） |
 | AC-M2-5 lease 互斥 | tests/test_lease_race.py（双进程+重叠证明）+ F-02 接管门 + r10 心跳续约三用例（长跑不再过期开双写者窗/强制接管被感知/续约 CAS 语义）+ run lost 接线用例——互斥面完整化 | ✅ |
 | AC-M2-6 denylist 硬拒 | tests/test_safety.py 四形态+严格解析 7 用例（F-09 fail-closed）+ 与审批联动不可越过用例（test_approvals.py）；mutation m1 三连（tmp/mutation-r8/） | ✅ |
-| AC-M2-7 approve TTY 门 | 非 TTY 腿：tests/test_cli_m2.py（monkeypatch isatty）+ 冒烟 24/24 含该断言（r9 另钉 y--always 拒绝；r10 冒烟复验；rw2 冒烟复验）；TTY 正路径人工腿待验收人冒烟（验收包 #8⑧） | 部分（机器腿 ✅，人工腿待做——机器初审 rw2 同判 BLOCKED） |
+| AC-M2-7 approve TTY 门 | 非 TTY 腿：tests/test_cli_m2.py（monkeypatch isatty）+ 冒烟 24/24 含该断言（r9 另钉 y--always 拒绝；r10/rw2/rw3 冒烟复验）；TTY 正路径腿：真实控制台转录 tmp/tty-leg-m2a/console-transcript.txt+run-summary.md（isatty=True，`approve y` exit 0，decision=None→approved 落库前后对照） | ✅（合并判定：机器腿+TTY 转录腿——机器初审 115455-a1 判 PASS） |
 | AC-M2-8 六模板加载 | tests/test_template_m2.py（六模板表驱动+X13 缺要素拒载报名）+ tests/test_template.py 迁移后断言不降；termination 运行期语义=声明性（§2.15，待人裁） | ✅（加载面） |
 | AC-M2-9 doctor 三档 | tests/test_doctor.py（0/1/2 注入夹具+top-3 排序） | ✅ |
 | AC-M2-10 kill switch ≤5s | r10 实测 stop_delta=0.46s≤5s（heartbeat 在跑的真实 run 路径，tmp/g2-drill-run/ 归档）+ r9 0.44s/r8 0.46s 同留 + 迟到领取零断言（drills/test_cli_m2） | ✅ |
@@ -174,3 +179,14 @@ v23-v26 四用例（tests/acceptance/test_g1_injection.py）：直写 Store 植�
 - TTY 正路径已执行：Git Bash 控制台附接 shell（stdin.isatty=True 转录为证），`approve y apr-b5278373dfd1` 退出码 0，X12 门真实通过，裁决落库 `decision=approved / decided_by=human`，转录 tmp/tty-leg-m2a/console-transcript.txt + run-summary.md（含执行方式披露与截图差异声明）。
 - AC-M2-7 合并判定改判 **passed**：非 TTY 拒绝腿（既有测试+验证轮独立冒烟）+ TTY 正路径腿（本转录）。
 - 行 3 三项 BLOCKED 全部闭合：AC-M2-2/4（D-13 Windows 口径+CI 证据）、AC-M2-7（本腿）——待机器重验。
+
+## 返工轮 rw3 复核记录（2027-01-01，run autopilot-20270101-115455 第 5 轮 exec；机器初审第 1 次 FAIL 定性）
+
+- 返工依据：「机器初审 FAIL,按 verdict 返工清单返工」（runner r4 validate，rounds.csv seq 7）。verdict 正文（runner 落盘 docs/phases/phase_03_verdict.md，verdicts/phase_03_a1.md 归档同文）=**结论 PASS、AC 总数 10、逐条 10/10 PASS、返工清单「无」**——runner 判 FAIL 与 verdict 正文矛盾，复核定性如下。
+- 根因（源码级+探针实证）：runner 解析器 `autopilot.parse_verdict` 的 `AC_ID_RE.fullmatch(cells[0])`（正则 `AC-?\d+`）要求逐条验收表首格**整体**等于 `AC-n`；本次 verdict 首列写「AC-1(AC-M2-1 G2 演练三触发)」括注形态 → 10 行全部被跳过 → ac_total(10)≠识别行数(0) → `Verdict.passed=False` → runner 记 FAIL。探针 tmp/verdict-parse-rw3-probe.py 运行输出 tmp/verdict-parse-rw3-probe.log：读数 A=当前 verdict 识别 0 行 passed=False；读数 B=仅把首列规范化为裸 AC-n 的副本（其余内容零改动）识别 10 行 passed=True。**与行 1 首验伪影同族**（行 1 rw1 验收包 #8③ 已移交追认口径；checkpoint 曾预警「重验 verdict 请用 AC-1..AC-k 首列防解析伪影」）——同类第二次实证。
+- 返工核对：依据=按 verdict 返工清单返工，清单=「无」→ 无点名改动；行 1 先例中的实质缺口（验收包缺失）在本行不成立——docs/phases/phase_03_package.md 在位并本轮覆盖更新。**零代码改动、零规格改动。**
+- 复验读数（HEAD=7441e7a 同树）：门禁两连绿 tmp/gate-rw3-run1.log、tmp/gate-rw3-run2.log（各 312 passed + ruff(src tests scripts) + mypy 35 文件 clean，exit 0 ×2）；冒烟 24/24 exit 0（tmp/m2-smoke-rw3-console-r1.log）。详见 §7.5。
+- 收口机器面：doc_drift_check exit 1=两项形态误配（§7.8 既有声明——library 形态无 backend/app/api、services 默认路径，非漂移，显式声明缓办）；discipline_gate 81 测试文件零违规；读数留档 tmp/doc-drift-rw3.log、tmp/discipline-gate-rw3.log。
+- verdict 文件处置：r4 评审产物**原样入库**（不改评审记录正文——行 1 rw1 先例 57938ba 原样提交 r1 verdict）；解析伪影由探针脚本+运行输出与本节存证，交下一次机器初审产出可解析新 verdict。
+- **给下一次机器初审的格式要求（防伪影复发；本节、验收包、大纲行 3 三处同文）**：逐条验收表首列必须为裸 `AC-1`..`AC-10`——解析器按 fullmatch 整格匹配首格，勿加括注/后缀/说明文字；AC-M2-x 编号放第二列判注括注（如 `PASS(AC-M2-1 …)`，解析器接受判注后缀）或备注列；「结论: PASS」「AC 总数: 10」两行与「## 返工清单」节缺一不可。
+- 行 3 保持 ⏳ 不翻 ✅，待机器重验（runner 冒烟门 → 第 2 次初审）+人追认。
