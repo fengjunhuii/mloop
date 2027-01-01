@@ -3,6 +3,7 @@
 > 规格锚点：docs/specs/mloop.md §3.1 F6.2/F6.3/F4.4/F5.4 + §7 AC-M3-1..5；决策登记 §8.2 D-4/D-11/D-15/D-16；口径以该规格为准。
 > 执行轮：run autopilot-20270101-151506（r3 开工步 1-2，r4 续做步 3-8，r5 独立评审，r6 修复 F-1..F-7，2027-01-01）；r6 半成品超时未提交，交互会话代为落盘（commit dee23a8）。
 > 复验收口轮：run autopilot-20270101-173546 r1（2027-01-01，修复后树零改动复验+文档链补齐，见文末「评审修复与复验收口轮」节）。
+> 冒烟返工轮：run autopilot-20270101-173546 r2（2027-01-01，收口后冒烟门 POST RST 竞态修复，见文末 §10）。
 
 ## 1. 目标与范围
 
@@ -94,7 +95,7 @@
 
 | AC | 状态 | 证据（测试/实测留档） |
 |---|---|---|
-| AC-M3-1 看板零写路径 | ✅（本地证据） | ast 门（含 r5 F-3 修复后属性式 open 设防）+mtime 门测试（tests/test_dashboard.py，gate 370 内）；黑盒探针 mtime+size 逐位不变（tmp/blackbox-m3-r4-probe.log）；冒烟 9 端点真打（tmp/m3-smoke-r4-console-r3.log；复验 tmp/m3-smoke-173546-console-r1.log 17/17） |
+| AC-M3-1 看板零写路径 | ✅（本地证据） | ast 门（含 r5 F-3 修复后属性式 open 设防）+mtime 门测试+POST-405 竞态回归测试（tests/test_dashboard.py，gate 371 内）；黑盒探针 mtime+size 逐位不变（tmp/blackbox-m3-r4-probe.log）；冒烟 9 端点真打（tmp/m3-smoke-r4-console-r3.log；复验 tmp/m3-smoke-173546-console-r1.log 与 r2 tmp/m3-smoke-173546-console-r2.log 均 17/17） |
 | AC-M3-2 Claude Code 插件实装 | ⏳（可自动化腿 ✅，宿主会话腿留人） | 结构校验 tests/test_integrations.py（5 例）；MCP stdio 协议级握手（冒烟 6 响应+黑盒探针+复验 17/17 内 UTF-8 往返）；宿主会话腿=integrations/claude-code/README.md 步骤待人执行 |
 | AC-M3-3 MCP 恰 3 只读工具 | ✅（本地证据） | tools/list 列表断言（test_mcp.py）+真 stdio 冒烟与黑盒探针一致；r5 F-1 修复后 UTF-8 端到端往返钉住（test_stdio_subprocess_utf8_roundtrip） |
 | AC-M3-4 Codex CLI 接入 | ⏳（可自动化腿 ✅，宿主会话腿留人） | config-snippet.toml 同源声明断言（test_integrations.py）；server=python -I -m mloop.mcp 与 AC-M3-3 同一进程面；Codex 会话腿=integrations/codex/README.md 步骤待人执行 |
@@ -117,3 +118,23 @@
 **process_gate start 相位自评（本 run）**：FAIL 1 项=仓根 CLAUDE.md dev-* 路由表缺失（仓级存量缺口同 §8.8，不越权创建）；MANUAL 2 项同 §8.8 自评（现状勘察+任务包已在上轮落地，本轮承接）。preflight ambiguity 7 行=规格既有描述词（规格门 1 已人确认，spec_changes 禁改，不阻塞）。
 
 **遗留不变**：宿主会话腿（AC-M3-2/4）仍留人（§8.1）；F5.4 worktree、F-15、AV 抖动判据第 3 版均按 §8 原样有效。行 4 → ⏳ 待机器初审+人追认。
+
+## 10. 冒烟返工轮（run autopilot-20270101-173546 r2，2027-01-01）
+
+**返工依据**：r1 收口后 runner 冒烟门（logs/s002-smoke.log）369 passed+1 挂——`test_error_paths_404_400_405` 的 POST-405 断言收 `ConnectionAbortedError [WinError 10053]`（服务器未回响应即断连）；ruff/mypy 绿。r1 门禁两连绿时该测试均过 → 间歇性，不是环境抖动一票否决，按「根因定位优先」处理。
+
+**根因（实锤）**：`dashboard.py do_POST` 不读请求体直接回 405 并关连接。客户端 POST 带 2 字节 body，分两个 TCP 段发送（urllib/http.client 头、体各一次 send）；body 段滞后于 headers 到达时留在内核接收队列，处理器再不读它，带未读入站字节关闭套接字 → Windows 发 RST 而非 FIN → RST 把已送达客户端的 405 响应一并丢弃 → 10053。GET 无 body 从不触发（与「只有 POST 挂」吻合）；空闲时序下 body 与 headers 被服务器第一次缓冲读合并收走 → 队列空 → FIN → 快路径几乎必胜——解释了「多数门禁绿、全量负载下偶挂」的间歇性。
+
+**探针证据**（tmp/repro-r2-post-rst.py，双模式）：
+- fast（urllib 快路径）：修复前 300/300 绿（tmp/repro-r2-post-rst-before.log）、修复后 300/300 绿（-after.log）——证明快路径通常赢了竞态（=r1 两连绿通过的由来）；
+- split（分离发送 body+延迟读响应，确定性重开竞态窗口）：修复前 **0/50 全挂，逐条同签名 WinError 10053**（tmp/repro-r2-post-rst-split-before.log）——与冒烟失败日志逐字吻合；修复后 50/50 绿（-split-after.log）。
+
+**修复**：do_POST（PUT/DELETE/PATCH 同函数别名）回响应前 `_drain_request_body()` 按 Content-Length 排空请求体（上限 1 MiB——伪造超大声明不得挂死处理器线程；读进内存即弃，零写路径承诺不变，ast 门继续全绿）。do_GET 无 body 不受影响。
+
+**回归测试**：`test_post_405_survives_late_arriving_body`（split-send×5+延迟读，确定性复现旧竞态窗口，总耗时 <1s）。mutation 三连：baseline 2 passed（tmp/mutation-173546-postrace-baseline.log）→ 注释掉排空调用 → **新测试红 ConnectionAbortedError**（-red.log；同跑的旧概率测试仍 passed——正是真实间歇性的缩影）→ 还原绿（-restored.log）。
+
+**复验读数（全部实跑）**：聚焦 19 passed（tmp/test-dashboard-173546-r2-focus.log）；门禁两连绿 371×2（tmp/gate-173546-r2-run1.log/run2.log，371=370+新回归测试，ruff+mypy 全绿）；冒烟 m3 17/17+m2 24/24（tmp/m3-smoke-173546-console-r2.log、tmp/m2-smoke-173546-console-r2.log）；凭证双 GREEN（gate.json/smoke.json，verify --require ×2 exit 0）；discipline_gate 93 文件零违规（tmp/discipline-gate-173546-r2.log）；doc_drift exit 1 与 §8.7 同读数（FastAPI 布局误配单项，声明缓办；tmp/doc-drift-173546-r2.log）；7737 验后仅 TIME_WAIT 无 LISTENING。
+
+**坑判定（dev-retro 路由表）**：「http.server 处理器不读请求体就回响应关连接 → Windows RST 丢响应」同类第 1 次、损失约 1.5 小时 < 半天 → 留本笔记不进错题本；但该机制跨项目通用（任何 http.server/BaseHTTPRequestHandler 写法），若后续项目再遇同签名（ConnectionAbortedError on response read）按本节处置。范围纪律：返工只动 do_POST 排空+回归测试，未顺手扩范围。
+
+**遗留不变**：宿主会话腿（AC-M3-2/4）仍留人（§8.1，验收包 #8①）；§8 其余各项原样有效。行 4 → ⏳ 维持，证据与 SHA 更新为 r2 复验读数。

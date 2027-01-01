@@ -122,7 +122,22 @@ class BoardHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "not found"})
 
     def do_POST(self) -> None:
+        # Read the declared body before replying: closing the socket with
+        # unread inbound bytes makes Windows send RST, which can discard the
+        # 405 response before the client reads it (r2 smoke: WinError 10053).
+        self._drain_request_body()
         self._send_json(405, {"error": "board is read-only (F6.2): writes go through the CLI"})
+
+    def _drain_request_body(self) -> None:
+        declared = self.headers.get("Content-Length")
+        if not declared:
+            return
+        try:
+            remaining = min(int(declared), 1 << 20)  # a bogus huge length must not hang the handler
+        except ValueError:
+            return
+        if remaining > 0:
+            self.rfile.read(remaining)
 
     do_PUT = do_POST
     do_DELETE = do_POST

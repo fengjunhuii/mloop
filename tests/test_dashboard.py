@@ -13,6 +13,7 @@ import json
 import re
 import socket
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -274,6 +275,26 @@ def test_error_paths_404_400_405(board) -> None:
         assert b"read-only" in error.read()
     status, _body = _get(base, "/favicon.ico")
     assert status == 404
+
+
+def test_post_405_survives_late_arriving_body(board) -> None:
+    # r2 smoke (logs/s002-smoke.log): do_POST used to reply without draining
+    # the request body; when the body segment landed after the server parsed
+    # the headers, closing the socket with unread inbound bytes sent RST and
+    # the client lost the 405 (WinError 10053). Split-send + delayed read
+    # reopens that window deterministically; drain-first closes it.
+    _workspace, goal_id, base = board
+    port = urllib.parse.urlsplit(base).port
+    head = (f"POST /api/goals/{goal_id} HTTP/1.0\r\nHost: {base}\r\n"
+            f"Content-Length: 2\r\n\r\n").encode()
+    for _ in range(5):
+        with socket.create_connection(("127.0.0.1", port), timeout=10) as sock:
+            sock.sendall(head)
+            time.sleep(0.01)
+            sock.sendall(b"{}")
+            time.sleep(0.02)
+            reply = sock.recv(4096)
+        assert b" 405 " in reply, f"405 lost to RST race, got: {reply!r}"
 
 
 def test_variant_report_discloses_corrupt_latest(board) -> None:
