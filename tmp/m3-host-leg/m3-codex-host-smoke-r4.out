@@ -1,0 +1,6 @@
+两次调用均被审批策略拒绝，未返回 JSON。原始错误如下：
+
+```text
+MCP tool call requires approval, but approval policy is never
+MCP tool call requires approval, but approval policy is never
+```

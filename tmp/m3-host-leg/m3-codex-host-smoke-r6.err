@@ -1,0 +1,37 @@
+Reading additional input from stdin...
+OpenAI Codex v0.175.0
+--------
+workdir: C:\fengjunhuii\mloop\mloop\tmp\m3-host-leg\ws2
+model: gpt-6.3-astra
+provider: openai
+approval: on-request
+sandbox: read-only
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a2d163-6d14-7381-af39-76473f3833c3
+--------
+user
+调用 mloop MCP 服务器的两个工具各一次并原样输出返回 JSON:1) goal_status(goal_id="") 2) should_run(goal_id="")。只做这两个工具调用,不要做其他任何事。
+2027-01-01T13:14:44.705660Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when Deserialize(Error("unrecognized JSON-RPC message", line: 0, column: 0))
+2027-01-01T13:14:44.705743Z  WARN codex_mcp_startup: MCP server unavailable server_name="web-search-prime" reason="initialization failed"
+2027-01-01T13:14:44.708993Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when Deserialize(Error("unrecognized JSON-RPC message", line: 0, column: 0))
+2027-01-01T13:14:44.709062Z  WARN codex_mcp_startup: MCP server unavailable server_name="web-reader" reason="initialization failed"
+2027-01-01T13:14:44.709421Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when Deserialize(Error("unrecognized JSON-RPC message", line: 0, column: 0))
+2027-01-01T13:14:44.709457Z  WARN codex_mcp_startup: MCP server unavailable server_name="zread" reason="initialization failed"
+2027-01-01T13:14:45.652352Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when Deserialize(Error("unrecognized JSON-RPC message", line: 0, column: 0))
+2027-01-01T13:14:45.652488Z  WARN codex_mcp_startup: MCP server unavailable server_name="zread" reason="initialization failed"
+2027-01-01T13:14:45.659077Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when Deserialize(Error("unrecognized JSON-RPC message", line: 0, column: 0))
+2027-01-01T13:14:45.659232Z  WARN codex_mcp_startup: MCP server unavailable server_name="web-reader" reason="initialization failed"
+2027-01-01T13:14:45.666735Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when Deserialize(Error("unrecognized JSON-RPC message", line: 0, column: 0))
+2027-01-01T13:14:45.666874Z  WARN codex_mcp_startup: MCP server unavailable server_name="web-search-prime" reason="initialization failed"
+codex
+按指定顺序各调用一次。
+mcp: mloop/goal_status started
+mcp: mloop/goal_status (failed)
+mcp: mloop/should_run started
+mcp: mloop/should_run (failed)
+codex
+{"content":[{"type":"text","text":"goal_id must be a non-empty string"}],"isError":true}
+{"content":[{"type":"text","text":"goal_id must be a non-empty string"}],"isError":true}
+tokens used
+8,598

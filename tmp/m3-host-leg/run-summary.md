@@ -11,11 +11,19 @@
 - `/mloop:mloop` 命令 + `mloop:mloop-loop` skill 双可见（会话自报 + plugin details 结构面）。
 - 同源一致：goal_status 各字段与 CLI `mloop --json goal list`（goal-list-cli-crosscheck.json）逐字段一致。
 
-## AC-M3-4 Codex 腿：接入 PASS，会话腿待配额窗口复跑
+## AC-M3-4 Codex 腿：**PASS**（2027-01-01 21:2x 复跑闭合）
 
 - `config-snippet.toml` 并入 `~/.codex/config.toml`（备份 config.toml.bak-20270101-mloop-hostleg）。
-- `codex exec` 会话启动成功（session id 01a2d134…，model gpt-6.3-astra，workdir ws2）；**mloop MCP 服务器不在初始化失败列表**（失败者仅用户原有 web-reader/zread/web-search-prime 三者——与宿主无关的存量问题）→ 接入层 PASS。
-- 工具调用腿被 ChatGPT 套餐配额挡住（"usage limit… try again at 9:12 PM"）→ 21:12 后复跑归档。
+- `codex exec` 会话启动成功（session id 01a2d134…，model gpt-6.3-astra，workdir ws2）；**mloop MCP 服务器不在初始化失败列表**（失败者仅用户原有 web-reader/zread/web-search-prime 三者）→ 接入层 PASS。
+- 工具调用腿三跳闭合：①配额窗（21:12 恢复）②审批（exec 模式需审批→`--config 'approvals_reviewer="auto_review"'` 自动审批员放行）③参数传递（命令行转义丢参→stdin 文件管道）。
+- 真实返回归档（m3-codex-host-smoke-r7.out）：goal_status 完整 goal 行 + should_run 确定性门判定——**与 Claude Code 腿（r7）及 CLI 同源核对（goal-list-cli-crosscheck.json）三源逐字段一致**。
+
+## 双腿终态
+
+| 腿 | 状态 | 证据 |
+|---|---|---|
+| AC-M3-2 Claude Code | **PASS** | m3-claude-host-smoke-r7.json/r7-result-utf8.txt（三工具真实 JSON+入口/skill 双可见）|
+| AC-M3-4 Codex | **PASS** | m3-codex-host-smoke-r7.out（两工具真实 JSON，三源一致）|
 
 ## 过程中的产品修复（提交同批）
 

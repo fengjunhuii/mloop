@@ -1,0 +1,4 @@
+调用 mloop MCP 服务器的两个工具各一次并原样输出返回 JSON:
+1) goal_status,参数 goal_id="01a2d12b-a303-73ca-a869-067ebe521cfb"
+2) should_run,参数 goal_id="01a2d12b-a303-73ca-a869-067ebe521cfb"
+只做这两个工具调用,不要做其他任何事。goal_id 必须用上面给定的完整 UUID。

@@ -1,0 +1,38 @@
+Reading additional input from stdin...
+WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+OpenAI Codex v0.175.0
+--------
+workdir: C:\fengjunhuii\mloop\mloop\tmp\m3-host-leg\ws2
+model: gpt-6.3-astra
+provider: openai
+approval: on-request
+sandbox: read-only
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a2d162-8eaf-79f0-b0ef-8b310aba79dc
+--------
+user
+调用 mloop MCP 服务器的两个工具各一次并原样输出返回 JSON:1) goal_status(goal_id="") 2) should_run(goal_id="")。只做这两个工具调用,不要做其他任何事。
+2027-01-01T13:13:48.507102Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when Deserialize(Error("unrecognized JSON-RPC message", line: 0, column: 0))
+2027-01-01T13:13:48.507179Z  WARN codex_mcp_startup: MCP server unavailable server_name="web-search-prime" reason="initialization failed"
+2027-01-01T13:13:48.515222Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when Deserialize(Error("unrecognized JSON-RPC message", line: 0, column: 0))
+2027-01-01T13:13:48.515267Z  WARN codex_mcp_startup: MCP server unavailable server_name="web-reader" reason="initialization failed"
+2027-01-01T13:13:48.523724Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when Deserialize(Error("unrecognized JSON-RPC message", line: 0, column: 0))
+2027-01-01T13:13:48.523791Z  WARN codex_mcp_startup: MCP server unavailable server_name="zread" reason="initialization failed"
+codex
+我会按顺序各调用一次，原样返回 JSON。
+mcp: mloop/goal_status started
+mcp: mloop/goal_status (failed)
+MCP tool call cancelled: interactive approval is unavailable in exec mode
+mcp: mloop/should_run started
+mcp: mloop/should_run (failed)
+MCP tool call cancelled: interactive approval is unavailable in exec mode
+codex
+{"content":[{"type":"text","text":"MCP tool call cancelled: interactive approval is unavailable in exec mode"}],"isError":true}
+
+{"content":[{"type":"text","text":"MCP tool call cancelled: interactive approval is unavailable in exec mode"}],"isError":true}
+tokens used
+8,589

@@ -1,0 +1,26 @@
+Reading additional input from stdin...
+WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+OpenAI Codex v0.175.0
+--------
+workdir: C:\fengjunhuii\mloop\mloop\tmp\m3-host-leg\ws2
+model: gpt-6.3-astra
+provider: openai
+approval: on-request
+sandbox: read-only
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a2d15a-add2-71c0-a9f8-78fedd78c0b1
+--------
+user
+调用 mloop MCP 服务器的两个工具各一次并原样输出返回 JSON:1) goal_status(goal_id="") 2) should_run(goal_id="")。只做这两个工具调用,不要做其他任何事。
+2027-01-01T13:05:12.719608Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when Deserialize(Error("unrecognized JSON-RPC message", line: 0, column: 0))
+2027-01-01T13:05:12.719736Z  WARN codex_mcp_startup: MCP server unavailable server_name="zread" reason="initialization failed"
+2027-01-01T13:05:12.723032Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when Deserialize(Error("unrecognized JSON-RPC message", line: 0, column: 0))
+2027-01-01T13:05:12.723112Z  WARN codex_mcp_startup: MCP server unavailable server_name="web-reader" reason="initialization failed"
+2027-01-01T13:05:12.732210Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when Deserialize(Error("unrecognized JSON-RPC message", line: 0, column: 0))
+2027-01-01T13:05:12.732304Z  WARN codex_mcp_startup: MCP server unavailable server_name="web-search-prime" reason="initialization failed"
+ERROR: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 9:12 PM.
+ERROR: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 9:12 PM.
