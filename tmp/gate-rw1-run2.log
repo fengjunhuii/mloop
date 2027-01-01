@@ -1,0 +1,113 @@
+$ python scripts/gate.py
+=== gate: pytest ===
+........................................................................ [ 23%]
+....F................................................................... [ 46%]
+........................................................................ [ 69%]
+........................................................................ [ 92%]
+........................                                                 [100%]
+================================== FAILURES ===================================
+__________ test_f02_resume_takes_over_dead_holder_and_expired_lease ___________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2442/test_f02_resume_takes_over_dea0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001A27E74A930>
+
+    def test_f02_resume_takes_over_dead_holder_and_expired_lease(tmp_path: Path, monkeypatch) -> None:
+        """Dead-PID tag and expired TTL are the two legal takeover shapes."""
+        workspace = _repo(tmp_path)
+        eval_id = _frozen_eval(workspace, tmp_path)
+        _run(["goal", "new", "--title", "dead holder", "--eval", eval_id, "--budget-rounds", "2"],
+             cwd=workspace, expect=0)
+        goal_id = json.loads(_capture_json(["--json", "goal", "list"], workspace))["goals"][0]["goal_id"]
+        from mloop.goals import pid_alive
+    
+        dead_pid = 999999
+        if pid_alive(dead_pid):  # pragma: no cover - exotic PID reuse guard
+            dead_pid = -1
+        now = int(time.time())
+        store = Store(workspace / ".mloop" / "mloop.db")
+        try:
+            assert store.acquire_lease(goal_id, owner=f"run:{dead_pid}:{now}", ttl_seconds=600)
+        finally:
+            store.close()
+        responses = [text_response("iter") for _ in range(8)]
+        monkeypatch.setattr(cli, "_build_model_client", lambda: FakeModelClient(responses=list(responses)))
+        _run(["run", "--goal", goal_id, "--variant", "cand", "--resume", "--patience", "9"],
+             cwd=workspace, expect=0)
+        audit_actions = [r["action"] for r in read_audit(workspace / ".mloop")]
+        assert "lease_force_resume" in audit_actions
+    
+        # expired-TTL leg: hold with a live owner but an already-expired lease
+>       _run(["goal", "new", "--title", "expired holder", "--eval", eval_id, "--budget-rounds", "2"],
+             cwd=workspace, expect=0)
+
+C:\fengjunhuii\mloop\mloop\tests\test_cli_m2.py:534: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\test_cli_m2.py:25: in _run
+    code = cli.main(argv)
+           ^^^^^^^^^^^^^^
+C:\fengjunhuii\mloop\mloop\src\mloop\cli.py:1258: in main
+    payload, code = args.func(args)
+                    ^^^^^^^^^^^^^^^
+C:\fengjunhuii\mloop\mloop\src\mloop\cli.py:297: in cmd_goal_new
+    store = Store(mloop_dir / "mloop.db")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <mloop.storage.Store object at 0x000001A27E88E630>
+db_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2442/test_f02_resume_takes_over_dea0/repo/.mloop/mloop.db')
+evidence_root = None
+
+    def __init__(self, db_path: Path | str, *, evidence_root: Path | None = None) -> None:
+        self.db_path = Path(db_path)
+        self.evidence_root = Path(evidence_root) if evidence_root is not None else None
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(str(self.db_path), isolation_level=None)
+        self._conn.row_factory = sqlite3.Row
+>       self._conn.execute("PRAGMA journal_mode=WAL")
+E       sqlite3.OperationalError: unable to open database file
+
+C:\fengjunhuii\mloop\mloop\src\mloop\storage.py:128: OperationalError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2442\test_f02_resume_takes_over_dea0\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: e69d18fc3645c2b85404261dd7438b3ffbf188af27afeffb74a8d7789df11527
+goal_id: 01a2cf71-8130-79e0-bf0d-ccf42f372f1f
+title: dead holder
+eval_id: demo-fix
+status: draft
+goal_id: 01a2cf71-8130-79e0-bf0d-ccf42f372f1f
+variant: cand
+iterations: 2
+outcome: budget_exhausted
+best_score: 0.0
+best_iter: 0
+budget_state: exhausted
+approvals_applied: 0
+summary: iter
+ledger: 2 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+=========================== short test summary info ===========================
+FAILED tests/test_cli_m2.py::test_f02_resume_takes_over_dead_holder_and_expired_lease
+1 failed, 311 passed in 139.33s (0:02:19)
+=== gate: ruff ===
+All checks passed!
+=== gate: mypy ===
+Success: no issues found in 35 source files
+gate FAILED: pytest
+exit=1

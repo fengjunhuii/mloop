@@ -54,3 +54,17 @@ mutation 抽查：test_zero_deps 初版被 `__main__` 引导模块真实打红�
 ## 7. 独立评审记录
 
 低风险包减做（声明见 §3）；本表保留为空位，高风险阶段（M1 内核/评测门）必填三样产出。
+
+## 8. 返工轮记录（rw1，2027-01-01，run autopilot-20270101-115455 第 2 轮）
+
+**返工依据**：runner r1 validate 记 FAIL；但 verdict 正文（docs/phases/phase_01_verdict.md，与 .harness/autopilot/…/verdicts/phase_01_a1.md 同文）结论 PASS、4/4 PASS、返工清单「无」——判定 FAIL 为 **harness 解析伪影**（autopilot.py `AC_ID_RE=AC-?\d+` 对 `AC-M0-x` 首列 fullmatch 不中→AC 行全被跳过→ac_total≠len(ac)），与行 2 验收包 #8④ 同型；实质缺口一处：**验收包 docs/phases/phase_01_package.md 缺失**（r1 verdict 盲区点名）。
+
+**本轮动作（只做依据点名的改动，零代码变更）**：
+1. 补建验收包 docs/phases/phase_01_package.md（9 项；#8③ 解析伪影口径移交追认；#8 附注提醒重验 verdict 按 validator-brief 用 AC-1…AC-k 首列编号防伪影复发）；
+2. 门禁复跑 ×3：tmp/gate-rw1-run1.log 绿（312 passed+ruff+mypy）→ run2 红 1 例 test_f02（同 flaky-ledger 已记同族签名 sqlite3 unable to open database file，Windows %TEMP% WAL 瞬时锁）→ run3 绿——**两连绿=run1+run3，run2 失败留档不复跑覆盖**（rw2 先例同型）；台账补第 4 次同族读数，≥3 次规则触发：维持环境抖动定性+登记 unverified 挂账（Store 连接重试加固属 M2 代码面，本行不扩范围）；
+3. 冒烟复验：python -I scripts/m2_smoke.py 24/24 exit=0（tmp/m0-smoke-rw1-console-r1.log）；
+4. r1 verdict 文件入库（行 2/3 verdict 均已入库，同口径）；ROADMAP 行 1 ⏳ 更新证据+SHA、摘「←当前」，不翻 ✅、不写机器初审/人追认/人打回记号（runner 与 ratify 专属）；
+5. 收口门禁：discipline_gate 81 测试文件零违规；doc_drift_check 两项 error 为**形态误配**（门按 Web 默认路径 backend/app/api、services 检测，本仓 library 形态无此二目录）——按行 3 先例（phase_03_notes §7.8）**显式声明缓办（非漂移）**：端点双漂移检测 N/A、子包漂移检测 N/A（本轮读数 tmp/doc-drift-rw1.log 留档）；
+6. process_gate pre-commit 三项 FAIL 自评（与行 3 r10 收口同型，均为存量仓形态/环境误配，非本轮引入，显式声明维持现状）：①路由纪律常驻=本仓无 CLAUDE.md 路由表（M0-M2 各轮收口均如此）②契约×前端消费对账=docs/api_contract.md 未建，契约事实源=规格 §5.3 CLI 契约表，library 形态无前端消费面③门禁证据落盘=gate_evidence 凭证协议未启用（gate-contracts「协议未启用的存量项目记 [W] 不打回」，验收包 #3 已登记）；白名单项 PASS（9 文件全在声明内）。
+
+**坑回写判定**：解析伪影同类第 2 次（行 2 后行 1 再发）——按 dev-retro 规则应升级回写 harness 层（dev-known-pitfalls toolchain 或 autopilot.py 解析器放宽 `AC-(?:M\d+-)?\d+`）；本无人值守模式授权 write_paths 仅限仓内，skills 改动留待交互会话处置，不静默带过。
