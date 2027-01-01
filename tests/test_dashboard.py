@@ -385,30 +385,20 @@ def test_variant_report_discloses_corrupt_latest(board) -> None:
     assert found["unreadable_skipped"] == [corrupt_name]  # ...with the skip disclosed
 
 
-def test_goals_payload_matches_status_json(board) -> None:
+def test_goals_payload_matches_status_json(board, monkeypatch) -> None:
     workspace, _goal_id, base = board
-    import os
 
-    previous = os.getcwd()
-    os.chdir(workspace)
-    try:
-        status_payload = cli_json(["--json", "status"])
-    finally:
-        os.chdir(previous)
+    monkeypatch.chdir(workspace)
+    status_payload = cli_json(["--json", "status"])
     _status, board_payload = _get(base, "/api/goals")
     assert board_payload == status_payload
 
 
-def test_board_cli_port_guard_refuses_before_serving(board, capsys) -> None:
+def test_board_cli_port_guard_refuses_before_serving(board, capsys, monkeypatch) -> None:
     workspace, _goal_id, _base = board
-    import os
 
-    previous = os.getcwd()
-    os.chdir(workspace)
-    try:
-        code = cli.main(["board", "--port", "99999"])
-    finally:
-        os.chdir(previous)
+    monkeypatch.chdir(workspace)
+    code = cli.main(["board", "--port", "99999"])
     assert code == 2  # port guard fires before any bind
     assert "99999" in capsys.readouterr().err
 
@@ -432,14 +422,10 @@ def test_occupied_port_is_usage_error_exit_2(tmp_path, monkeypatch, capsys) -> N
     holder.bind(("127.0.0.1", 0))
     holder.listen(1)
     port = holder.getsockname()[1]
-    import os
-
-    previous = os.getcwd()
-    os.chdir(workspace)
+    monkeypatch.chdir(workspace)
     try:
         code = cli.main(["board", "--port", str(port)])
     finally:
-        os.chdir(previous)
         holder.close()
     assert code == 2
     assert "bind" in capsys.readouterr().err

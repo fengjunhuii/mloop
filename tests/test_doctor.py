@@ -13,36 +13,30 @@ from mloop.doctor import doctor_payload
 from mloop.storage import Store
 
 
-def _run_in(cwd: Path, argv: list[str], expect: int | None = None):
-    import os
-
-    previous = os.getcwd()
-    os.chdir(cwd)
-    try:
-        code = cli.main(argv)
-    finally:
-        os.chdir(previous)
+def _run_in(cwd: Path, argv: list[str], monkeypatch, expect: int | None = None):
+    monkeypatch.chdir(cwd)
+    code = cli.main(argv)
     if expect is not None:
         assert code == expect
     return code
 
 
-def _healthy_workspace(tmp_path: Path) -> Path:
+def _healthy_workspace(monkeypatch, tmp_path: Path) -> Path:
     """AC-M1-6 style example repo: init -> eval -> check -> freeze -> goal new."""
     workspace = tmp_path / "demo-repo"
     workspace.mkdir()
     (workspace / "calculator.py").write_text("def add(a, b):\n    raise NotImplementedError\n", encoding="utf-8")
     source = make_eval_dir(tmp_path / "evalsrc")
-    _run_in(workspace, ["init"], 0)
-    _run_in(workspace, ["eval", "new", "demo-fix", "--tasks-dir", str(source)], 0)
-    _run_in(workspace, ["eval", "check", "demo-fix"], 0)
-    _run_in(workspace, ["eval", "freeze", "demo-fix", "--yes"], 0)
-    _run_in(workspace, ["goal", "new", "--title", "healthy", "--eval", "demo-fix"], 0)
+    _run_in(workspace, ["init"], monkeypatch, 0)
+    _run_in(workspace, ["eval", "new", "demo-fix", "--tasks-dir", str(source)], monkeypatch, 0)
+    _run_in(workspace, ["eval", "check", "demo-fix"], monkeypatch, 0)
+    _run_in(workspace, ["eval", "freeze", "demo-fix", "--yes"], monkeypatch, 0)
+    _run_in(workspace, ["goal", "new", "--title", "healthy", "--eval", "demo-fix"], monkeypatch, 0)
     return workspace
 
 
-def test_b4_healthy_example_repo_scores_full(tmp_path: Path) -> None:
-    workspace = _healthy_workspace(tmp_path)
+def test_b4_healthy_example_repo_scores_full(tmp_path: Path, monkeypatch) -> None:
+    workspace = _healthy_workspace(monkeypatch, tmp_path)
     payload, exit_code = doctor_payload(workspace)
     assert exit_code == 0
     assert payload["score"] == 100
@@ -50,8 +44,8 @@ def test_b4_healthy_example_repo_scores_full(tmp_path: Path) -> None:
     assert payload["top_actions"] == []
 
 
-def test_b4_warning_tier_pending_approval(tmp_path: Path) -> None:
-    workspace = _healthy_workspace(tmp_path)
+def test_b4_warning_tier_pending_approval(tmp_path: Path, monkeypatch) -> None:
+    workspace = _healthy_workspace(monkeypatch, tmp_path)
     store = Store(workspace / ".mloop" / "mloop.db")
     goal_id = store.list_goals()[0]["goal_id"]
     request_approval(store, workspace / ".mloop", goal_id, "write_file", {"path": "x"})
@@ -63,8 +57,8 @@ def test_b4_warning_tier_pending_approval(tmp_path: Path) -> None:
     assert actions and "approve" in actions[0]
 
 
-def test_b4_warning_tier_invalid_eval(tmp_path: Path) -> None:
-    workspace = _healthy_workspace(tmp_path)
+def test_b4_warning_tier_invalid_eval(tmp_path: Path, monkeypatch) -> None:
+    workspace = _healthy_workspace(monkeypatch, tmp_path)
     store = Store(workspace / ".mloop" / "mloop.db")
     store.upsert_eval("demo-fix", "tests", 5, validity="invalid")
     store.close()
@@ -91,8 +85,8 @@ def test_b4_blocking_tier_corrupt_db(tmp_path: Path) -> None:
     assert payload["score"] == 0
 
 
-def test_b4_top3_capped_at_three(tmp_path: Path) -> None:
-    workspace = _healthy_workspace(tmp_path)
+def test_b4_top3_capped_at_three(tmp_path: Path, monkeypatch) -> None:
+    workspace = _healthy_workspace(monkeypatch, tmp_path)
     store = Store(workspace / ".mloop" / "mloop.db")
     goal_id = store.list_goals()[0]["goal_id"]
     request_approval(store, workspace / ".mloop", goal_id, "write_file", {"path": "a"})

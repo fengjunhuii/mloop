@@ -28,45 +28,37 @@ SRC = Path(__file__).parent.parent / "src"
 ATTEMPTS = 3  # B2: stable across three rounds
 
 
-def _run_in(cwd: Path, argv: list[str], expect: int | None = None):
-    previous = os.getcwd()
-    os.chdir(cwd)
-    try:
-        code = cli.main(argv)
-    finally:
-        os.chdir(previous)
+def _run_in(cwd: Path, argv: list[str], monkeypatch, expect: int | None = None):
+    monkeypatch.chdir(cwd)
+    code = cli.main(argv)
     if expect is not None:
         assert code == expect
     return code
 
 
-def _prepare(tmp_path: Path, tag: str) -> tuple[Path, str]:
+def _prepare(monkeypatch, tmp_path: Path, tag: str) -> tuple[Path, str]:
     workspace = tmp_path / f"repo-{tag}"
     workspace.mkdir()
     (workspace / "calculator.py").write_text("def add(a, b):\n    raise NotImplementedError\n", encoding="utf-8")
     source = make_eval_dir(tmp_path / f"evalsrc-{tag}")
-    _run_in(workspace, ["init"], 0)
-    _run_in(workspace, ["eval", "new", "demo-fix", "--tasks-dir", str(source)], 0)
-    _run_in(workspace, ["eval", "check", "demo-fix"], 0)
-    _run_in(workspace, ["eval", "freeze", "demo-fix", "--yes"], 0)
+    _run_in(workspace, ["init"], monkeypatch, 0)
+    _run_in(workspace, ["eval", "new", "demo-fix", "--tasks-dir", str(source)], monkeypatch, 0)
+    _run_in(workspace, ["eval", "check", "demo-fix"], monkeypatch, 0)
+    _run_in(workspace, ["eval", "freeze", "demo-fix", "--yes"], monkeypatch, 0)
     _run_in(workspace, ["goal", "new", "--title", f"race {tag}", "--eval", "demo-fix",
-                        "--budget-rounds", "2"], 0)
-    goal_id = _capture_goal(workspace)
+                        "--budget-rounds", "2"], monkeypatch, 0)
+    goal_id = _capture_goal(monkeypatch, workspace)
     return workspace, goal_id
 
 
-def _capture_goal(workspace: Path) -> str:
+def _capture_goal(monkeypatch, workspace: Path) -> str:
     import contextlib
     import io
 
-    previous = os.getcwd()
-    os.chdir(workspace)
+    monkeypatch.chdir(workspace)
     buffer = io.StringIO()
-    try:
-        with contextlib.redirect_stdout(buffer):
-            cli.main(["--json", "goal", "list"])
-    finally:
-        os.chdir(previous)
+    with contextlib.redirect_stdout(buffer):
+        cli.main(["--json", "goal", "list"])
     return json.loads(buffer.getvalue())["goals"][0]["goal_id"]
 
 
@@ -139,11 +131,11 @@ def _overlapped(a: tuple[float, float], b: tuple[float, float]) -> bool:
     return a[0] <= b[1] and b[0] <= a[1]
 
 
-def test_b1_double_start_exactly_one_wins(tmp_path: Path) -> None:
+def test_b1_double_start_exactly_one_wins(tmp_path: Path, monkeypatch) -> None:
     """AC-M2-5: same goal, two processes racing - one exit 0, one exit 2 lease."""
     decisive = 0
     for attempt in range(ATTEMPTS):
-        workspace, goal_id = _prepare(tmp_path, f"a{attempt}")
+        workspace, goal_id = _prepare(monkeypatch, tmp_path, f"a{attempt}")
         barrier_dir = tmp_path / f"barrier-a{attempt}"
         barrier_dir.mkdir()
         log_dir = tmp_path / f"trace-a{attempt}"

@@ -1,0 +1,44 @@
+=== gate: pytest ===
+................................................................F....... [ 17%]
+........................................................................ [ 35%]
+........................................................................ [ 53%]
+........................................................................ [ 70%]
+........................................................................ [ 88%]
+...............................................                          [100%]
+================================== FAILURES ===================================
+______________ test_eval_and_goal_commands_reject_traversal_ids _______________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2915/test_eval_and_goal_commands_re0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001E8C8921EB0>
+
+    def test_eval_and_goal_commands_reject_traversal_ids(tmp_path, monkeypatch) -> None:
+        """B3: check/freeze/repair/goal new slug-check before joining evals/<id>."""
+        import contextlib
+        import io
+    
+        workspace = _setup_repo(monkeypatch, tmp_path)
+        for argv in (
+            ["eval", "check", "../evil"],
+            ["eval", "freeze", "../evil"],
+            ["eval", "repair", "../evil", "--reason", "x"],
+            ["goal", "new", "--title", "t", "--eval", "../evil"],
+        ):
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+>               _run(argv, cwd=workspace, expect=2)
+E               TypeError: _run() missing 1 required positional argument: 'argv'
+
+C:\fengjunhuii\mloop\mloop\tests\test_cli.py:413: TypeError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2915\test_eval_and_goal_commands_re0\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+=========================== short test summary info ===========================
+FAILED tests/test_cli.py::test_eval_and_goal_commands_reject_traversal_ids - ...
+1 failed, 406 passed in 335.37s (0:05:35)
+=== gate: ruff ===
+All checks passed!
+=== gate: mypy ===
+Success: no issues found in 40 source files
+gate FAILED: pytest
+gate exit: 1

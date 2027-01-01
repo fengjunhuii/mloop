@@ -1,0 +1,14 @@
+# AC-M4-7 rework (r5) grep 归零读数 — 2027-01-02 02:24:44
+$ grep -rn 'os\.chdir' tests/
+exit=1 (1 = no match = 归零)
+---
+monkeypatch.chdir 落点统计:
+tests/helpers_m3.py:1
+tests/test_cli.py:13
+tests/test_cli_m2.py:2
+tests/test_dashboard.py:4
+tests/test_doctor.py:1
+tests/test_lease_race.py:2
+tests/test_resume.py:4
+tests/acceptance/test_m1_end_to_end.py:1
+tests/acceptance/test_m2_drills.py:5

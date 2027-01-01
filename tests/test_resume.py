@@ -22,40 +22,32 @@ from mloop.storage import Store
 SRC = Path(__file__).parent.parent / "src"
 
 
-def _run_in(cwd: Path, argv: list[str], expect: int | None = None):
-    previous = os.getcwd()
-    os.chdir(cwd)
-    try:
-        code = cli.main(argv)
-    finally:
-        os.chdir(previous)
+def _run_in(cwd: Path, argv: list[str], monkeypatch, expect: int | None = None):
+    monkeypatch.chdir(cwd)
+    code = cli.main(argv)
     if expect is not None:
         assert code == expect
     return code
 
 
-def _prepare(tmp_path: Path, budget_rounds: int = 2) -> tuple[Path, str]:
+def _prepare(monkeypatch, tmp_path: Path, budget_rounds: int = 2) -> tuple[Path, str]:
     workspace = tmp_path / "repo"
     workspace.mkdir()
     (workspace / "calculator.py").write_text("def add(a, b):\n    raise NotImplementedError\n", encoding="utf-8")
     source = make_eval_dir(tmp_path / "evalsrc")
-    _run_in(workspace, ["init"], 0)
-    _run_in(workspace, ["eval", "new", "demo-fix", "--tasks-dir", str(source)], 0)
-    _run_in(workspace, ["eval", "check", "demo-fix"], 0)
-    _run_in(workspace, ["eval", "freeze", "demo-fix", "--yes"], 0)
+    _run_in(workspace, ["init"], monkeypatch, 0)
+    _run_in(workspace, ["eval", "new", "demo-fix", "--tasks-dir", str(source)], monkeypatch, 0)
+    _run_in(workspace, ["eval", "check", "demo-fix"], monkeypatch, 0)
+    _run_in(workspace, ["eval", "freeze", "demo-fix", "--yes"], monkeypatch, 0)
     _run_in(workspace, ["goal", "new", "--title", "resume", "--eval", "demo-fix",
-                        "--budget-rounds", str(budget_rounds)], 0)
+                        "--budget-rounds", str(budget_rounds)], monkeypatch, 0)
     import contextlib
     import io
 
-    previous = os.getcwd()
-    os.chdir(workspace)
+    monkeypatch.chdir(workspace)
     buffer = io.StringIO()
-    try:
-        with contextlib.redirect_stdout(buffer):
-            cli.main(["--json", "goal", "list"])
-    finally:
-        os.chdir(previous)
+    with contextlib.redirect_stdout(buffer):
+        cli.main(["--json", "goal", "list"])
     goal_id = json.loads(buffer.getvalue())["goals"][0]["goal_id"]
     return workspace, goal_id
 
@@ -77,7 +69,7 @@ def _kill(process: subprocess.Popen) -> None:
 
 
 def test_b4_kill_then_resume_single_billing(tmp_path: Path, monkeypatch) -> None:
-    workspace, goal_id = _prepare(tmp_path)
+    workspace, goal_id = _prepare(monkeypatch, tmp_path)
     fixtures_dir = str(Path(__file__).parent / "fixtures")
     driver = tmp_path / "run_driver.py"
     driver.write_text(
@@ -115,15 +107,11 @@ def test_b4_kill_then_resume_single_billing(tmp_path: Path, monkeypatch) -> None
     import contextlib
     import io
 
-    previous = os.getcwd()
-    os.chdir(workspace)
+    monkeypatch.chdir(workspace)
     buffer = io.StringIO()
-    try:
-        with contextlib.redirect_stdout(buffer):
-            exit_code = cli.main(["--json", "run", "--goal", goal_id, "--variant", "candidate",
-                                  "--resume", "--patience", "99"])
-    finally:
-        os.chdir(previous)
+    with contextlib.redirect_stdout(buffer):
+        exit_code = cli.main(["--json", "run", "--goal", goal_id, "--variant", "candidate",
+                              "--resume", "--patience", "99"])
     assert exit_code == 0
     payload = json.loads(buffer.getvalue())
     assert payload["outcome"] == "budget_exhausted"
@@ -193,7 +181,7 @@ def test_f01_resume_redoes_partial_iteration_on_fresh_reps(tmp_path: Path, monke
     """Kill inside the settlement window, then resume: no skipped settlements,
     no stale-score rows masquerading as the redo, ledger/trial/evidence all
     from one generation (F-01)."""
-    workspace, goal_id = _prepare(tmp_path, budget_rounds=4)
+    workspace, goal_id = _prepare(monkeypatch, tmp_path, budget_rounds=4)
     _plant_partial_iteration(workspace, goal_id, "demo-fix", "candidate")
 
     store = Store(workspace / ".mloop" / "mloop.db")
@@ -206,18 +194,14 @@ def test_f01_resume_redoes_partial_iteration_on_fresh_reps(tmp_path: Path, monke
 
     responses = [text_response("redo") for _ in range(40)]
     monkeypatch.setattr(cli, "_build_model_client", lambda: FakeModelClient(responses=list(responses)))
-    previous = os.getcwd()
-    os.chdir(workspace)
     import contextlib
     import io
 
+    monkeypatch.chdir(workspace)
     buffer = io.StringIO()
-    try:
-        with contextlib.redirect_stdout(buffer):
-            exit_code = cli.main(["--json", "run", "--goal", goal_id, "--variant", "candidate",
-                                  "--resume", "--patience", "99"])
-    finally:
-        os.chdir(previous)
+    with contextlib.redirect_stdout(buffer):
+        exit_code = cli.main(["--json", "run", "--goal", goal_id, "--variant", "candidate",
+                              "--resume", "--patience", "99"])
     assert exit_code == 0
     payload = json.loads(buffer.getvalue())
     assert payload["outcome"] == "budget_exhausted"
