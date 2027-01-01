@@ -636,7 +636,12 @@ class Store:
         return json.loads(canonical)
 
     def read_ledger(self, mloop_dir: Path, goal_id: str) -> list[dict]:
-        ledger_file = Path(mloop_dir) / "ledgers" / goal_id / "ledger.jsonl"
+        # read side mirrors the append-side guard (AC-M4-6): a traversal id
+        # from the CLI must never reach the ledger path join
+        assert_no_path_traversal(goal_id)
+        if "/" in goal_id or "\\" in goal_id or goal_id in {".", ".."}:
+            raise GuardViolation(f"goal_id must be a single safe path segment: {goal_id!r}")
+        ledger_file = Path(mloop_dir) / "ledgers" / sanitize_line_value(goal_id) / "ledger.jsonl"
         if not ledger_file.is_file():
             return []
         rows: list[dict] = []

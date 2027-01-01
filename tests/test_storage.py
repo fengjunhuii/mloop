@@ -6,6 +6,7 @@ import uuid
 import pytest
 
 from mloop import storage as storage_module
+from mloop.evals.guard import GuardViolation
 from mloop.evals.model import TrialOutcome, TrialRecord
 from mloop.storage import SCHEMA_VERSION, StorageError, Store
 
@@ -180,3 +181,18 @@ def test_store_connection_retry_fails_closed_after_bounded_retries(tmp_path, mon
     with pytest.raises(sqlite3.OperationalError, match="unable to open database file"):
         Store(tmp_path / "never.db")
     assert attempts["n"] == storage_module._CONNECT_RETRIES
+
+
+def test_read_ledger_refuses_unsafe_goal_ids(tmp_path) -> None:
+    """AC-M4-6 B1: the read side mirrors the append-side guard - a traversal
+    or multi-segment goal_id from the CLI never reaches the path join."""
+    store = _store(tmp_path)
+    try:
+        mloop_dir = tmp_path / ".mloop"
+        for bad in ("../evil", "a/b", "a\\b", ".", "..", "C:\\evil", "bad\x00nul"):
+            with pytest.raises(GuardViolation):
+                store.read_ledger(mloop_dir, bad)
+        # positive control: safe single-segment ids still read (empty ledger)
+        assert store.read_ledger(mloop_dir, "g1") == []
+    finally:
+        store.close()

@@ -408,3 +408,51 @@ def test_eval_new_with_too_few_tasks_exits_2(tmp_path) -> None:
         (source / "tasks" / f"{task_id}.json").write_text(json_module.dumps({"task_id": task_id}), encoding="utf-8")
     shutil.copy2(tmp_path / "evalsrc" / "evals" / "demo-fix" / "judge.py", source / "judge.py")
     _run(["eval", "new", "tiny", "--tasks-dir", str(source)], cwd=workspace, expect=2)
+
+
+# ------------------------------------------------------------------ AC-M4-6: traversal rejection
+
+
+def test_eval_new_traversal_id_exits_2_with_zero_residue(tmp_path) -> None:
+    """B4: the slug check fires before any copy - an invalid id leaves no
+    half-built eval dir under .mloop/evals/."""
+    import contextlib
+    import io
+
+    workspace = _setup_repo(tmp_path)
+    source = tmp_path / "evalsrc" / "evals" / "demo-fix"
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        _run(["eval", "new", "../evil", "--tasks-dir", str(source)], cwd=workspace, expect=2)
+    assert "must match" in err.getvalue(), "rejection must come from the slug check"
+    assert not any((workspace / ".mloop" / "evals").iterdir()), "invalid id left residue"
+
+
+def test_eval_and_goal_commands_reject_traversal_ids(tmp_path) -> None:
+    """B3: check/freeze/repair/goal new slug-check before joining evals/<id>."""
+    import contextlib
+    import io
+
+    workspace = _setup_repo(tmp_path)
+    for argv in (
+        ["eval", "check", "../evil"],
+        ["eval", "freeze", "../evil"],
+        ["eval", "repair", "../evil", "--reason", "x"],
+        ["goal", "new", "--title", "t", "--eval", "../evil"],
+    ):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            _run(argv, cwd=workspace, expect=2)
+        assert "must match" in err.getvalue(), f"expected slug rejection for {argv}, got: {err.getvalue()!r}"
+
+
+def test_compare_traversal_variant_exits_2(tmp_path) -> None:
+    """B2: variant names become report filename parts - traversal refused."""
+    import contextlib
+    import io
+
+    workspace = _setup_repo(tmp_path)
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        _run(["compare", "some-goal", "../evil", "b"], cwd=workspace, expect=2)
+    assert "guard violation" in err.getvalue(), f"expected guard rejection, got: {err.getvalue()!r}"

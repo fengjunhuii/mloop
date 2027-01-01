@@ -86,7 +86,7 @@
 - **G 验证**：新用例绿+gate 全绿。
 - **H 阻塞**：无。
 
-## TASK-6: traversal 批【状态：待办】
+## TASK-6: traversal 批【状态：完成 r2（read_ledger 读侧镜像 append 侧双检查（assert_no_path_traversal+单段，storage.py:638-643）+sanitize 路径段；cli 新增 _eval_id_or_fail（单源 EVAL_ID_PATTERN import 自 evals/model），eval new/check/freeze/repair/goal new --eval 五点位先 slug 后拼路径，eval new 校验前置零残留；compare 变体名 assert_no_path_traversal（报告文件名成分）；新测试 4 条（cli 3+storage 1，含 stderr 拒因断言）；gate 383 passed tmp/gate-m4-t6-run1.log 一次绿）】
 
 - **A 背景**：R-C-4/R-A 行3-8——read_ledger 读侧裸拼（storage.py:639）；compare 报告名内插（cli.py:1011）；CLI eval_id 段无前置校验（cli.py:177,201-202,226-227,249-251）；eval new 非法 id 留半成品目录（cli.py:165-171）。
 - **B 验收**：B1 read_ledger 入参过 assert_no_path_traversal+单段校验（与 append 侧 :628-630 同规格）；B2 compare 变体名过 assert_no_path_traversal；B3 check/freeze/repair/goal new --eval 先 slug 校验再拼路径（复用 eval_id 正则）；B4 eval new 先校验 eval_id 再拷贝任务（非法 id 零残留）；B5 测试：各注入穿越形态断言拒绝+退出码 2。

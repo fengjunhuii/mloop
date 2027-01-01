@@ -52,6 +52,7 @@ from mloop.evals.guard import (
     validate_trial_provenance,
 )
 from mloop.evals.model import (
+    EVAL_ID_PATTERN,
     Eval,
     EvalStateError,
     EvalValidationError,
@@ -212,8 +213,18 @@ def _declared_eval(eval_root: Path) -> Eval:
     return load_eval(eval_root)
 
 
+def _eval_id_or_fail(eval_id: str) -> str:
+    """Slug-check an eval id against the Eval constructor's own pattern
+    before it ever becomes a path segment (AC-M4-6: the eval commands join
+    ``.mloop/evals/<id>`` directly, so the check must precede the join)."""
+    if not EVAL_ID_PATTERN.match(eval_id):
+        raise UsageError(f"eval id {eval_id!r} must match ^[a-z0-9-]{{3,40}}$")
+    return eval_id
+
+
 def cmd_eval_new(args: argparse.Namespace) -> tuple[dict, int]:
     mloop_dir = find_mloop_dir()
+    _eval_id_or_fail(args.eval_id)  # before any copy: an invalid id leaves zero residue
     eval_root = mloop_dir / "evals" / args.eval_id
     if eval_root.exists():
         raise UsageError(f"eval {args.eval_id} already exists")
@@ -226,6 +237,7 @@ def cmd_eval_new(args: argparse.Namespace) -> tuple[dict, int]:
 
 def cmd_eval_check(args: argparse.Namespace) -> tuple[dict, int]:
     mloop_dir = find_mloop_dir()
+    _eval_id_or_fail(args.eval_id)
     eval_root = mloop_dir / "evals" / args.eval_id
     eval_obj = _declared_eval(eval_root)
     try:
@@ -258,6 +270,7 @@ def cmd_eval_check(args: argparse.Namespace) -> tuple[dict, int]:
 
 def cmd_eval_freeze(args: argparse.Namespace) -> tuple[dict, int]:
     mloop_dir = find_mloop_dir()
+    _eval_id_or_fail(args.eval_id)
     eval_root = mloop_dir / "evals" / args.eval_id
     eval_obj = _declared_eval(eval_root)
     if eval_obj.validity != "valid":
@@ -290,6 +303,7 @@ def cmd_eval_freeze(args: argparse.Namespace) -> tuple[dict, int]:
 
 def cmd_eval_repair(args: argparse.Namespace) -> tuple[dict, int]:
     mloop_dir = find_mloop_dir()
+    _eval_id_or_fail(args.eval_id)
     eval_root = mloop_dir / "evals" / args.eval_id
     eval_obj = _declared_eval(eval_root)
     prior_repairs = [
@@ -323,6 +337,7 @@ def cmd_goal_new(args: argparse.Namespace) -> tuple[dict, int]:
     store = Store(mloop_dir / "mloop.db")
     try:
         if args.eval_id:
+            _eval_id_or_fail(args.eval_id)
             eval_root = mloop_dir / "evals" / args.eval_id
             if not eval_root.is_dir():
                 raise UsageError(f"eval {args.eval_id} does not exist under .mloop/evals/")
@@ -1010,6 +1025,9 @@ def _latest_rep_trials(trials: list[TrialRecord]) -> list[TrialRecord]:
 def cmd_compare(args: argparse.Namespace) -> tuple[dict, int]:
     mloop_dir = find_mloop_dir()
     goal_id = _resolve_goal_ref(args.goal)
+    # variant names become report filename parts (AC-M4-6): no traversal
+    assert_no_path_traversal(args.variant_a)
+    assert_no_path_traversal(args.variant_b)
     store = Store(mloop_dir / "mloop.db")
     try:
         goal = _goal_or_fail(store, goal_id)
