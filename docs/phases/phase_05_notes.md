@@ -51,7 +51,7 @@
 ## 6. 测试策略
 
 - 每 TASK 离线测试钉（FakeProvider/monkeypatch/tmp_path），新测试合计 30 条：T1 +2、T2 +2、T3 +2（skipif=nt）、T4 +1、T5 drill-4 用例、T6 +4、T7 口径批各项、T8 +4、T9 +6、T10 +2、T11 +3、T14 +3、T15 +1。
-- 门禁读数链（全绿）：T1 373（tmp/gate-m4-t1-run1.log run1 ruff BLE001 拦截留痕→run2 绿）→T2 375→T3 377→T4 378→T5 379（run1 import 序拦截→run2 绿）→T6 383→T7 388（baseline-r1 合并树）→T8 392→T9 398→T10 393→T11 403（tmp/gate-m4-t11-run2.log；run1 被 r1 执行超时截断于 pytest 53%，如实留档 tmp/gate-m4-t11-run1.log）→T14+T15 联合 407（tmp/gate-m4-t14-t15-r2-run1.log，一次绿；403+3+1 精确对账）→收口双门禁同轮同树 407×2（tmp/gate-m4-t16-final-r2-run1.log 407 passed 398.04s+tmp/gate-m4-t16-final-r2-run3.log）；两连之间一次后台时限截断尝试如实留档（tmp/gate-m4-t16-final-r2-run2-killed-partial.log，pytest 35% 处被杀，树零变化）→r5 返工复跑同树全绿（tmp/m4-r5-gate-run1.log，tests os.chdir 全量清偿树）。
+- 门禁读数链（全绿）：T1 373（tmp/gate-m4-t1-run1.log run1 ruff BLE001 拦截留痕→run2 绿）→T2 375→T3 377→T4 378→T5 379（run1 import 序拦截→run2 绿）→T6 383→T7 388（baseline-r1 合并树）→T8 392→T9 398→T10 393→T11 403（tmp/gate-m4-t11-run2.log；run1 被 r1 执行超时截断于 pytest 53%，如实留档 tmp/gate-m4-t11-run1.log）→T14+T15 联合 407（tmp/gate-m4-t14-t15-r2-run1.log，一次绿；403+3+1 精确对账）→收口双门禁同轮同树 407×2（tmp/gate-m4-t16-final-r2-run1.log 407 passed 398.04s+tmp/gate-m4-t16-final-r2-run3.log）；两连之间一次后台时限截断尝试如实留档（tmp/gate-m4-t16-final-r2-run2-killed-partial.log，pytest 35% 处被杀，树零变化）→r5 返工复跑同树全绿（tmp/m4-r5-gate-run2.log，tests os.chdir 全量清偿树）。
 - 冒烟：m3 17/17（tmp/m4-smoke-m3-r2-run1.log，端口 7737 真打+MCP stdio 真握手——T14 协议变更后不回退）+m2 24/24（tmp/m4-smoke-m2-r2-run1.log）；r5 返工复跑双绿留档（tmp/m4-r5-smoke-m3-run1.log 17/17+tmp/m4-r5-smoke-m2-run1.log 24/24）。
 - 变异抽查 ×2（三连读数绿/红/绿）：
   - 心跳 lost 置位恒假（goals.py:262 `if False and store is None`）：test_lease_race 6 passed（baseline）→1 failed 恰好 test_heartbeat_store_init_failure_sets_lost_and_writes_audit（red）→6 passed（restored）——tmp/mutation-m4-t16-hblost-{baseline,red,restored}.log。
@@ -86,7 +86,7 @@
 | AC-M4-4 | 审计行补齐 | TASK-4 提交 24486b8；goal_delete/eval_freeze 读回断言用例 | ✅ |
 | AC-M4-5 | wrapup 容错 | TASK-5 提交 c7ed621；drill-4（exit 2+台账 crash 行+无裸 traceback+goal 不误关） | ✅ |
 | AC-M4-6 | traversal 批 | TASK-6 提交 05106c3；read_ledger 读侧守卫+五点位 slug 校验+零残留+compare 变体名拒穿越；新测试 4 条 | ✅ |
-| AC-M4-7 | 口径批 | TASK-7 提交 218db0b；UUIDv7×2/fsync+iter 单调/interrupt 配对/message_start input_tokens；tests os.chdir 全量改 monkeypatch.chdir——r4 版仅 test_m2_drills 单文件转换，机器初审 FAIL；r5 返工全量清偿：6 文件 48 处 os.chdir→monkeypatch.chdir（test_cli 24/test_resume 8/test_dashboard 6/test_cli_m2 4/test_lease_race 4/test_doctor 2，口径同 test_m2_drills 先例=helper 加 monkeypatch 参数+用例内裸 chdir 对改 monkeypatch.chdir 自动还原），grep tests/ 归零读数 tmp/m4-r5-grep-chdir-zero.log，返工后门禁+冒烟复跑双绿（tmp/m4-r5-gate-run1.log/smoke-m3/smoke-m2） | ✅ |
+| AC-M4-7 | 口径批 | TASK-7 提交 218db0b；UUIDv7×2/fsync+iter 单调/interrupt 配对/message_start input_tokens；tests os.chdir 全量改 monkeypatch.chdir——r4 版仅 test_m2_drills 单文件转换，机器初审 FAIL；r5 返工全量清偿：6 文件 48 处 os.chdir→monkeypatch.chdir（test_cli 24/test_resume 8/test_dashboard 6/test_cli_m2 4/test_lease_race 4/test_doctor 2，口径同 test_m2_drills 先例=helper 加 monkeypatch 参数+用例内裸 chdir 对改 monkeypatch.chdir 自动还原），grep tests/ 归零读数 tmp/m4-r5-grep-chdir-zero.log，返工后门禁+冒烟复跑双绿（tmp/m4-r5-gate-run2.log/smoke-m3/smoke-m2） | ✅ |
 | AC-M4-8 | F1.7 接线 | TASK-8 提交 1443668；压缩触发+占位行+首尾保留测试 ×4；CONTEXT_COMPACTED 第 14 事件 | ✅ |
 | AC-M4-9 | mloop.toml 消费方 | TASK-9 提交 7e436e5；load_run_defaults 五键三层覆盖+goal new 种子+熔断/超时注入；新测试 6 条 | ✅ |
 | AC-M4-10 | report_only 收尾边 | TASK-10 提交 2178a42；`mloop goal done` lifecycle 同构+draft 拒绝+budget warn 路径闭环测试 ×2 | ✅ |
