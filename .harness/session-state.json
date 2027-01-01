@@ -1,56 +1,61 @@
 {
-  "task": "行3 M2 控制面+资产（AC-M2-1..10）——r1 机器重验轮（run autopilot-20270101-151506 第 1 轮 rework，零代码改动）",
-  "current_phase": "行 3 机器重验完成（2027-01-01）：runner 冒烟 s001=台账族第 9 次单发（菜单 A 排除落地后 3 分钟首复发，56s 窗耗尽）→聚焦复跑绿 4.13s→门禁两连绿 321 passed×2（tmp/gate-151506-r1-run1/2.log）+冒烟 24/24（tmp/m2-smoke-151506-r1-console-r1.log）——按 rw7 菜单 A 落地协议「重跑门禁×2+冒烟 24/24 即收口」收口；行 3 保持 ⏳ 待人追认（验收包 #8⑮）",
+  "task": "行4 M3 看板+宿主（AC-M3-1..5）——复验收口轮（run autopilot-20270101-173546 第 1 轮 start，修复后树零改动复验+文档链补齐）",
+  "current_phase": "行 4 收口完成（2027-01-01）：承接 run 151506 r3-r6 半成品（评审 F-1..F-7 修复已随 dee23a8 入库）——门禁两连绿 370 passed×2+ruff+mypy（tmp/gate-173546-r1-run1/2.log）+冒烟 m3 17/17+m2 回归 24/24（tmp/m3-smoke-173546-console-r1.log、tmp/m2-smoke-173546-console-r1.log）+mutation 三连 F-2 下界（tmp/mutation-173546-taillow-*）+凭证双 GREEN verify --require exit 0；文档链补齐=phase_04_review.md（评审正式记录+处置表）+phase_04_package.md（验收包 9+1 项）+笔记 §9 复验节+AC 表证据更新；大纲行 4 ⏳（SHA=2d5aa8a），待机器初审+人追认",
   "last_updated": "2027-01-01",
   "next_3_steps": [
-    "人追认 r1 机器重验收口（验收包 #8⑮：单发抖动定性+菜单 A 落地协议收口+升级判据第 3 版）",
-    "追认后翻 ✅（ratify），随后行 4 M3 看板+宿主",
-    "若后续再挂同签名：直接升环境隔离评估（运维面需人授权，台账第 5 行判据第 3 版），不重复排查；流程面是否容忍单发属人裁定（rw7 菜单 B 型）"
+    "机器初审行 4（runner 验证轮黑盒，verdict 落 docs/phases/phase_04_verdict.md；首列用裸 AC-M3-1..AC-M3-5 防 D-14 同族解析伪影）",
+    "人追认行 4（验收包 #8 七件裁定：①宿主会话腿执行[AC-M3-2/4 收尾，integrations/*/README.md 步骤]②AC 复核自验③评审处置追认④盲区②看板 JS 浏览器门是否需要[形态升级=规格层]⑤F5.4 worktree 记债⑥F-15 再延确认⑦冒烟夹具断言口径）",
+    "行 3 机器初审 PASS 仍待人追认（[W]）——追认后翻 ✅；两行互不阻塞"
   ],
   "blocked_on": null,
   "gate_retry": {
-    "count": 6,
-    "last_reason": "run 151506 runner 冒烟 s001 FAIL=台账族第 9 次 CANTOPEN（56s 重试窗耗尽；菜单 A 排除落地后首复发=排除不足以根除）——按台账协议单发处置：聚焦绿+门禁两连绿+冒烟绿后收口，零代码改动（.harness/flaky-ledger.md 第 5 行登记）"
+    "count": 0,
+    "last_reason": "本 run 门禁/冒烟全程一次绿，无重试（AV 台账族未复发；判据第 3 版继续在册：再挂同签名→环境隔离评估，运维面需人授权）"
   },
   "validation": {
     "last_commands": [
-      "python -m pytest tests/test_resume.py::test_f01_resume_redoes_partial_iteration_on_fresh_reps -q（tmp/gate-151506-r1-focus-run1.log：1 passed 4.13s=单发抖动定性）",
-      "python scripts/gate.py ×2（tmp/gate-151506-r1-run1/2.log：321 passed+ruff+mypy 三件套 exit 0×2=收口两连绿）",
-      "python scripts/m2_smoke.py（tmp/m2-smoke-151506-r1-console-r1.log：24/24 exit 0）",
-      "环境只读取证：Get-MpComputerStatus（tmp/env-defender-151506-r1.log：实时防护 ON，排除值非管理员不可读=rw7 同型）",
-      "收口机器门：discipline_gate 81 测试文件零违规（tmp/discipline-gate-151506-r1.log）+doc_drift exit 1=library 形态误配单项（已声明缓办，tmp/doc-drift-151506-r1.log）"
+      "python -m pytest tests/test_mcp.py tests/test_dashboard.py tests/test_calibration.py tests/test_m3_wiring.py tests/test_integrations.py -q（49 passed sanity）",
+      "python scripts/gate.py ×2（tmp/gate-173546-r1-run1/2.log：370 passed+ruff+mypy exit 0×2=两连绿）",
+      "python -I scripts/m3_smoke.py（tmp/m3-smoke-173546-console-r1.log：17/17 exit 0，7737 验后释放）",
+      "python -I scripts/m2_smoke.py（tmp/m2-smoke-173546-console-r1.log：24/24 exit 0）",
+      "mutation 三连（tmp/mutation-173546-taillow-{baseline,red,restored}.log：绿/红/绿，变异点=projection.py ledger_tail 下界守卫，还原后 git diff 空）",
+      "收口机器门：discipline_gate 93 测试文件零违规（tmp/discipline-gate-173546-r1.log）+doc_drift exit 1=布局误配单项（已声明缓办，tmp/doc-drift-173546-r1.log）+gate_evidence verify --require ×2 exit 0"
     ],
-    "last_result": "closed（r1 轮收口：门禁两连绿 321×2+冒烟 24/24，零代码改动，机器重验达成）",
+    "last_result": "closed（行 4 收口写 ⏳：修复后树复验全绿+文档链补齐+大纲回写，SHA=2d5aa8a）",
     "unverified": [
       {
-        "item": "G3「干净环境」非严格（venv system-site-packages+roaming 旧装，import 来源已钉死）——声明性残余，验收包 #6①",
-        "due_by": "2027-01-31"
-      },
-      {
-        "item": "G2「8h」压缩时钟等价版（必停/熔断/≤5s 语义不缩放）——声明性残余，验收包 #6②",
-        "due_by": "2027-01-31"
-      },
-      {
-        "item": "resume 接管门 PID 复用误判窗（TTL 600s 界定）——声明性残余，验收包 #6③",
-        "due_by": "2027-01-31"
-      },
-      {
-        "item": "compare 读侧不复查绕过 Store API 直改 DB 的 trial 行——声明性残余，验收包 #6⑤",
-        "due_by": "2027-01-31"
-      },
-      {
-        "item": "AV 抖动族残余：rw6 口径（持锁时长由用户环境决定、~56s 窗外极端风暴理论可触发、字段机制 Win32 层未钉死）延续；r1 更新=菜单 A 排除落地后 3 分钟即复发（第 9 次）——排除不足以根除；升级判据第 3 版=再挂同签名（不论窗内外）→环境隔离评估（运维面需人授权），due_by=待人追认（验收包 #6⑧+#8⑮）",
+        "item": "AC-M3-2/4 宿主会话腿（真宿主内装插件+/mloop 入口/Codex 会话三工具冒烟）——需用户级宿主配置+交互会话执行，超无人值守授权；自验路径=integrations/*/README.md（验收包 #8①）",
         "due_by": "待人追认"
       },
       {
-        "item": "CI g3-timing windows-latest 绿读数未归档（D-13 下仅回归参考）——验收包 #6⑦",
+        "item": "看板页面 JS 视觉行为无浏览器级断言（library 形态披露；若需浏览器门=形态升级+新页面类型，规格层裁定）——验收包 #8④",
+        "due_by": "待人追认"
+      },
+      {
+        "item": "F5.4 worktree 隔离记债（无 AC 承载=设计决策待人）+F-15 init 四问再延（D-16）——验收包 #8⑤⑥",
+        "due_by": "待人追认"
+      },
+      {
+        "item": "test_dashboard.py:105-107 源码文本存在性断言（评审纪律 #5 边缘命中，缓解在位）——低优先债，改行为断言待后续轮",
         "due_by": "2027-01-31"
       },
       {
-        "item": "状态层缺 current-task.md（仓库根不在本 run 授权 write_paths 内，未建；session-state.json 已建）——需交互会话/授权扩围后补建",
+        "item": "cli.py ~1424 行体量（评审反模式 #7 边缘观察；板本体/投影已独立成模块）——后续拆分评估",
+        "due_by": "2027-01-31"
+      },
+      {
+        "item": "AV 抖动族判据第 3 版：再挂同签名→环境隔离评估（运维面需人授权，台账第 5 行）——本 run 未复发",
+        "due_by": "持续有效"
+      },
+      {
+        "item": "doc_drift exit 1=FastAPI 布局误配单项（library 仓无 backend/app 布局，声明缓办，先例同行 3）",
+        "due_by": "2027-01-31"
+      },
+      {
+        "item": "状态层缺 current-task.md（仓库根不在授权 write_paths，未建；session-state.json 已更新）——需交互会话/授权扩围后补建",
         "due_by": "2027-01-08"
       }
     ]
   },
-  "notes": "返工链：rw5 重试扩窗→rw6 结构性降扰动→rw7 判据触发 blocked_on→人裁定菜单 A（排除落地+行为学两连绿）→r1 机器重验轮（本 run）：s001 同族第 9 次单发（排除后首复发）→聚焦绿+门禁两连绿+冒烟绿收口，零代码改动。「排除=根除」假设被 r1 读数证伪——排除降概率不根除，判据第 3 版在册。current-task.md=仓库根级文件超出本 run 授权 write_paths，未越权创建，缺口在 unverified 末条跟踪。"
+  "notes": "执行链：run 151506 r3 开工→r4 步 3-8→r5 独立评审（12 发现三态，tmp/m3-r5-review-findings.md）→r6 修复 F-1..F-7+单跑门禁 370+单跑冒烟后超时→交互会话代为落盘（dee23a8，含修复与全部 tmp 证据）→本 run（173546 r1 start）承接：确认修复在树→零改动复验（两连绿+冒烟×2+mutation 三连）→补齐 phase_04_review.md/验收包/笔记 §9→大纲行 4 ⏳。F-1（MCP stdio UTF-8，高）修复=serve() 入口 _force_utf8_stdio+emoji 往返测试；F-2（ledger_tail n≤0 全量）修复=下界显式化+mutation 三连复验。宿主会话腿（AC-M3-2/4）按大纲行 4 备注规则留人，非本 run blocked_on（不阻塞行收口，AC 表已标 ⏳ 腿状态）。"
 }
