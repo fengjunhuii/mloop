@@ -51,6 +51,40 @@ def test_b1_timeout_kills_process_records_runtime_failure(tmp_path) -> None:
     assert elapsed < 10.0
 
 
+def test_b1_judge_runs_with_bytecode_disabled_and_workspace_stays_clean(tmp_path) -> None:
+    # judge-run imports must not drop fresh __pycache__ into the scored
+    # workspace: on Windows an AV scanner holding those just-written files
+    # makes scratch cleanup rmtree fail with WinError 145 (delete-pending)
+    probing_judge = (
+        "import importlib.util, json, os, sys\n"
+        "from pathlib import Path\n"
+        "\n"
+        "\n"
+        "def main() -> int:\n"
+        "    argv = sys.argv[1:]\n"
+        "    workspace = Path(argv[argv.index('--workspace') + 1])\n"
+        "    task = json.loads(Path(argv[argv.index('--task') + 1]).read_text(encoding='utf-8'))\n"
+        "    target = workspace / task.get('module', 'calculator.py')\n"
+        "    spec = importlib.util.spec_from_file_location('solution', str(target))\n"
+        "    mod = importlib.util.module_from_spec(spec)\n"
+        "    spec.loader.exec_module(mod)\n"
+        "    ok = os.environ.get('PYTHONDONTWRITEBYTECODE') == '1'\n"
+        "    print(json.dumps({'score': 1.0 if ok else 0.0}))\n"
+        "    return 0\n"
+        "\n"
+        "if __name__ == '__main__':\n"
+        "    raise SystemExit(main())\n"
+    )
+    eval_root = make_eval_dir(tmp_path, judge=probing_judge)
+    eval_obj = load_eval(eval_root)
+    tasks = load_tasks(eval_root)
+    workspace = make_workspace(tmp_path)
+    runner = EvalRunner(eval_obj, eval_root, workspace=workspace)
+    result = runner.run_tasks(tasks, variant="candidate")
+    assert all(r.outcome == TrialOutcome.SCORED and r.score == 1.0 for r in result.results)
+    assert not (workspace / "__pycache__").exists()
+
+
 def test_b1_judge_crash_maps_to_evaluator_error(tmp_path) -> None:
     crashing_judge = 'import sys\nprint("boom", file=sys.stderr)\nraise SystemExit(3)\n'
     eval_root = make_eval_dir(tmp_path, judge=crashing_judge)

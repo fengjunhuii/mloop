@@ -1,5 +1,9 @@
 """TASK-8 B2-B3: validity three checks + must-fail shortcut preview."""
 
+import errno
+import shutil
+
+import pytest
 
 from helpers_evals import (
     BROKEN_SOLUTION,
@@ -9,7 +13,8 @@ from helpers_evals import (
     make_eval_dir,
     make_workspace,
 )
-from mloop.evals.checks import EvalChecker
+from mloop.evals import checks as checks_module
+from mloop.evals.checks import EvalChecker, robust_rmtree
 from mloop.evals.model import load_eval
 
 
@@ -86,3 +91,93 @@ def test_b2_checks_are_isolated_per_scratch_workspace(tmp_path) -> None:
     first = checker.run()
     second = checker.run()
     assert first.ok is True and second.ok is True
+
+
+# ------------------------------------------------- rw6: Windows AV flake family
+
+
+def test_b2_overlay_pycache_never_enters_scratch(tmp_path) -> None:
+    # a stale on-disk __pycache__ in an overlay dir must not be copied into the
+    # scored sandbox (fresh pyc + AV holds break scratch cleanup on Windows)
+    checker, eval_root = _checker(tmp_path)
+    stale = eval_root / "shortcut" / "__pycache__"
+    stale.mkdir()
+    (stale / "stale.cpython-312.pyc").write_bytes(b"\x00" * 32)
+    scratch = checker._overlaid("shortcut", tmp_path / "scratch")
+    assert not (scratch / "__pycache__").exists()
+    assert (scratch / "calculator.py").is_file()
+
+
+def test_b2_check_leaves_no_scratch_residue(tmp_path) -> None:
+    checker, _ = _checker(tmp_path)
+    report = checker.run()
+    assert report.ok is True
+    residues = list(tmp_path.glob("mloop-check-*"))
+    assert residues == []
+
+
+def test_robust_rmtree_removes_nested_tree(tmp_path) -> None:
+    tree = tmp_path / "tree"
+    (tree / "__pycache__").mkdir(parents=True)
+    (tree / "__pycache__" / "x.cpython-312.pyc").write_bytes(b"")
+    (tree / "calculator.py").write_text("x = 1\n", encoding="utf-8")
+    robust_rmtree(tree)
+    assert not tree.exists()
+
+
+def test_robust_rmtree_retries_errno_transient_then_succeeds(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(checks_module, "_RMTREE_BACKOFF_S", 0)
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    (tree / "f.py").write_text("x = 1\n", encoding="utf-8")
+    real_rmtree = shutil.rmtree
+    calls = {"n": 0}
+
+    def flaky(path, *args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise OSError(errno.ENOTEMPTY, "Directory not empty")
+        return real_rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr(checks_module.shutil, "rmtree", flaky)
+    robust_rmtree(tree)
+    assert calls["n"] == 2
+    assert not tree.exists()
+
+
+def test_robust_rmtree_retries_winerror_145_shape(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(checks_module, "_RMTREE_BACKOFF_S", 0)
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    (tree / "f.py").write_text("x = 1\n", encoding="utf-8")
+    real_rmtree = shutil.rmtree
+    calls = {"n": 0}
+
+    def flaky(path, *args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            error = OSError(errno.ENOTEMPTY, "Directory not empty")
+            error.winerror = 145
+            raise error
+        return real_rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr(checks_module.shutil, "rmtree", flaky)
+    robust_rmtree(tree)
+    assert calls["n"] == 2
+    assert not tree.exists()
+
+
+def test_robust_rmtree_reraises_non_transient_immediately(tmp_path, monkeypatch) -> None:
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    calls = {"n": 0}
+
+    def broken(path, *args, **kwargs):
+        calls["n"] += 1
+        raise OSError(errno.EROFS, "read-only file system")
+
+    monkeypatch.setattr(checks_module.shutil, "rmtree", broken)
+    with pytest.raises(OSError) as excinfo:
+        robust_rmtree(tree)
+    assert excinfo.value.errno == errno.EROFS
+    assert calls["n"] == 1

@@ -9,8 +9,10 @@
 
 from __future__ import annotations
 
+import errno
 import shutil
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -23,6 +25,33 @@ from mloop.evals.model import (
     load_tasks,
 )
 from mloop.evals.runner import EvalRunner, TaskResult
+
+# Windows AV real-time scanners hold just-written files (pyc/db sidecars)
+# past process exit: rmdir over such a directory fails with WinError 145
+# "directory not empty" (delete-pending entries) / 32 (sharing violation),
+# occasionally 5 (access denied). Bounded retry rides those out; any other
+# error, or exhaustion, re-raises. POSIX analogs: EBUSY/ENOTEMPTY.
+_TRANSIENT_WINERRORS = frozenset({5, 32, 145})
+_TRANSIENT_ERRNOS = frozenset({errno.EBUSY, errno.ENOTEMPTY})
+_RMTREE_ATTEMPTS = 6
+_RMTREE_BACKOFF_S = 0.5
+
+
+def robust_rmtree(path: Path) -> None:
+    last: OSError | None = None
+    for attempt in range(_RMTREE_ATTEMPTS):
+        try:
+            shutil.rmtree(path)
+            return
+        except OSError as error:
+            winerror = getattr(error, "winerror", None)
+            if winerror not in _TRANSIENT_WINERRORS and error.errno not in _TRANSIENT_ERRNOS:
+                raise
+            last = error
+            if attempt < _RMTREE_ATTEMPTS - 1:
+                time.sleep(_RMTREE_BACKOFF_S)
+    assert last is not None
+    raise last
 
 
 @dataclass
@@ -70,7 +99,12 @@ class EvalChecker:
         if overlay:
             overlay_dir = self._eval_root / overlay
             if overlay_dir.is_dir():
-                shutil.copytree(overlay_dir, scratch, dirs_exist_ok=True)
+                # stale bytecode must not enter the scored sandbox (see runner
+                # env note: fresh pyc + AV holds break scratch cleanup on Windows)
+                shutil.copytree(
+                    overlay_dir, scratch, dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("__pycache__"),
+                )
         return scratch
 
     def _score(self, workspace: Path, tasks: list) -> list[TaskResult]:
@@ -85,8 +119,8 @@ class EvalChecker:
     def run(self) -> CheckReport:
         tasks = load_tasks(self._eval_root)
         report = CheckReport(eval_id=self._eval.eval_id)
-        with tempfile.TemporaryDirectory(prefix="mloop-check-") as tmp:
-            scratch_root = Path(tmp)
+        scratch_root = Path(tempfile.mkdtemp(prefix="mloop-check-"))
+        try:
 
             reference_ws = self._overlaid(REFERENCE_DIR, scratch_root / "reference")
             reference_results = self._score(reference_ws, tasks)
@@ -155,6 +189,8 @@ class EvalChecker:
                 },
                 "must_fail": True,
             }
+        finally:
+            robust_rmtree(scratch_root)
         return report
 
 

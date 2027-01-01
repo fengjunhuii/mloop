@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import time
@@ -93,6 +94,11 @@ class EvalRunner:
 
     def _run_one(self, task_file: Path, task_id: str) -> TaskResult:
         started = time.monotonic()
+        # Bytecode off in the judge sandbox: judge-run imports otherwise drop
+        # fresh __pycache__ files into the scored workspace, and on Windows an
+        # AV scanner holding those just-written files makes scratch cleanup
+        # rmtree fail with WinError 145 (delete-pending race).
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
         try:
             completed = subprocess.run(
                 self._judge_argv(task_file),
@@ -101,6 +107,7 @@ class EvalRunner:
                 timeout=self._timeout,
                 check=False,
                 cwd=str(self._eval_root),
+                env=env,
             )
         except subprocess.TimeoutExpired:
             return TaskResult(

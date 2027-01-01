@@ -189,7 +189,13 @@ def _copy_eval_content(source: Path, eval_root: Path) -> int:
     for overlay in ("reference", "start", "shortcut"):
         overlay_src = source / overlay
         if overlay_src.is_dir():
-            shutil.copytree(overlay_src, eval_root / overlay, dirs_exist_ok=True)
+            # stale __pycache__ must not enter eval_root: freeze() digests the
+            # whole tree (rglob), so machine-local bytecode would make freeze
+            # digests non-reproducible, and scored scratch copies inherit it
+            shutil.copytree(
+                overlay_src, eval_root / overlay, dirs_exist_ok=True,
+                ignore=shutil.ignore_patterns("__pycache__"),
+            )
     return copied
 
 
@@ -213,28 +219,32 @@ def cmd_eval_check(args: argparse.Namespace) -> tuple[dict, int]:
     mloop_dir = find_mloop_dir()
     eval_root = mloop_dir / "evals" / args.eval_id
     eval_obj = _declared_eval(eval_root)
-    store = Store(mloop_dir / "mloop.db")
     try:
-        try:
-            require_usable(eval_obj, eval_root)  # frozen+changed -> invalid (X5)
-        except EvalStateError as error:
-            return {"eval_id": eval_obj.eval_id, "validity": eval_obj.validity, "error": str(error), "checks": []}, EXIT_FINDINGS
-        checker = EvalChecker(eval_obj, eval_root, base_workspace=Path.cwd())
-        report = checker.run()
-        if report.ok:
-            # GAP-1 (M2 first fix): a frozen eval has no frozen->valid edge in
-            # the spec 4.2 state machine - a clean check keeps it frozen, so
-            # the tamper digest stays armed for later X5 detection.
-            if eval_obj.validity == "draft":
-                eval_obj.validity = "valid"
-                eval_obj.save(eval_root)
-                store.upsert_eval(eval_obj.eval_id, eval_obj.signal_type, eval_obj.task_count, validity="valid")
-            payload = {"eval_id": eval_obj.eval_id, "validity": eval_obj.validity, "checks": [r.__dict__ for r in report.results], "preview": report.preview}
-            return payload, EXIT_OK
+        require_usable(eval_obj, eval_root)  # frozen+changed -> invalid (X5)
+    except EvalStateError as error:
+        return {"eval_id": eval_obj.eval_id, "validity": eval_obj.validity, "error": str(error), "checks": []}, EXIT_FINDINGS
+    checker = EvalChecker(eval_obj, eval_root, base_workspace=Path.cwd())
+    report = checker.run()
+    if not report.ok:
         payload = {"eval_id": eval_obj.eval_id, "validity": eval_obj.validity, "checks": [r.__dict__ for r in report.results], "preview": report.preview}
         return payload, EXIT_FINDINGS
-    finally:
-        store.close()
+    # GAP-1 (M2 first fix): a frozen eval has no frozen->valid edge in
+    # the spec 4.2 state machine - a clean check keeps it frozen, so
+    # the tamper digest stays armed for later X5 detection.
+    if eval_obj.validity == "draft":
+        eval_obj.validity = "valid"
+        eval_obj.save(eval_root)
+        # Store opened only at the write instant: holding the db open across
+        # the judge subprocess storm leaves freshly written db/sidecar files
+        # in an AV scan queue on Windows, and the next Store open then fails
+        # with CANTOPEN past any sane retry window (flaky-ledger family 6).
+        store = Store(mloop_dir / "mloop.db")
+        try:
+            store.upsert_eval(eval_obj.eval_id, eval_obj.signal_type, eval_obj.task_count, validity="valid")
+        finally:
+            store.close()
+    payload = {"eval_id": eval_obj.eval_id, "validity": eval_obj.validity, "checks": [r.__dict__ for r in report.results], "preview": report.preview}
+    return payload, EXIT_OK
 
 
 def cmd_eval_freeze(args: argparse.Namespace) -> tuple[dict, int]:
