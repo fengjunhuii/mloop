@@ -1,23 +1,23 @@
 {
- "task": "行5 M4 硬化与闭环清偿（AC-M4-1..15）——收口完成待追认（run autopilot-20270102-001718 r2 continue，2027-01-02）",
- "current_phase": "行 5 收口（2027-01-02）：TASK-1..16 全完成（每 TASK 一提交，链 f558233..768f21c+收口 8355f81+ROADMAP 77b7810）；收口双门禁同轮同树 407×2（tmp/gate-m4-t16-final-r2-run1/3.log）+冒烟 m3 17/17+m2 24/24+mutation 双三连（hblost/normcase 绿红绿）+付费真冒烟 13 tokens（tmp/m4-live-smoke-r1.log，attempt1 401 如实留档）；AC-M4 对账 15/15=phase_05_notes.md §9；验收包 #8 裁定 8 件留人；行 5 ⏳ 维持不翻 ✅",
+ "task": "行5 M4 硬化与闭环清偿（AC-M4-1..15）——返工清偿完成待追认（run autopilot-20270102-001718 r5 rework，2027-01-02）",
+ "current_phase": "行 5 r5 返工（2027-01-02）：机器初审 verdict FAIL 唯一项=AC-M4-7 第5子项「tests os.chdir 全量改 monkeypatch.chdir」（r4 版仅 test_m2_drills 单文件，6 文件 48 处存量；verdict=docs/phases/phase_05_verdict.md 已入库）→本轮全量清偿：6 文件转换（test_cli 24/test_resume 8/test_dashboard 6/test_cli_m2 4/test_lease_race 4/test_doctor 2，口径同 test_m2_drills 先例=helper 加 monkeypatch 参数+用例内裸 chdir 对改 monkeypatch.chdir）+grep tests/ 归零（tmp/m4-r5-grep-chdir-zero.log）+门禁 run2 全绿 407 passed+ruff+mypy exit 0（tmp/m4-r5-gate-run2.log；run1 漏一处 _run(argv) 调用点 TypeError 如实留档）+冒烟复跑 m3 17/17+m2 24/24（tmp/m4-r5-smoke-*-run1.log）+笔记 §6/§7（踩坑 7 条）/§9 对账行修正+验收包覆盖（r5 补录）+提交 59a9890；行 5 ⏳ 维持不翻 ✅",
  "last_updated": "2027-01-02",
  "next_3_steps": [
-  "人追认行 5（验收包 docs/phases/phase_05_package.md #8①-⑧：AC 复核自验/付费冒烟追认/mutation 复核/开关门追认/协议协商集裁定/新增面独立评审裁定/judge 政策追认/行收口追认）",
+  "人追认行 5（验收包 docs/phases/phase_05_package.md #8①-⑧：AC 复核自验[含 grep os.chdir 归零]/返工清偿追认[monkeypatch 注入口径 vs B5 收窄减项]/付费冒烟追认/mutation 复核/开关门追认/协议协商集+新增面评审裁定/judge 政策追认/行收口追认）",
   "追认后行 5 翻 ✅；judge 沙箱层列后续里程碑（docs/judge-adopt-policy.md 六分项=设计输入）",
   "M0-M4 全部 15 里程碑行实现完毕；ROADMAP 后续行（如有）按序推进"
  ],
  "blocked_on": null,
  "gate_retry": {
   "count": 0,
-  "last_reason": "本阶段门禁/冒烟全程零环境抖动（AV 台账族判据第 3 版继续有效，未触发）"
+  "last_reason": "r5 返工门禁 run1 1 failed=转换漏调用点（确定性 TypeError，非环境抖动）→修复后 run2 全绿；AV 台账族判据继续有效（未触发环境性失败）"
  },
  "validation": {
   "last_commands": [
-   "python scripts/gate.py ×2（tmp/gate-m4-t16-final-r2-run1/3.log：各 407 passed+ruff+mypy exit 0）",
-   "python -I scripts/m3_smoke.py（tmp/m4-smoke-m3-r2-run1.log：17/17）+python -I scripts/m2_smoke.py（tmp/m4-smoke-m2-r2-run1.log：24/24）",
-   "MLOOP_LIVE_MODEL=1 python tmp/m4_live_smoke.py（tmp/m4-live-smoke-r1.log：PASS 13 tokens END_TURN reply=OK）"
+   "python scripts/gate.py ×2（tmp/m4-r5-gate-run1.log 1 failed→修复；tmp/m4-r5-gate-run2.log：407 passed+ruff+mypy exit 0）",
+   "python -I scripts/m3_smoke.py（tmp/m4-r5-smoke-m3-run1.log：17/17）+python -I scripts/m2_smoke.py（tmp/m4-r5-smoke-m2-run1.log：24/24）",
+   "grep -rn os.chdir tests/（tmp/m4-r5-grep-chdir-zero.log：零匹配）"
   ]
  },
- "notes": "执行链：run 151506 r3-r6（主体+评审+修复）超时→交互会话落盘（dee23a8）→173546 r1 复验收口（2d5aa8a+d0a8daa）→同 run r2 rework：POST RST 竞态修复（c97745f+c28ae9a）→run 194238 validate 轮机器初审 a1=FAIL（AC-M3-2/4 宿主腿 BLOCKED 零留档；AC-1/3/5 PASS、范围漂移零、红线零）→194238 r2 rework（本轮）：返工清单 2 条均「由人执行宿主腿并归档」——装真插件=改用户级宿主配置超 write_paths 与无人值守授权→零代码改动、门禁冒烟零重跑（树 c28ae9a=verdict 基准，verdict 内验证实跑全绿，r2 读数仍为现行有效凭证）→笔记 §11+验收包头注+大纲行 4 备注+verdict 入库（白名单提交）→blocked_on 人执行 #8①。范围纪律：未动 §8 债项/doc_drift 缓办/test_dashboard 文本断言债（均不在返工清单内）。宿主腿（AC-M3-2/4）自 r1 起按大纲行 4 备注规则留人（验收包 #8①）。"
+ "notes": "执行链：run 223358 r1（TASK-1..10）→run 001718 r1 超时截断于 T11 门禁→同 run r2 续做 T11..T16 全收口（8355f81）→机器初审 verdict FAIL（唯一项 AC-M4-7 第5子项，其余 14 AC+随行项 PASS）→同 run r5 rework（本轮，2027-01-02）：返工清单 2 条（①os.chdir 全量清零 ②笔记 §9 对账行修正）均完成，返工只做清单点名改动未扩范围；r4 归档证据（双门禁 407×2/mutation 双三连/付费冒烟 13 tokens）被 verdict 独立复跑采信，继续有效。范围纪律：spec 零改写、无新增依赖、src/ 零改动（纯 tests/ 机械清偿）。"
 }
