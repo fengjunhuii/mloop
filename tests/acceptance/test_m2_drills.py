@@ -9,7 +9,6 @@ mechanisms, compressed wall clock (the scaling is declared in the drill log).
 scripts/g2_drill.py is the standalone evidence runner for this file's logic.
 """
 
-import os
 import sys
 import threading
 import time
@@ -27,66 +26,54 @@ from mloop.errors import ModelCallError
 from mloop.storage import Store
 
 
-def _run_in(cwd: Path, argv: list[str], expect: int | None = None):
-    previous = os.getcwd()
-    os.chdir(cwd)
-    try:
-        code = cli.main(argv)
-    finally:
-        os.chdir(previous)
+def _run_in(cwd: Path, argv: list[str], monkeypatch, expect: int | None = None):
+    monkeypatch.chdir(cwd)
+    code = cli.main(argv)
     if expect is not None:
         assert code == expect
     return code
 
 
-def _prepare(tmp_path: Path, budget_rounds: int) -> tuple[Path, str]:
+def _prepare(tmp_path: Path, budget_rounds: int, monkeypatch) -> tuple[Path, str]:
     workspace = tmp_path / "repo"
     workspace.mkdir()
     (workspace / "calculator.py").write_text("def add(a, b):\n    raise NotImplementedError\n", encoding="utf-8")
     source = make_eval_dir(tmp_path / "evalsrc")
-    _run_in(workspace, ["init"], 0)
-    _run_in(workspace, ["eval", "new", "demo-fix", "--tasks-dir", str(source)], 0)
-    _run_in(workspace, ["eval", "check", "demo-fix"], 0)
-    _run_in(workspace, ["eval", "freeze", "demo-fix", "--yes"], 0)
+    _run_in(workspace, ["init"], monkeypatch, 0)
+    _run_in(workspace, ["eval", "new", "demo-fix", "--tasks-dir", str(source)], monkeypatch, 0)
+    _run_in(workspace, ["eval", "check", "demo-fix"], monkeypatch, 0)
+    _run_in(workspace, ["eval", "freeze", "demo-fix", "--yes"], monkeypatch, 0)
     _run_in(workspace, ["goal", "new", "--title", "drill", "--eval", "demo-fix",
-                        "--budget-rounds", str(budget_rounds)], 0)
-    return workspace, _last_goal(workspace)
+                        "--budget-rounds", str(budget_rounds)], monkeypatch, 0)
+    return workspace, _last_goal(workspace, monkeypatch)
 
 
-def _last_goal(workspace: Path) -> str:
+def _last_goal(workspace: Path, monkeypatch) -> str:
     import contextlib
     import io
     import json
 
-    previous = os.getcwd()
-    os.chdir(workspace)
+    monkeypatch.chdir(workspace)
     buffer = io.StringIO()
-    try:
-        with contextlib.redirect_stdout(buffer):
-            cli.main(["--json", "goal", "list"])
-    finally:
-        os.chdir(previous)
+    with contextlib.redirect_stdout(buffer):
+        cli.main(["--json", "goal", "list"])
     return json.loads(buffer.getvalue())["goals"][-1]["goal_id"]
 
 
 def test_drill_1_budget_exhaustion_must_stop(tmp_path: Path, monkeypatch) -> None:
     """Trigger 1: budget exhausted -> run stops, wrap-up, goal closes out."""
-    workspace, goal_id = _prepare(tmp_path, budget_rounds=2)
+    workspace, goal_id = _prepare(tmp_path, budget_rounds=2, monkeypatch=monkeypatch)
     responses = [text_response(f"iter {i}") for i in range(6)]
     monkeypatch.setattr(cli, "_build_model_client", lambda: FakeModelClient(responses=list(responses)))
     import contextlib
     import io
-
-    previous = os.getcwd()
-    os.chdir(workspace)
-    buffer = io.StringIO()
-    try:
-        with contextlib.redirect_stdout(buffer):
-            exit_code = cli.main(["--json", "run", "--goal", goal_id, "--variant", "candidate", "--patience", "99"])
-    finally:
-        os.chdir(previous)
-    assert exit_code == 0
     import json
+
+    monkeypatch.chdir(workspace)
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        exit_code = cli.main(["--json", "run", "--goal", goal_id, "--variant", "candidate", "--patience", "99"])
+    assert exit_code == 0
 
     payload = json.loads(buffer.getvalue())
     assert payload["outcome"] == "budget_exhausted"
@@ -105,8 +92,8 @@ def test_drill_1_budget_exhaustion_must_stop(tmp_path: Path, monkeypatch) -> Non
 def test_drill_2_termination_dry_and_crash_breaker(tmp_path: Path, monkeypatch) -> None:
     """Trigger 2: dry termination takes effect immediately; crash breaker blocks."""
     # 2a: dry -> zero iterations, no scoring, goal state untouched (F-05)
-    workspace, goal_id = _prepare(tmp_path, budget_rounds=8)
-    _run_in(workspace, ["run", "--goal", goal_id, "--variant", "candidate", "--termination", "dry"], 0)
+    workspace, goal_id = _prepare(tmp_path, budget_rounds=8, monkeypatch=monkeypatch)
+    _run_in(workspace, ["run", "--goal", goal_id, "--variant", "candidate", "--termination", "dry"], monkeypatch, 0)
     store = Store(workspace / ".mloop" / "mloop.db")
     try:
         ledger = store.read_ledger(workspace / ".mloop", goal_id)
@@ -125,8 +112,8 @@ def test_drill_2_termination_dry_and_crash_breaker(tmp_path: Path, monkeypatch) 
 
     monkeypatch.setattr(cli, "_build_model_client", lambda: AlwaysFails())
     for _ in range(2):
-        assert _run_in(workspace, ["run", "--goal", goal_id, "--variant", "candidate", "--resume"]) == 2
-    third = _run_in(workspace, ["run", "--goal", goal_id, "--variant", "candidate", "--resume"])
+        assert _run_in(workspace, ["run", "--goal", goal_id, "--variant", "candidate", "--resume"], monkeypatch) == 2
+    third = _run_in(workspace, ["run", "--goal", goal_id, "--variant", "candidate", "--resume"], monkeypatch)
     assert third == 1
     store = Store(workspace / ".mloop" / "mloop.db")
     try:
@@ -140,63 +127,60 @@ def test_drill_2_termination_dry_and_crash_breaker(tmp_path: Path, monkeypatch) 
 
 def test_drill_3_kill_switch_stops_claiming_within_5s(tmp_path: Path, monkeypatch) -> None:
     """Trigger 3 (AC-M2-10): halt mid-run; no new iteration claim after 5s."""
-    workspace, goal_id = _prepare(tmp_path, budget_rounds=8)
+    workspace, goal_id = _prepare(tmp_path, budget_rounds=8, monkeypatch=monkeypatch)
     responses = [text_response(f"iter {i}") for i in range(40)]
     monkeypatch.setattr(cli, "_build_model_client", lambda: FakeModelClient(responses=list(responses)))
 
-    original_cwd = Path.cwd()
-    os.chdir(workspace)
+    monkeypatch.chdir(workspace)
+
+    def run_goal() -> None:
+        cli.main(["run", "--goal", goal_id, "--variant", "candidate", "--patience", "99"])
+
+    runner = threading.Thread(target=run_goal, daemon=True)
+    runner.start()
+    deadline = time.time() + 60
+    claims = 0
+    while time.time() < deadline:
+        claims = sum(1 for row in read_audit(workspace / ".mloop") if row.get("action") == "iteration_claim")
+        if claims >= 1:
+            break
+        time.sleep(0.05)
+    assert claims >= 1, "runner never claimed an iteration"
+
+    # halt goes through the real CLI entry (F-19): same entry a human uses
+    _run_in(workspace, ["halt"], monkeypatch, 0)
+    halt_rows = [row for row in read_audit(workspace / ".mloop") if row.get("action") == "halt"]
+    assert halt_rows, "halt audit row missing after CLI halt"
+    halt_ts = halt_rows[-1]["ts"]
+
+    runner.join(timeout=120)
+    assert not runner.is_alive(), "runner did not stop after halt"
+
+    rows = read_audit(workspace / ".mloop")
+    stop_rows = [row for row in rows if row.get("action") == "kill_switch_stop"]
+    assert stop_rows, "kill_switch_stop audit row missing"
+    stop_delta = stop_rows[0]["ts"] - halt_ts
+    late_claims = [
+        row for row in rows
+        if row.get("action") == "iteration_claim" and row["ts"] > halt_ts + 5.0
+    ]
+    assert stop_delta <= 5.0, f"stop-claiming latency {stop_delta:.2f}s exceeds 5s"
+    assert not late_claims, f"iterations claimed after the 5s window: {late_claims}"
+    store = Store(workspace / ".mloop" / "mloop.db")
     try:
-        def run_goal() -> None:
-            cli.main(["run", "--goal", goal_id, "--variant", "candidate", "--patience", "99"])
-
-        runner = threading.Thread(target=run_goal, daemon=True)
-        runner.start()
-        deadline = time.time() + 60
-        claims = 0
-        while time.time() < deadline:
-            claims = sum(1 for row in read_audit(workspace / ".mloop") if row.get("action") == "iteration_claim")
-            if claims >= 1:
-                break
-            time.sleep(0.05)
-        assert claims >= 1, "runner never claimed an iteration"
-
-        # halt goes through the real CLI entry (F-19): same entry a human uses
-        _run_in(workspace, ["halt"], 0)
-        halt_rows = [row for row in read_audit(workspace / ".mloop") if row.get("action") == "halt"]
-        assert halt_rows, "halt audit row missing after CLI halt"
-        halt_ts = halt_rows[-1]["ts"]
-
-        runner.join(timeout=120)
-        assert not runner.is_alive(), "runner did not stop after halt"
-
-        rows = read_audit(workspace / ".mloop")
-        stop_rows = [row for row in rows if row.get("action") == "kill_switch_stop"]
-        assert stop_rows, "kill_switch_stop audit row missing"
-        stop_delta = stop_rows[0]["ts"] - halt_ts
-        late_claims = [
-            row for row in rows
-            if row.get("action") == "iteration_claim" and row["ts"] > halt_ts + 5.0
-        ]
-        assert stop_delta <= 5.0, f"stop-claiming latency {stop_delta:.2f}s exceeds 5s"
-        assert not late_claims, f"iterations claimed after the 5s window: {late_claims}"
-        store = Store(workspace / ".mloop" / "mloop.db")
-        try:
-            goal = store.get_goal(goal_id)
-            assert goal is not None
-            assert goal["status"] == "paused"
-            assert goal["pause_reason"] == "kill_switch"
-        finally:
-            store.close()
+        goal = store.get_goal(goal_id)
+        assert goal is not None
+        assert goal["status"] == "paused"
+        assert goal["pause_reason"] == "kill_switch"
     finally:
-        os.chdir(original_cwd)
+        store.close()
 
 
 def test_drill_4_wrapup_model_failure_crash_row_exit_2(tmp_path: Path, monkeypatch) -> None:
     """AC-M4-5: a provider failure in the wrap-up round must follow X1 -
     crash ledger row + exit 2, never a bare traceback (old shape: exit 1,
     no ledger row, raw traceback out of cli.main)."""
-    workspace, goal_id = _prepare(tmp_path, budget_rounds=2)
+    workspace, goal_id = _prepare(tmp_path, budget_rounds=2, monkeypatch=monkeypatch)
 
     class WrapupFails:
         """2 successful calls (one per scored iteration), then the goal
@@ -228,15 +212,11 @@ def test_drill_4_wrapup_model_failure_crash_row_exit_2(tmp_path: Path, monkeypat
 
     client = WrapupFails()
     monkeypatch.setattr(cli, "_build_model_client", lambda: client)
-    previous = os.getcwd()
-    os.chdir(workspace)
+    monkeypatch.chdir(workspace)
     buffer = io.StringIO()
     err_buffer = io.StringIO()
-    try:
-        with contextlib.redirect_stdout(buffer), contextlib.redirect_stderr(err_buffer):
-            exit_code = cli.main(["--json", "run", "--goal", goal_id, "--variant", "candidate", "--patience", "99"])
-    finally:
-        os.chdir(previous)
+    with contextlib.redirect_stdout(buffer), contextlib.redirect_stderr(err_buffer):
+        exit_code = cli.main(["--json", "run", "--goal", goal_id, "--variant", "candidate", "--patience", "99"])
     assert exit_code == 2, "wrap-up provider failure is an environment failure (X1 -> exit 2)"
     assert client.calls == 5, f"wrap-up call must have been attempted (saw {client.calls})"
     assert "Traceback" not in err_buffer.getvalue(), (

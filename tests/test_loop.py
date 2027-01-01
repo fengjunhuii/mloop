@@ -366,3 +366,32 @@ def test_b7_loop_waiting_event_only_on_real_hitl() -> None:
     loop = AgentLoop(model=fake, dispatcher=_registry().dispatcher(), sink=sink)
     loop.run([Message.user("go")])
     assert any(e["event"] == LOOP_WAITING for e in sink.events)
+
+
+def test_b5_interrupt_mid_batch_pairs_pending_tool_result() -> None:
+    """AC-M4-7 B3: an interrupt inside the per-call loop resolves the pending
+    tool_use with an 'interrupted' tool_result (same id) instead of leaving
+    the assistant message wire-invalid."""
+    two_calls = LLMResponse(
+        parts=(
+            ToolCallPart(id="cA", name="echo", arguments={"value": 1}),
+            ToolCallPart(id="cB", name="echo", arguments={"value": 2}),
+        ),
+        stop_reason=StopReason.TOOL_USE,
+        usage=TokenUsage(input_tokens=4, output_tokens=2),
+    )
+    fake = FakeModelClient(responses=[two_calls])
+    checks = {"n": 0}
+
+    def interrupt() -> bool:
+        checks["n"] += 1
+        return checks["n"] >= 3  # top-of-loop False, before cA False, before cB True
+
+    loop = AgentLoop(model=fake, dispatcher=_registry().dispatcher(), interrupt_check=interrupt)
+    result = loop.run([Message.user("go")])
+    assert result.outcome == LoopOutcome.INTERRUPTED
+    executed = [e for e in result.tool_events if e.envelope.get("error_type") != "interrupted"]
+    synthetic = [e for e in result.tool_events if e.envelope.get("error_type") == "interrupted"]
+    assert [e.call_id for e in executed] == ["cA"], "cA dispatched before the interrupt hit"
+    assert [e.call_id for e in synthetic] == ["cB"]
+    assert synthetic[0].envelope == {"ok": False, "error": "interrupted", "error_type": "interrupted"}

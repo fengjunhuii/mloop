@@ -9,6 +9,7 @@ validator before they may touch disk.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import time
 from collections.abc import Iterator
@@ -628,11 +629,21 @@ class Store:
         assert_no_path_traversal(goal_id)
         if "/" in goal_id or "\\" in goal_id or goal_id in {".", ".."}:
             raise GuardViolation(f"goal_id must be a single safe path segment: {goal_id!r}")
+        existing = self.read_ledger(mloop_dir, goal_id)
+        # spec 5.2: ledger iter is INT monotonic per goal - a duplicate or
+        # backward iter would silently fork the iteration history (AC-M4-7)
+        if existing and row["iter"] <= max(r["iter"] for r in existing):
+            raise StorageError(
+                f"ledger iter must be strictly increasing: got {row['iter']}, "
+                f"goal {goal_id} already has iter {max(r['iter'] for r in existing)}"
+            )
         ledger_dir = Path(mloop_dir) / "ledgers" / sanitize_line_value(goal_id)
         ledger_dir.mkdir(parents=True, exist_ok=True)
         ledger_file = ledger_dir / "ledger.jsonl"
         with ledger_file.open("a", encoding="utf-8") as handle:
             handle.write(canonical + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())  # the ledger is the crash journal: land on disk before returning
         return json.loads(canonical)
 
     def read_ledger(self, mloop_dir: Path, goal_id: str) -> list[dict]:

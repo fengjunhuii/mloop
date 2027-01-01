@@ -196,3 +196,26 @@ def test_read_ledger_refuses_unsafe_goal_ids(tmp_path) -> None:
         assert store.read_ledger(mloop_dir, "g1") == []
     finally:
         store.close()
+
+
+def test_ledger_append_fsyncs_and_enforces_iter_monotonic(tmp_path, monkeypatch) -> None:
+    """AC-M4-7 B2: every append fsyncs before returning, and a duplicate or
+    backward iter is refused (ledger is the crash journal - spec 5.2 iter INT)."""
+    import os
+
+    fsync_calls: list[int] = []
+    monkeypatch.setattr(os, "fsync", lambda fd: fsync_calls.append(fd))
+    store = _store(tmp_path)
+    try:
+        store.append_ledger(tmp_path, "g1", {"iter": 0, "change": "a", "signal_value": "n/a",
+                                             "decision": "unscored", "evidence_ref": None, "best_pointer": None})
+        store.append_ledger(tmp_path, "g1", {"iter": 1, "change": "b", "signal_value": "n/a",
+                                             "decision": "unscored", "evidence_ref": None, "best_pointer": None})
+        assert len(fsync_calls) == 2, "each append must fsync before returning"
+        for repeat in (1, 0):
+            with pytest.raises(StorageError):
+                store.append_ledger(tmp_path, "g1", {"iter": repeat, "change": "x", "signal_value": "n/a",
+                                                     "decision": "unscored", "evidence_ref": None, "best_pointer": None})
+        assert len(store.read_ledger(tmp_path, "g1")) == 2, "refused rows must never land"
+    finally:
+        store.close()

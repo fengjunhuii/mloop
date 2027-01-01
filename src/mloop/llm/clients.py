@@ -202,7 +202,15 @@ def _iter_anthropic_stream(response: Any) -> Iterator[LLMStreamEvent]:
     for data_line in _sse_payloads(response):
         data = json.loads(data_line)
         kind = data.get("type")
-        if kind == "content_block_start":
+        if kind == "message_start":
+            # Anthropic reports prompt tokens here, once, before any delta
+            start_usage = (data.get("message") or {}).get("usage") or {}
+            if start_usage.get("input_tokens") is not None:
+                usage = TokenUsage(
+                    input_tokens=int(start_usage["input_tokens"]),
+                    output_tokens=usage.output_tokens,
+                )
+        elif kind == "content_block_start":
             block = data.get("content_block") or {}
             if block.get("type") == "tool_use":
                 index = int(data.get("index", 0))

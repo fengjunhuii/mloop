@@ -87,7 +87,7 @@ from mloop.safety import (
 )
 from mloop.storage import StorageError, Store
 from mloop.tools import ToolRegistry
-from mloop.types import ToolEffect, ToolSpec
+from mloop.types import ToolEffect, ToolSpec, new_uuid_v7
 
 EXIT_OK = 0
 EXIT_FINDINGS = 1
@@ -116,20 +116,6 @@ max_files: 200
 
 class UsageError(Exception):
     """Exit-2 condition: bad usage or a refused environment state."""
-
-
-def new_uuid_v7() -> str:
-    """RFC 9562 UUIDv7 (stdlib gains uuid7 only in 3.14; 3.12 builds it here)."""
-    ts_ms = time.time_ns() // 1_000_000
-    rand = uuid.uuid4().bytes
-    value = (
-        ts_ms.to_bytes(6, "big")
-        + bytes([(rand[6] & 0x0F) | 0x70])
-        + rand[7:8]
-        + bytes([(rand[8] & 0x3F) | 0x80])
-        + rand[9:16]
-    )
-    return str(uuid.UUID(bytes=value))
 
 
 # ---------------------------------------------------------------- workspace helpers
@@ -711,7 +697,12 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                     "variant already has trials; rerun/resume is opt-in - pass --resume "
                     "to continue from the settlement breakpoint (X1/X2 supersede+rep+1)"
                 )
-            iteration = 0
+            # spec 5.2: ledger iter is monotonic per GOAL, and one goal's
+            # ledger accumulates across variants (compare flow) - a fresh
+            # second-variant run continues the numbering instead of forking
+            # it back to 0 (AC-M4-7 B2; storage now refuses non-increasing iters)
+            prior_rows = store.read_ledger(mloop_dir, args.goal_id)
+            iteration = (prior_rows[-1]["iter"] + 1) if prior_rows else 0
             # spec 136: a rerun row lands at rep+1 next to its superseded
             # predecessor - fresh runs share the resume rule so a superseded
             # cell (X2 rerun) never collides on UNIQUE(eval, variant, task, rep)
@@ -837,7 +828,7 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                 digest = digest_bytes(evidence)
                 iter_digests.add(digest)
                 trial = TrialRecord(
-                    trial_id=str(uuid.uuid4()),
+                    trial_id=str(new_uuid_v7()),
                     eval_id=eval_obj.eval_id,
                     variant=args.variant,
                     task_id=result.task_id,

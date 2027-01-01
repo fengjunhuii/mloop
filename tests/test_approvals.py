@@ -160,3 +160,17 @@ def test_f13_decide_settles_todo(tmp_path: Path) -> None:
     assert store.get_todo(f"todo-{a1['approval_id']}")["status"] == "done"
     assert store.get_todo(f"todo-{a2['approval_id']}")["status"] == "skipped"
     store.close()
+
+
+def test_generated_approval_id_is_uuid_v7(tmp_path: Path) -> None:
+    """AC-M4-7 B1: generated approval ids are UUIDv7 (spec 5.2; legacy
+    'apr-...' rows stay readable, only new rows change shape)."""
+    import uuid as uuid_module
+
+    store, mloop_dir, goal_id = _setup(tmp_path)
+    try:
+        row = request_approval(store, mloop_dir, goal_id, "write_file", {"path": "src/x.py", "content": "1"})
+        parsed = uuid_module.UUID(row["approval_id"])
+        assert parsed.version == 7, f"approval id must be UUIDv7, got {row['approval_id']!r}"
+    finally:
+        store.close()

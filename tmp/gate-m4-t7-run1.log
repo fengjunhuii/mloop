@@ -1,0 +1,1934 @@
+=== gate: pytest ===
+..........................F...................FF.......F................ [ 18%]
+............................................FEEEEEEEEEF................. [ 37%]
+........................................................................ [ 55%]
+......................................................FFFFFFF...FFFFF..F [ 74%]
+F....................................................................... [ 92%]
+............................                                             [100%]
+=================================== ERRORS ====================================
+_ ERROR at setup of test_all_get_endpoints_serve_and_leave_db_mtime_unchanged _
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_all_get_endpoints_serve_a0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289E55B50>
+
+    @pytest.fixture()
+    def board(tmp_path, monkeypatch):
+>       workspace, goal_id = build_workspace(tmp_path, monkeypatch)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_dashboard.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ec-4a6e-76a0-b6fc-54e59ad9d886', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ec-4a6e-76a0-b6fc-54e59ad9d886', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout setup ----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_all_get_endpoints_serve_a0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 1713b65ede1afdacdbe8144345fd020726f03959dcee8574ae999298e8da492a
+goal_id: 01a2d1ec-4a6e-76a0-b6fc-54e59ad9d886
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr setup ----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ec-4a6e-76a0-b6fc-54e59ad9d886 already has iter 3
+_______________ ERROR at setup of test_error_paths_404_400_405 ________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_error_paths_404_400_4050')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289DEEF60>
+
+    @pytest.fixture()
+    def board(tmp_path, monkeypatch):
+>       workspace, goal_id = build_workspace(tmp_path, monkeypatch)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_dashboard.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ec-5d8a-7782-9334-4b89040b2040', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ec-5d8a-7782-9334-4b89040b2040', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout setup ----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_error_paths_404_400_4050\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 15aa1fc51cb63f633a0954a84646a8c7eb272224fabfe0d5766f067bb3e2defa
+goal_id: 01a2d1ec-5d8a-7782-9334-4b89040b2040
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr setup ----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ec-5d8a-7782-9334-4b89040b2040 already has iter 3
+_________ ERROR at setup of test_post_405_survives_late_arriving_body _________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_post_405_survives_late_ar0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289E55F70>
+
+    @pytest.fixture()
+    def board(tmp_path, monkeypatch):
+>       workspace, goal_id = build_workspace(tmp_path, monkeypatch)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_dashboard.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ec-7139-7533-adb2-784f68d6274b', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ec-7139-7533-adb2-784f68d6274b', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout setup ----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_post_405_survives_late_ar0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 5a5b740d5b4fc0e0c0155b38ec86e4278b05efb6d2b20a990675b9c9e17a951d
+goal_id: 01a2d1ec-7139-7533-adb2-784f68d6274b
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr setup ----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ec-7139-7533-adb2-784f68d6274b already has iter 3
+________ ERROR at setup of test_corrupt_ledger_file_still_serves_json _________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_corrupt_ledger_file_still0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289DEDBE0>
+
+    @pytest.fixture()
+    def board(tmp_path, monkeypatch):
+>       workspace, goal_id = build_workspace(tmp_path, monkeypatch)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_dashboard.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ec-857c-7b6b-9fe5-640736a0e6db', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ec-857c-7b6b-9fe5-640736a0e6db', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout setup ----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_corrupt_ledger_file_still0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 7d28b9538c4db53660de766cac1b6689d7b4154474004b4cfd7db22c7e0bec4c
+goal_id: 01a2d1ec-857c-7b6b-9fe5-640736a0e6db
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr setup ----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ec-857c-7b6b-9fe5-640736a0e6db already has iter 3
+_____ ERROR at setup of test_405_drain_bounds_close_oversized_and_chunked _____
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_405_drain_bounds_close_ov0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289DED130>
+
+    @pytest.fixture()
+    def board(tmp_path, monkeypatch):
+>       workspace, goal_id = build_workspace(tmp_path, monkeypatch)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_dashboard.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ec-98df-75e2-a2bc-b16d5ca4f3e6', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ec-98df-75e2-a2bc-b16d5ca4f3e6', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout setup ----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_405_drain_bounds_close_ov0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: f3ff213ce1cd641d7e852c7bd5983e9c0a076ecbda845da04c4f92c23231d901
+goal_id: 01a2d1ec-98df-75e2-a2bc-b16d5ca4f3e6
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr setup ----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ec-98df-75e2-a2bc-b16d5ca4f3e6 already has iter 3
+_______ ERROR at setup of test_variant_report_discloses_corrupt_latest ________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_variant_report_discloses_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289DEC500>
+
+    @pytest.fixture()
+    def board(tmp_path, monkeypatch):
+>       workspace, goal_id = build_workspace(tmp_path, monkeypatch)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_dashboard.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ec-abee-7f96-ba4d-af7e8af2e28f', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ec-abee-7f96-ba4d-af7e8af2e28f', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout setup ----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_variant_report_discloses_0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: ff6f143d16b80c897ac2d45f918c92a7c82363ad5a18cad665514ad803008b82
+goal_id: 01a2d1ec-abee-7f96-ba4d-af7e8af2e28f
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr setup ----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ec-abee-7f96-ba4d-af7e8af2e28f already has iter 3
+__________ ERROR at setup of test_goals_payload_matches_status_json ___________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_goals_payload_matches_sta0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289E54950>
+
+    @pytest.fixture()
+    def board(tmp_path, monkeypatch):
+>       workspace, goal_id = build_workspace(tmp_path, monkeypatch)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_dashboard.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ec-be9b-75f4-b2c3-9fdff1ffc9a8', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ec-be9b-75f4-b2c3-9fdff1ffc9a8', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout setup ----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_goals_payload_matches_sta0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 2558954c79b61a7e47ee0d5df98953917644bd9ef1bcef880ce16f45413a2030
+goal_id: 01a2d1ec-be9b-75f4-b2c3-9fdff1ffc9a8
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr setup ----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ec-be9b-75f4-b2c3-9fdff1ffc9a8 already has iter 3
+_____ ERROR at setup of test_board_cli_port_guard_refuses_before_serving ______
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_board_cli_port_guard_refu0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289DEE630>
+
+    @pytest.fixture()
+    def board(tmp_path, monkeypatch):
+>       workspace, goal_id = build_workspace(tmp_path, monkeypatch)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_dashboard.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ec-d1af-7fd9-8148-523679e53137', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ec-d1af-7fd9-8148-523679e53137', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout setup ----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_board_cli_port_guard_refu0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 7c409993067c726e0807d575f19169fd96361a5a2c56f2ed13b88a19e608c472
+goal_id: 01a2d1ec-d1af-7fd9-8148-523679e53137
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr setup ----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ec-d1af-7fd9-8148-523679e53137 already has iter 3
+_______ ERROR at setup of test_second_board_on_same_port_refuses_loudly _______
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_second_board_on_same_port0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000242899E1D30>
+
+    @pytest.fixture()
+    def board(tmp_path, monkeypatch):
+>       workspace, goal_id = build_workspace(tmp_path, monkeypatch)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_dashboard.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ec-e4ef-75a4-a596-79e4967d2059', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ec-e4ef-75a4-a596-79e4967d2059', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout setup ----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_second_board_on_same_port0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 47fc74ce8cb5e9a2e3b01a29e590b33edacb490bfa694138d2f3a1990810c86e
+goal_id: 01a2d1ec-e4ef-75a4-a596-79e4967d2059
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr setup ----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ec-e4ef-75a4-a596-79e4967d2059 already has iter 3
+================================== FAILURES ===================================
+______________________ test_ac_m1_6_demo_repo_end_to_end ______________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_ac_m1_6_demo_repo_end_to_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000242899E37D0>
+
+    def test_ac_m1_6_demo_repo_end_to_end(tmp_path, monkeypatch) -> None:
+        workspace = tmp_path / "demo-repo"
+        shutil.copytree(DEMO_REPO, workspace, ignore=shutil.ignore_patterns("snapshot", "__pycache__"))
+        monkeypatch.chdir(workspace)
+    
+        _run(["init"], 0)
+        _run(["eval", "new", "demo-fix", "--tasks-dir", str(workspace / "eval-source")], 0)
+        _run(["eval", "check", "demo-fix"], 0)
+        _run(["eval", "freeze", "demo-fix", "--yes"], 0)
+    
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            cli.main(["--json", "goal", "new", "--title", "demo end-to-end", "--eval", "demo-fix", "--budget-rounds", "3"])
+        goal_id = json.loads(buffer.getvalue())["goal_id"]
+    
+        monkeypatch.setattr(cli, "_build_model_client", lambda: FakeModelClient(responses=[_text("nothing to do")] * 6))
+        _run(["run", "--goal", goal_id, "--variant", "baseline", "--patience", "2"], 0)
+    
+        monkeypatch.setattr(
+            cli,
+            "_build_model_client",
+            lambda: FakeModelClient(responses=[_tool_call(), _text("fix applied"), _text("hold"), _text("hold"), _text("hold")]),
+        )
+>       _run(["run", "--goal", goal_id, "--variant", "candidate", "--patience", "2"], 0)
+
+C:\fengjunhuii\mloop\mloop\tests\acceptance\test_m1_end_to_end.py:80: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ea-8e02-73c3-af39-423a15aa93a4', '--variant', 'candidate', '--patience', ...]
+expect = 0
+
+    def _run(argv: list[str], expect: int) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ea-8e02-73c3-af39-423a15aa93a4', '--variant', 'candidate', '--patience', '2']
+E       assert 2 == 0
+
+C:\fengjunhuii\mloop\mloop\tests\acceptance\test_m1_end_to_end.py:34: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_ac_m1_6_demo_repo_end_to_0\demo-repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: a0263c852a739ae97ca2d8e0f1fb00a9f39f6ac12bec35887c1baa463cf9f49a
+goal_id: 01a2d1ea-8e02-73c3-af39-423a15aa93a4
+variant: baseline
+iterations: 3
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: exhausted
+approvals_applied: 0
+summary: 
+ledger: 3 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 3, "scoreable": 3, "hits": 2, "rate": 0.6667, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ea-8e02-73c3-af39-423a15aa93a4 already has iter 2
+_____________ test_ac_m3_5_five_iteration_run_hit_rate_computable _____________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_ac_m3_5_five_iteration_ru0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289D1BDD0>
+
+    def test_ac_m3_5_five_iteration_run_hit_rate_computable(tmp_path, monkeypatch) -> None:
+>       workspace, goal_id = build_workspace(tmp_path, monkeypatch)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_calibration.py:95: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ea-dd8f-796a-ab4a-a629ac45e951', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ea-dd8f-796a-ab4a-a629ac45e951', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_ac_m3_5_five_iteration_ru0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 39f2fa997b56aa7b331d71083bafd776a130b190fbe53588df9acef017d42c24
+goal_id: 01a2d1ea-dd8f-796a-ab4a-a629ac45e951
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ea-dd8f-796a-ab4a-a629ac45e951 already has iter 3
+_______________ test_crash_iteration_recorded_but_never_scores ________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_crash_iteration_recorded_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289C11970>
+
+    def test_crash_iteration_recorded_but_never_scores(tmp_path, monkeypatch) -> None:
+>       workspace, _goal_id = build_workspace(tmp_path, monkeypatch, with_pending_approval=False)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_calibration.py:113: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ea-efce-7501-b0ff-21736e8dd057', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ea-efce-7501-b0ff-21736e8dd057', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_crash_iteration_recorded_0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 83c4556d0632b3332ea5f95379aa5f648f991d791799060e38d1f1313fd1a77b
+goal_id: 01a2d1ea-efce-7501-b0ff-21736e8dd057
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ea-efce-7501-b0ff-21736e8dd057 already has iter 3
+____________________ test_b4_run_full_cycle_fake_provider _____________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_b4_run_full_cycle_fake_pr0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289CD41D0>
+
+    def test_b4_run_full_cycle_fake_provider(tmp_path, monkeypatch) -> None:
+        workspace = _setup_repo(tmp_path)
+        source = tmp_path / "evalsrc" / "evals" / "demo-fix"
+        _run(["eval", "new", "demo-fix", "--tasks-dir", str(source)], cwd=workspace, expect=0)
+        _run(["eval", "check", "demo-fix"], cwd=workspace, expect=0)
+        _run(["eval", "freeze", "demo-fix", "--yes"], cwd=workspace, expect=0)
+    
+        import io
+        import os
+        from contextlib import redirect_stdout
+    
+        os.chdir(workspace)
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            cli.main(["--json", "goal", "new", "--title", "run goal", "--eval", "demo-fix", "--budget-rounds", "3"])
+        goal_id = json.loads(buffer.getvalue())["goal_id"]
+        os.chdir(tmp_path)
+    
+        # baseline variant: model does nothing, scores stay at zero
+        monkeypatch.setattr(cli, "_build_model_client", lambda: _fake([_text("nothing to do")] * 6))
+        _run(["run", "--goal", goal_id, "--variant", "baseline", "--patience", "2"], cwd=workspace, expect=0)
+    
+        # candidate variant: first iteration writes the fix, later ones plateau
+        monkeypatch.setattr(
+            cli,
+            "_build_model_client",
+            lambda: _fake([_tool_call_response(), _text("fix applied"), _text("hold"), _text("hold"), _text("hold")]),
+        )
+>       _run(["run", "--goal", goal_id, "--variant", "candidate", "--patience", "2"], cwd=workspace, expect=0)
+
+C:\fengjunhuii\mloop\mloop\tests\test_cli.py:253: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1eb-181c-79af-9060-197df071adbd', '--variant', 'candidate', '--patience', ...]
+cwd = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_b4_run_full_cycle_fake_pr0/repo')
+expect = 0
+
+    def _run(argv: list[str], cwd: Path | None = None, expect: int | None = None):
+        if cwd is not None:
+            import os
+    
+            previous = os.getcwd()
+            os.chdir(cwd)
+            try:
+                code = cli.main(argv)
+            finally:
+                os.chdir(previous)
+        else:
+            code = cli.main(argv)
+        if expect is not None:
+>           assert code == expect, f"exit {code} != {expect} for {argv}"
+E           AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1eb-181c-79af-9060-197df071adbd', '--variant', 'candidate', '--patience', '2']
+E           assert 2 == 0
+
+C:\fengjunhuii\mloop\mloop\tests\test_cli.py:33: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_b4_run_full_cycle_fake_pr0\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 67fa12a6cee52857b3b30a094a7299f4d35cf6192ac45974803e3d869e27caef
+goal_id: 01a2d1eb-181c-79af-9060-197df071adbd
+variant: baseline
+iterations: 3
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: exhausted
+approvals_applied: 0
+summary: 
+ledger: 3 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 3, "scoreable": 3, "hits": 2, "rate": 0.6667, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1eb-181c-79af-9060-197df071adbd already has iter 2
+______________ test_board_bind_contract_is_loopback_default_7737 ______________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_board_bind_contract_is_lo0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289C3EBA0>
+
+    def test_board_bind_contract_is_loopback_default_7737(tmp_path, monkeypatch) -> None:
+        assert DEFAULT_PORT == 7737  # D-4
+        # review-discipline r5: the bind host is asserted by behavior (what the
+        # server actually binds), not by grepping dashboard.py source text
+>       workspace, _goal_id = build_workspace(tmp_path, monkeypatch)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_dashboard.py:156: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ec-36a2-767f-9077-550c8148cf96', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ec-36a2-767f-9077-550c8148cf96', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_board_bind_contract_is_lo0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 63a5a004592cdb677caf3f462f8f4aaa4a4b685e4c4bdde266f74bf5cc146439
+goal_id: 01a2d1ec-36a2-767f-9077-550c8148cf96
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ec-36a2-767f-9077-550c8148cf96 already has iter 3
+__________________ test_occupied_port_is_usage_error_exit_2 ___________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_occupied_port_is_usage_er0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289DEC290>
+capsys = <_pytest.capture.CaptureFixture object at 0x0000024289DEDF10>
+
+    def test_occupied_port_is_usage_error_exit_2(tmp_path, monkeypatch, capsys) -> None:
+        # review F2b: a port held by a plain socket must exit 2 with a message,
+        # never a raw traceback (contract: OSError surfaces as usage error)
+>       workspace, _goal_id = build_workspace(tmp_path, monkeypatch)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_dashboard.py:430: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ec-f714-7f6e-8dfa-7a13dce90a71', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ec-f714-7f6e-8dfa-7a13dce90a71', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_occupied_port_is_usage_er0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 055cb1c72454aa0615e51b7916b9348a046be9c8e116d974eb0787817ddf4cf0
+goal_id: 01a2d1ec-f714-7f6e-8dfa-7a13dce90a71
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ec-f714-7f6e-8dfa-7a13dce90a71 already has iter 3
+__________________ test_goal_new_seeds_budget_from_template ___________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_goal_new_seeds_budget_fro0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289EC7020>
+
+    def test_goal_new_seeds_budget_from_template(tmp_path, monkeypatch) -> None:
+>       workspace, _goal = build_workspace(tmp_path, monkeypatch, with_pending_approval=False)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_m3_wiring.py:23: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ed-c7fd-7665-b10a-cf880f3b24e4', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ed-c7fd-7665-b10a-cf880f3b24e4', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_goal_new_seeds_budget_fro0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 513482e81e1b84bb2049b290090ebb97b56116307fb0bc49c820e330f76a5ae7
+goal_id: 01a2d1ed-c7fd-7665-b10a-cf880f3b24e4
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ed-c7fd-7665-b10a-cf880f3b24e4 already has iter 3
+__________________ test_run_budget_comes_from_template_seed ___________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_run_budget_comes_from_tem0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289D4D010>
+
+    def test_run_budget_comes_from_template_seed(tmp_path, monkeypatch) -> None:
+>       _workspace, _goal = build_workspace(tmp_path, monkeypatch, with_pending_approval=False)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_m3_wiring.py:42: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ed-d8af-7d18-a6b7-3a5ed46914e3', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ed-d8af-7d18-a6b7-3a5ed46914e3', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_run_budget_comes_from_tem0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 7d0113d2084e97e4b1002d8188cb4f1154ec60f868adb79ead059022e77184ed
+goal_id: 01a2d1ed-d8af-7d18-a6b7-3a5ed46914e3
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ed-d8af-7d18-a6b7-3a5ed46914e3 already has iter 3
+___________________ test_run_patience_seeded_from_template ____________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_run_patience_seeded_from_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289D19970>
+
+    def test_run_patience_seeded_from_template(tmp_path, monkeypatch) -> None:
+>       workspace, _goal = build_workspace(tmp_path, monkeypatch, with_pending_approval=False)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_m3_wiring.py:55: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ed-ea1e-72d8-b5cf-cd85b91abaca', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ed-ea1e-72d8-b5cf-cd85b91abaca', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_run_patience_seeded_from_0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 00a7963138f402065fd5eba8fd726425f0325eee5749a523d78467285f9ca8bf
+goal_id: 01a2d1ed-ea1e-72d8-b5cf-cd85b91abaca
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ed-ea1e-72d8-b5cf-cd85b91abaca already has iter 3
+__________________ test_explicit_patience_overrides_template __________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_explicit_patience_overrid0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289EC75C0>
+
+    def test_explicit_patience_overrides_template(tmp_path, monkeypatch) -> None:
+>       _workspace, _goal = build_workspace(tmp_path, monkeypatch, with_pending_approval=False)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_m3_wiring.py:82: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ed-fba8-70e4-b14e-7361334f3834', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ed-fba8-70e4-b14e-7361334f3834', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_explicit_patience_overrid0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: a6e6a1f11b4d5b8cf529c2b9466d80e93e083efe51d48ed22c8b330ad2f5d741
+goal_id: 01a2d1ed-fba8-70e4-b14e-7361334f3834
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ed-fba8-70e4-b14e-7361334f3834 already has iter 3
+_______________________ test_template_dry_seed_runs_dry _______________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_template_dry_seed_runs_dr0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289CF9EB0>
+
+    def test_template_dry_seed_runs_dry(tmp_path, monkeypatch) -> None:
+>       _workspace, _goal = build_workspace(tmp_path, monkeypatch, with_pending_approval=False)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_m3_wiring.py:96: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ee-0c1b-7391-a189-8b3d9a0a9dfc', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ee-0c1b-7391-a189-8b3d9a0a9dfc', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_template_dry_seed_runs_dr0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 86e8b20d9082f28b6cbc17a55397ee73919f4d8103daf24c6651d4c7812ad471
+goal_id: 01a2d1ee-0c1b-7391-a189-8b3d9a0a9dfc
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ee-0c1b-7391-a189-8b3d9a0a9dfc already has iter 3
+_________________ test_broken_template_falls_back_to_defaults _________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_broken_template_falls_bac0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289D4C3B0>
+
+    def test_broken_template_falls_back_to_defaults(tmp_path, monkeypatch) -> None:
+>       workspace, _goal = build_workspace(tmp_path, monkeypatch, with_pending_approval=False)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_m3_wiring.py:108: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ee-1c8b-7359-bf9d-f329d8db2387', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ee-1c8b-7359-bf9d-f329d8db2387', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_broken_template_falls_bac0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: c525e2f42c072968dd7889acd78e937808bfda66f7ae78c897a648b6c3abe3ba
+goal_id: 01a2d1ee-1c8b-7359-bf9d-f329d8db2387
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ee-1c8b-7359-bf9d-f329d8db2387 already has iter 3
+________________ test_compare_last_matches_default_latest_view ________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_compare_last_matches_defa0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289DD6F60>
+
+    def test_compare_last_matches_default_latest_view(tmp_path, monkeypatch) -> None:
+>       _workspace, goal_id = build_workspace(tmp_path, monkeypatch, with_pending_approval=False)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_m3_wiring.py:125: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ee-2c86-7f28-9b6e-367b2f2696eb', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ee-2c86-7f28-9b6e-367b2f2696eb', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_compare_last_matches_defa0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: e9caafe69a9b28cacc4f40fd236f56184f0f9b62840a8be4d318f54823a89e51
+goal_id: 01a2d1ee-2c86-7f28-9b6e-367b2f2696eb
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ee-2c86-7f28-9b6e-367b2f2696eb already has iter 3
+_______________________ test_tool_calls_against_fixture _______________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_tool_calls_against_fixtur0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289D1B6E0>
+
+    def test_tool_calls_against_fixture(tmp_path, monkeypatch) -> None:
+>       workspace, goal_id = build_workspace(tmp_path, monkeypatch)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_mcp.py:59: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ee-3cd4-7fe6-a567-fa4e671be66a', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ee-3cd4-7fe6-a567-fa4e671be66a', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_tool_calls_against_fixtur0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 59ac4277b93d5997c30e4948eda9cd59332dd3ef554a290ce1778e0926f2a56e
+goal_id: 01a2d1ee-3cd4-7fe6-a567-fa4e671be66a
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ee-3cd4-7fe6-a567-fa4e671be66a already has iter 3
+__________________ test_tool_errors_are_isError_not_crashes ___________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_tool_errors_are_isError_n0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289EC59D0>
+
+    def test_tool_errors_are_isError_not_crashes(tmp_path, monkeypatch) -> None:
+>       workspace, _goal_id = build_workspace(tmp_path, monkeypatch)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_mcp.py:109: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ee-4dbe-7cf9-aba7-c9aaedba9555', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ee-4dbe-7cf9-aba7-c9aaedba9555', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_tool_errors_are_isError_n0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: da25037871ba6cce63244d002cc0db1b5807ac1543acf370320684905457fce9
+goal_id: 01a2d1ee-4dbe-7cf9-aba7-c9aaedba9555
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ee-4dbe-7cf9-aba7-c9aaedba9555 already has iter 3
+____________________ test_stdio_subprocess_full_handshake _____________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_stdio_subprocess_full_han0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289CFB740>
+
+    def test_stdio_subprocess_full_handshake(tmp_path, monkeypatch) -> None:
+>       workspace, goal_id = build_workspace(tmp_path, monkeypatch)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_mcp.py:122: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ee-5e5d-7299-8849-726f6e4132e6', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ee-5e5d-7299-8849-726f6e4132e6', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_stdio_subprocess_full_han0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 9e00175aad60489bae25a6f24eb4c3d620a241e975e01a28348b5a45c9cbc991
+goal_id: 01a2d1ee-5e5d-7299-8849-726f6e4132e6
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ee-5e5d-7299-8849-726f6e4132e6 already has iter 3
+____________________ test_stdio_subprocess_utf8_roundtrip _____________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_stdio_subprocess_utf8_rou0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289C73950>
+
+    def test_stdio_subprocess_utf8_roundtrip(tmp_path, monkeypatch) -> None:
+        # review F-1 (r5): piped stdio on zh-CN Windows defaults to the locale
+        # codec (gbk) - an emoji title killed the server (exit 1, zero response
+        # bytes) and Chinese titles came back as GBK bytes no UTF-8 host could
+        # parse. serve() must force UTF-8 on both pipe ends.
+>       workspace, goal_id = build_workspace(tmp_path, monkeypatch)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_mcp.py:166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ee-6ee4-7e32-a2c9-30d3cf1bc1b0', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ee-6ee4-7e32-a2c9-30d3cf1bc1b0', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_stdio_subprocess_utf8_rou0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: bf418c6f95640097db20774b300a1d334572b89910ccc107b289ea3af3080341
+goal_id: 01a2d1ee-6ee4-7e32-a2c9-30d3cf1bc1b0
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ee-6ee4-7e32-a2c9-30d3cf1bc1b0 already has iter 3
+________________ test_stdio_parse_error_answers_then_survives _________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_stdio_parse_error_answers0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289DD7E60>
+
+    def test_stdio_parse_error_answers_then_survives(tmp_path, monkeypatch) -> None:
+        # review F-4 (r5): contract promises -32700 for a malformed JSON line and
+        # that the server keeps answering - neither had a failing-capable test
+>       workspace, _goal_id = build_workspace(tmp_path, monkeypatch)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_mcp.py:205: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ee-7fd3-7869-ac9c-7a2cbf24fad1', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ee-7fd3-7869-ac9c-7a2cbf24fad1', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_stdio_parse_error_answers0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 2e80c0a96f7ac7525eac8234be7f428e63bd98ca314fbc5976218f4827d3ae54
+goal_id: 01a2d1ee-7fd3-7869-ac9c-7a2cbf24fad1
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ee-7fd3-7869-ac9c-7a2cbf24fad1 already has iter 3
+_____________ test_malformed_params_get_error_response_not_crash ______________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_malformed_params_get_erro0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289599A30>
+
+    def test_malformed_params_get_error_response_not_crash(tmp_path, monkeypatch) -> None:
+        # review F1: a non-object params (legal JSON, invalid JSON-RPC for these
+        # methods) must come back as -32602, and the server must keep answering
+>       workspace, _goal_id = build_workspace(tmp_path, monkeypatch)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_mcp.py:258: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ee-9172-75a5-a915-098c015aea97', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ee-9172-75a5-a915-098c015aea97', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_malformed_params_get_erro0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 85f83d8b477dd0597abfb27588e6c94c412c6517d88a4385a8c87df2e0475f53
+goal_id: 01a2d1ee-9172-75a5-a915-098c015aea97
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ee-9172-75a5-a915-098c015aea97 already has iter 3
+________________ test_unreadable_store_is_tool_error_not_crash ________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2788/test_unreadable_store_is_tool_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024289D357F0>
+
+    def test_unreadable_store_is_tool_error_not_crash(tmp_path, monkeypatch) -> None:
+        # review F1/F5: a missing mloop.db surfaces as isError (never a traceback
+        # out of handle_message); open_ro fails fast instead of retrying 12 times
+>       workspace, _goal_id = build_workspace(tmp_path, monkeypatch)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_mcp.py:286: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:90: in build_workspace
+    run_cli(["run", "--goal", goal_id, "--variant", "candidate"])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['run', '--goal', '01a2d1ee-a18d-753a-9692-34fda850c26b', '--variant', 'candidate']
+expect = 0
+
+    def run_cli(argv: list[str], expect: int = 0) -> int:
+        code = cli.main(argv)
+>       assert code == expect, f"exit {code} != {expect} for {argv}"
+               ^^^^^^^^^^^^^^
+E       AssertionError: exit 2 != 0 for ['run', '--goal', '01a2d1ee-a18d-753a-9692-34fda850c26b', '--variant', 'candidate']
+
+C:\fengjunhuii\mloop\mloop\tests\helpers_m3.py:50: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2788\test_unreadable_store_is_tool_0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 0de8650ecb06f2276f33537d937d19c193bd85d04c039c73152700760f7796db
+goal_id: 01a2d1ee-a18d-753a-9692-34fda850c26b
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+---------------------------- Captured stderr call -----------------------------
+storage error: ledger iter must be strictly increasing: got 0, goal 01a2d1ee-a18d-753a-9692-34fda850c26b already has iter 3
+=========================== short test summary info ===========================
+FAILED tests/acceptance/test_m1_end_to_end.py::test_ac_m1_6_demo_repo_end_to_end
+FAILED tests/test_calibration.py::test_ac_m3_5_five_iteration_run_hit_rate_computable
+FAILED tests/test_calibration.py::test_crash_iteration_recorded_but_never_scores
+FAILED tests/test_cli.py::test_b4_run_full_cycle_fake_provider - AssertionErr...
+FAILED tests/test_dashboard.py::test_board_bind_contract_is_loopback_default_7737
+FAILED tests/test_dashboard.py::test_occupied_port_is_usage_error_exit_2 - As...
+FAILED tests/test_m3_wiring.py::test_goal_new_seeds_budget_from_template - As...
+FAILED tests/test_m3_wiring.py::test_run_budget_comes_from_template_seed - As...
+FAILED tests/test_m3_wiring.py::test_run_patience_seeded_from_template - Asse...
+FAILED tests/test_m3_wiring.py::test_explicit_patience_overrides_template - A...
+FAILED tests/test_m3_wiring.py::test_template_dry_seed_runs_dry - AssertionEr...
+FAILED tests/test_m3_wiring.py::test_broken_template_falls_back_to_defaults
+FAILED tests/test_m3_wiring.py::test_compare_last_matches_default_latest_view
+FAILED tests/test_mcp.py::test_tool_calls_against_fixture - AssertionError: e...
+FAILED tests/test_mcp.py::test_tool_errors_are_isError_not_crashes - Assertio...
+FAILED tests/test_mcp.py::test_stdio_subprocess_full_handshake - AssertionErr...
+FAILED tests/test_mcp.py::test_stdio_subprocess_utf8_roundtrip - AssertionErr...
+FAILED tests/test_mcp.py::test_stdio_parse_error_answers_then_survives - Asse...
+FAILED tests/test_mcp.py::test_malformed_params_get_error_response_not_crash
+FAILED tests/test_mcp.py::test_unreadable_store_is_tool_error_not_crash - Ass...
+ERROR tests/test_dashboard.py::test_all_get_endpoints_serve_and_leave_db_mtime_unchanged
+ERROR tests/test_dashboard.py::test_error_paths_404_400_405 - AssertionError:...
+ERROR tests/test_dashboard.py::test_post_405_survives_late_arriving_body - As...
+ERROR tests/test_dashboard.py::test_corrupt_ledger_file_still_serves_json - A...
+ERROR tests/test_dashboard.py::test_405_drain_bounds_close_oversized_and_chunked
+ERROR tests/test_dashboard.py::test_variant_report_discloses_corrupt_latest
+ERROR tests/test_dashboard.py::test_goals_payload_matches_status_json - Asser...
+ERROR tests/test_dashboard.py::test_board_cli_port_guard_refuses_before_serving
+ERROR tests/test_dashboard.py::test_second_board_on_same_port_refuses_loudly
+20 failed, 359 passed, 9 errors in 278.42s (0:04:38)
+=== gate: ruff ===
+I001 [*] Import block is un-sorted or un-formatted
+   --> tests\test_cli.py:473:5
+    |
+471 |       _run(["eval", "freeze", "demo-fix", "--yes"], cwd=workspace, expect=0)
+472 |
+473 | /     import io
+474 | |     from contextlib import redirect_stdout
+475 | |
+476 | |     import os
+    | |_____________^
+477 |
+478 |       monkeypatch.chdir(workspace)
+    |
+help: Organize imports
+    |
+472 |
+    -     import io
+    -     from contextlib import redirect_stdout
+    -
+    -     import os
+473 +     import io
+474 +     import os
+475 +     from contextlib import redirect_stdout
+476 |
+    |
+
+F401 [*] `os` imported but unused
+   --> tests\test_cli.py:476:12
+    |
+474 |     from contextlib import redirect_stdout
+475 |
+476 |     import os
+    |            ^^
+477 |
+478 |     monkeypatch.chdir(workspace)
+    |
+help: Remove unused import: `os`
+    |
+475 |
+    -     import os
+476 |
+    |
+
+Found 2 errors.
+[*] 2 fixable with `--fix`.
+=== gate: mypy ===
+Success: no issues found in 39 source files
+gate FAILED: pytest, ruff

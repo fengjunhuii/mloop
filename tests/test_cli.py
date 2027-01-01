@@ -456,3 +456,37 @@ def test_compare_traversal_variant_exits_2(tmp_path) -> None:
     with contextlib.redirect_stderr(err):
         _run(["compare", "some-goal", "../evil", "b"], cwd=workspace, expect=2)
     assert "guard violation" in err.getvalue(), f"expected guard rejection, got: {err.getvalue()!r}"
+
+
+def test_trial_ids_are_uuid_v7(tmp_path, monkeypatch) -> None:
+    """AC-M4-7 B1: new trial rows carry UUIDv7 ids (spec 5.2)."""
+    import uuid as uuid_module
+
+    from mloop.storage import Store
+
+    workspace = _setup_repo(tmp_path)
+    source = tmp_path / "evalsrc" / "evals" / "demo-fix"
+    _run(["eval", "new", "demo-fix", "--tasks-dir", str(source)], cwd=workspace, expect=0)
+    _run(["eval", "check", "demo-fix"], cwd=workspace, expect=0)
+    _run(["eval", "freeze", "demo-fix", "--yes"], cwd=workspace, expect=0)
+
+    import io
+    from contextlib import redirect_stdout
+
+    monkeypatch.chdir(workspace)
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        cli.main(["--json", "goal", "new", "--title", "v7 ids", "--eval", "demo-fix", "--budget-rounds", "2"])
+    goal_id = json.loads(buffer.getvalue())["goal_id"]
+
+    monkeypatch.setattr(cli, "_build_model_client", lambda: _fake([_text("nothing to do")] * 6))
+    _run(["run", "--goal", goal_id, "--variant", "v7check", "--patience", "99"], cwd=workspace, expect=0)
+
+    store = Store(workspace / ".mloop" / "mloop.db")
+    try:
+        trials = store.list_trials(eval_id="demo-fix", variant="v7check")
+        assert trials, "run must have recorded trials"
+        for trial in trials:
+            assert uuid_module.UUID(trial.trial_id).version == 7, f"trial id not v7: {trial.trial_id}"
+    finally:
+        store.close()

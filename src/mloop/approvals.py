@@ -12,13 +12,13 @@ from __future__ import annotations
 
 import json
 import time
-import uuid
 from pathlib import Path
 from typing import Protocol
 
 from mloop.errors import MLoopError
 from mloop.safety import SafetyPolicy, enforce_write
 from mloop.storage import Store
+from mloop.types import new_uuid_v7
 
 APPROVAL_ACTIONS = ("write_file", "close_issue", "merge_pr")
 
@@ -89,7 +89,7 @@ def request_approval(
         raise ApprovalError(
             f"action {action!r} is always-denied for goal {goal_id}; request refused (X6b)"
         )
-    approval_id = approval_id or f"apr-{uuid.uuid4().hex[:12]}"
+    approval_id = approval_id or new_uuid_v7()
     preview = json.dumps({"action": action, "goal_id": goal_id, "payload": payload}, ensure_ascii=False)
     store.insert_approval(goal_id, action, preview, approval_id)
     store.insert_todo(

@@ -222,6 +222,20 @@ class AgentLoop:
             for call in calls:
                 if self._check_interrupt():
                     self._emit(LOOP_INTERRUPTED)
+                    # AC-M4-7: the assistant message already carries N tool_use
+                    # blocks - returning here would leave this call unpaired,
+                    # and a replayed message list would be wire-invalid. Resolve
+                    # it with an "interrupted" envelope (never dispatched) so
+                    # every tool_use keeps its tool_result.
+                    envelope = {"ok": False, "error": "interrupted", "error_type": "interrupted"}
+                    messages.append(
+                        Message.tool_result(
+                            call.id,
+                            json.dumps(envelope, ensure_ascii=False),
+                            is_error=True,
+                        )
+                    )
+                    tool_events.append(ToolEvent(name=call.name, arguments=call.arguments, envelope=envelope, call_id=call.id))
                     return TurnResult(
                         outcome=LoopOutcome.INTERRUPTED,
                         text=text,

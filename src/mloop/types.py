@@ -1,9 +1,25 @@
-"""Core value types: tool specs, effect classes, token usage."""
+"""Core value types: tool specs, effect classes, token usage, id generation."""
 
 from __future__ import annotations
 
+import time
+import uuid
 from dataclasses import dataclass, field
 from enum import Enum
+
+
+def new_uuid_v7() -> str:
+    """RFC 9562 UUIDv7 (stdlib gains uuid7 only in 3.14; 3.12 builds it here)."""
+    ts_ms = time.time_ns() // 1_000_000
+    rand = uuid.uuid4().bytes
+    value = (
+        ts_ms.to_bytes(6, "big")
+        + bytes([(rand[6] & 0x0F) | 0x70])
+        + rand[7:8]
+        + bytes([(rand[8] & 0x3F) | 0x80])
+        + rand[9:16]
+    )
+    return str(uuid.UUID(bytes=value))
 
 
 class ToolEffect(str, Enum):

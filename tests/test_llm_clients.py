@@ -248,3 +248,25 @@ def test_stream_comments_and_blank_lines_skipped(openai_config: LLMConfig) -> No
         mp.setattr(urllib.request, "urlopen", fake)
         events = list(ConfiguredHTTPClient(openai_config).stream(LLMRequest(model="gpt-5", messages=[Message.user("hi")], stream=True)))
     assert [e.text for e in events if isinstance(e, TextDelta)] == ["ok"]
+
+
+def test_stream_anthropic_message_start_input_tokens(anthropic_config: LLMConfig) -> None:
+    """AC-M4-7 B4: message_start carries the prompt tokens - they must survive
+    into the final usage instead of staying 0."""
+    fake = RecordingFake(
+        _sse(
+            [
+                'data: {"type":"message_start","message":{"usage":{"input_tokens":42,"output_tokens":1}}}',
+                'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"hi"}}',
+                'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":9}}',
+                'data: {"type":"message_stop"}',
+            ]
+        )
+    )
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(urllib.request, "urlopen", fake)
+        events = list(ConfiguredHTTPClient(anthropic_config).stream(LLMRequest(model="claude-sonnet-5-5", messages=[Message.user("hi")], stream=True)))
+    done = events[-1]
+    assert isinstance(done, MessageDone)
+    assert done.response.usage.input_tokens == 42
+    assert done.response.usage.output_tokens == 9
