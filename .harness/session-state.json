@@ -1,25 +1,23 @@
 {
-  "task": "行3 M2 控制面+资产（AC-M2-1..10）——rw6 返工轮收口（run autopilot-20270101-131747 第 3 轮 rework）",
-  "current_phase": "行 3 ⏳：rw6 收口完成（AV 抖动族结构性降扰动四件+机制诚实披露），待机器重验+人追认",
+  "task": "行3 M2 控制面+资产（AC-M2-1..10）——rw7 blocked_on 事件登记轮（run autopilot-20270101-131747 第 4 轮 rework）",
+  "current_phase": "行 3 ⏳：rw7 升级判据触发（台账族第 7/8 次零代码差两连挂），零代码改动 blocked_on 待人裁定环境面处置",
   "last_updated": "2027-01-01",
   "next_3_steps": [
-    "机器重验：runner 冒烟门 → 第 4 次机器初审（verdict 首列须裸 AC-1..AC-10 防解析伪影，格式要求见 phase_03_notes.md rw3 节）",
-    "人追认：验收包 docs/phases/phase_03_package.md #8（追加⑬rw6 返工追认=降扰动方向+机制未钉死收口口径；历史待裁 F-10/F-15/F-16/⑪解析伪影/⑫rw5）",
+    "人裁定环境面处置（验收包 #8⑭ 菜单）：A 管理员查证/按需增配 Defender 排除（推荐）/B 流程面容忍复跑追认/C 代码面新返工授权（不推荐）——自验入口=台账第 4 行+笔记「返工轮 rw7 记录」节",
+    "裁定落地后：门禁×2（绿时预期 321 passed）+冒烟 24/24 → 行 3 收口（⏳ 保持）→ 机器重验+人追认",
     "追认后翻 ✅（ratify），随后行 4 M3 看板+宿主"
   ],
-  "blocked_on": null,
+  "blocked_on": "AV 抖动族（flaky-ledger 第 4 行）：s007 冒烟（第 7 次）+当前树复跑 tmp/gate-r4-run1.log（第 8 次，test_f01_resume 同签名同位置 storage.py:145）零代码差两连挂，rw6 三处登记的升级判据触发——判据点名处置（复查 AV 排除清单/环境隔离）属运维面需人授权（auto-run.json denied 含 ops_authorization）；代码面再扩窗已被 rw6 实证定性输面不重启。环境只读补证：Defender 实时防护 ON+SysMain/WSearch Running，ExclusionPath 已配 1 条但非管理员不可读值（是否覆盖 pytest 临时树待人管理员查证）。本轮零代码改动（无 mutation/探针），历史门禁/冒烟读数仍有效",
   "gate_retry": {
-    "count": 4,
-    "last_reason": "rw6 冒烟门 s005 FAIL=台账族第 6 次 CANTOPEN（56s 重试窗耗尽=升级判据触发真 bug 复查）+gap1 WinError 145 新签名——结构性降扰动四件（judge 禁字节码/pyc 卫生/robust_rmtree 有界重试/check Store 收缩写库瞬间；storage 零改动），门禁两连绿 321 passed+冒烟 24/24+mutation 双三连（.harness/flaky-ledger.md 第 3 行登记）；四次重开均为 runner 授权返工轮，非自行微调骗门"
+    "count": 5,
+    "last_reason": "rw7 冒烟门 s007 FAIL=台账族第 7 次 CANTOPEN（56s 重试窗耗尽=rw6 升级判据触发：判据点名处置=运维面需人授权）——本轮按判据 blocked_on 不猜，零代码改动；复跑加重证据=第 8 次同签名连挂（.harness/flaky-ledger.md 第 4 行登记）"
   },
   "validation": {
     "last_commands": [
-      "python scripts/gate.py ×2（tmp/gate-rw6-run2/3.log，各 321 passed+ruff+mypy exit 0；run1=ruff I001 过程读数留档）",
-      "python scripts/m2_smoke.py（tmp/m2-smoke-rw6-console-r1.log，24/24 exit 0）",
-      "mutation 双三连 tmp/mutation-rw6-{rmtree,judgeenv2}-*.log（绿/红/绿）+探针 tmp/repro-rw6-store-ghost*.log 四读数（机制复查，含撤回）",
-      "discipline_gate --paths tests（81 文件零违规）+ doc_drift_check（exit 1=rw3 同源两项形态误配，笔记声明缓办）"
+      "python scripts/gate.py（tmp/gate-r4-run1.log：1 failed/320 passed——test_f01_resume 同签名 storage.py:145 再挂，ruff+mypy 绿；复跑取证=第 8 次读数，非收口跑）",
+      "环境只读取证：Get-MpComputerStatus/Get-MpPreference/Get-Service（tmp/env-defender-rw7-r1.log）+ pytest 临时树规模（9 会话/33MB/4060 文件）"
     ],
-    "last_result": "passed",
+    "last_result": "blocked（复跑=同族红读数取证；历史收口读数 321×2+冒烟 24/24 仍有效，代码零改动）",
     "unverified": [
       {
         "item": "G3「干净环境」非严格（venv system-site-packages+roaming 旧装，import 来源已钉死）——声明性残余，验收包 #6①",
@@ -38,8 +36,8 @@
         "due_by": "2027-01-31"
       },
       {
-        "item": "rw6 口径：AV 抖动族已降扰动四件处置，持锁时长仍由用户环境决定、~56s 窗外极端风暴理论可触发，字段机制 Win32 层未实验钉死（探针记录+撤回在案）——验收包 #6⑧，新升级判据=再挂同签名且 56s 窗内不恢复→复查 AV 排除清单（需人授权）",
-        "due_by": "2027-01-31"
+        "item": "rw6 口径：AV 抖动族已降扰动四件处置，持锁时长仍由用户环境决定、~56s 窗外极端风暴理论可触发，字段机制 Win32 层未实验钉死——验收包 #6⑧——rw7 更新：升级判据已于 s007 触发+复跑第 8 次连挂（台账第 4 行），处置 blocked_on 待人裁定（AV 排除清单=运维面），due_by 改=待人裁定后重排",
+        "due_by": "待人裁定"
       },
       {
         "item": "CI g3-timing windows-latest 绿读数未归档（D-13 下仅回归参考）——验收包 #6⑦",
@@ -51,5 +49,5 @@
       }
     ]
   },
-  "notes": "rw5→rw6 两轮返工链：rw5 重试扩窗（f7d6146+656cf54+1ec50ef+7c3fbbc）不足以对抗无界持锁；rw6 升级复查后改结构性降扰动（168de5e+24697a4），storage.py 重试逻辑两轮零改动。current-task.md=仓库根级文件超出本 run 授权 write_paths（.harness/auto-run.json），未越权创建，缺口在 unverified 末条跟踪。"
+  "notes": "rw5→rw6→rw7 三轮返工链：rw5 重试扩窗（f7d6146+656cf54+1ec50ef+7c3fbbc）不足以对抗无界持锁；rw6 升级复查后改结构性降扰动（168de5e+24697a4），storage.py 重试逻辑两轮零改动；rw7=判据触发事件轮（3aad60d 零代码改动登记+环境只读补证+blocked_on）。current-task.md=仓库根级文件超出本 run 授权 write_paths（.harness/auto-run.json），未越权创建，缺口在 unverified 末条跟踪。"
 }
