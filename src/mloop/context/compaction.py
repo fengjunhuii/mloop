@@ -89,9 +89,24 @@ class Compactor:
         self._summary_max_tokens = summary_max_tokens
 
     def _summarize(self, middle: list[Message]) -> str:
-        transcript = "\n".join(
-            f"{message.role}: {message.text()}" for message in middle if message.text().strip()
-        )
+        # AC-M4-8 B1: tool results in the middle would otherwise vanish with
+        # their calls (message.text() is empty for tool rows) - keep one
+        # placeholder line each so the summary transcript shows they happened.
+        call_names = {
+            part.id: part.name
+            for message in middle
+            for part in message.parts
+            if isinstance(part, ToolCallPart)
+        }
+        lines: list[str] = []
+        for message in middle:
+            for part in message.parts:
+                if isinstance(part, ToolResultPart):
+                    label = call_names.get(part.call_id, part.call_id)
+                    lines.append(f"[tool result omitted: {label}]")
+            if message.text().strip():
+                lines.append(f"{message.role}: {message.text()}")
+        transcript = "\n".join(lines)
         request = LLMRequest(
             model=self._model_name,
             messages=[

@@ -1,6 +1,6 @@
 """Loop outcomes, turn results and the event vocabulary (TASK-6).
 
-13 stream-event constants form the kernel's observable surface; EventSink
+14 stream-event constants form the kernel's observable surface; EventSink
 payloads carry ``event`` plus context keys. Schema stays open on purpose.
 """
 
@@ -21,6 +21,7 @@ TOOL_COMPLETED = "tool.completed"
 TURN_COMPLETED = "turn.completed"
 BUDGET_EXHAUSTED = "budget.exhausted"
 SUMMARY_STARTED = "summary.started"
+CONTEXT_COMPACTED = "context.compacted"
 LOOP_WAITING = "loop.waiting"
 LOOP_INTERRUPTED = "loop.interrupted"
 LOOP_FINISHED = "loop.finished"
@@ -36,6 +37,7 @@ EVENT_CONSTANTS = (
     TURN_COMPLETED,
     BUDGET_EXHAUSTED,
     SUMMARY_STARTED,
+    CONTEXT_COMPACTED,
     LOOP_WAITING,
     LOOP_INTERRUPTED,
     LOOP_FINISHED,

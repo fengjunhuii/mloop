@@ -149,3 +149,43 @@ def test_b3_orphan_removal_standalone_keeps_intact_pairs() -> None:
     dangling = Message(role="assistant", parts=(ToolCallPart(id="dangling", name="g", arguments={}),))
     kept2 = drop_orphan_tool_results([dangling, Message.user("hi")])
     assert [m.role for m in kept2] == ["user"]
+
+
+# ------------------------------------------------- AC-M4-8 B1 placeholder lines
+
+
+def test_ac_m4_8_summarize_transcript_keeps_tool_result_placeholders() -> None:
+    fake = FakeModelClient(responses=[text_response("sum")])
+    compactor = Compactor(fake, keep_head=1, keep_tail=2)
+    messages = [
+        Message.system("s"),
+        Message.user("task " + "x" * 60),
+        Message(role="assistant", parts=(ToolCallPart(id="c9", name="grep", arguments={"q": "x"}),)),
+        Message.tool_result("c9", "RAW RESULT BODY " + "y" * 60),
+        Message.assistant_text("after tool"),
+        Message.user("done question " + "z" * 60),
+    ]
+    result = compactor.compact(messages)
+    assert result.summary_text == "sum"
+    transcript = fake.requests[0].messages[0].text()
+    assert "[tool result omitted: grep]" in transcript
+    # the raw tool body is not copied into the transcript - only the line remains
+    assert "RAW RESULT BODY" not in transcript
+
+
+def test_ac_m4_8_placeholder_falls_back_to_call_id_when_call_outside_middle() -> None:
+    # the tool call lives in the head window, only its result lands in the middle
+    fake = FakeModelClient(responses=[text_response("sum")])
+    compactor = Compactor(fake, keep_head=2, keep_tail=1)
+    head_call = Message(role="assistant", parts=(ToolCallPart(id="c-head", name="grep", arguments={}),))
+    messages = [
+        Message.system("s"),
+        head_call,
+        Message.tool_result("c-head", "body " + "y" * 60),
+        Message.assistant_text("after tool " + "x" * 60),
+        Message.user("tail question " + "z" * 60),
+    ]
+    result = compactor.compact(messages)
+    assert result.summary_text is not None
+    transcript = fake.requests[0].messages[0].text()
+    assert "[tool result omitted: c-head]" in transcript

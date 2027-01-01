@@ -97,7 +97,7 @@
 - **G 验证**：新用例绿+gate 全绿。
 - **H 阻塞**：无。
 
-## TASK-7: 口径批【状态：待办】
+## TASK-7: 口径批【状态：完成 r1（trial_id/approval_id 改 new_uuid_v7；ledger append flush+fsync+iter 单调校验（违反 StorageError）；interrupt 返回路径补 "interrupted" 信封 tool_result 配对同 id；anthropic 流式解析 message_start 取 usage.input_tokens（缺省 0）；test_m2_drills os.chdir→monkeypatch.chdir；run1 FAIL（tmp/gate-m4-t7-run1.log）→修复→run2 被执行者终止截断（tmp/gate-m4-t7-run2.log 无尾读数）；代码随提交 218db0b 入库，后续在含 T8 合并树上全量门禁实绿（tmp/gate-m4-baseline-r1.log pytest 388+tmp/gate-m4-t8-run1.log 392 passed）——状态行由续轮 executor 补记）】
 
 - **A 背景**：R-C-8/R-A 行3-9——trial_id/approval_id 用 uuid4（spec 5.2 规定 UUIDv7，goal 侧已有 new_uuid_v7 先例）；ledger 无 fsync/iter 单调校验（storage.py:637-644）；loop.py:222-232 interrupt 后 tool_use 无配对 tool_result；anthropic 流式不解析 message_start（llm/anthropic.py:206）；tests/acceptance/test_m2_drills.py:32 os.chdir。
 - **B 验收**：B1 trial_id/approval_id 改 new_uuid_v7（存量数据不迁移，新行生效）；B2 ledger append flush+fsync；append 前校验新 iter>该 goal 现有最大 iter（违反→StorageError）；B3 interrupt 返回路径构造 tool_result（"interrupted"信封）配对同 id；B4 anthropic 流式解析 message_start usage.input_tokens（缺省 0）；B5 test_m2_drills os.chdir→monkeypatch.chdir；B6 各项测试钉。
@@ -108,7 +108,7 @@
 - **G 验证**：新用例绿+gate 全绿（wire roundtrip 测试不回退）。
 - **H 阻塞**：无。
 
-## TASK-8: F1.7 压缩接线【状态：待办】
+## TASK-8: F1.7 压缩接线【状态：完成 r1（_summarize 对 middle 工具结果写占位行 `[tool result omitted: {name|call_id}]`（原始 body 不进 transcript，call 名取自 middle ToolCallPart、跨窗回退 call_id）；AgentLoop 每工作轮前 should_compact（LoopConfig.compact_trigger_tokens 默认 200000=5.4 budget_tokens，0.7 因子在 should_compact）→compact→继续，发 CONTEXT_COMPACTED 事件（events.py 第 14 个内核事件常量，test_b7 计数钉 13→14 同步更新，压缩自身消耗一次模型调用）；新测试 4 条（test_context 2+test_loop 2）；gate 392 passed tmp/gate-m4-t8-run1.log 一次绿）】
 
 - **A 背景**：R-C-5/R-A 行3-18——context/compaction.py 交付但 AgentLoop/cmd_run 零调用点；且 _summarize 只取 TextPart 丢 middle 工具结果。
 - **B 验收**：B1 _summarize 对 middle 段工具结果以占位符保留（如 `[tool result omitted: {tool_name or tool_use_id}]` 行）；B2 AgentLoop（或 cmd_run 组装处）在消息数/字符阈值触发 should_compact→compact 后继续；B3 测试：构造超阈值对话→断言压缩发生+占位行存在+首尾消息保留；B4 阈值默认值写明（如 40 轮/100k 字符，与 5.4 口径一致或注明新增默认）。

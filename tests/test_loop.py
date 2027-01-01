@@ -20,6 +20,7 @@ from mloop.budget import (
 from mloop.errors import ModelCallError, WaitingForUserInput
 from mloop.events import (
     BUDGET_EXHAUSTED,
+    CONTEXT_COMPACTED,
     EVENT_CONSTANTS,
     LOOP_FINISHED,
     LOOP_STARTED,
@@ -279,8 +280,9 @@ def test_b6_summary_round_records_usage_and_keeps_events() -> None:
 # ---------------------------------------------------------------- B7 events + hooks
 
 
-def test_b7_event_constants_thirteen_and_sink_receives_core_flow() -> None:
-    assert len(EVENT_CONSTANTS) == 13
+def test_b7_event_constants_fourteen_and_sink_receives_core_flow() -> None:
+    # AC-M4-8 added context.compacted as the 14th kernel event constant
+    assert len(EVENT_CONSTANTS) == 14
     fake = FakeModelClient(responses=[_tool_call("c5", "echo", {"value": "x"}), text_response("done")])
     sink = ListEventSink()
     loop = AgentLoop(model=fake, dispatcher=_registry().dispatcher(), sink=sink)
@@ -395,3 +397,59 @@ def test_b5_interrupt_mid_batch_pairs_pending_tool_result() -> None:
     assert [e.call_id for e in executed] == ["cA"], "cA dispatched before the interrupt hit"
     assert [e.call_id for e in synthetic] == ["cB"]
     assert synthetic[0].envelope == {"ok": False, "error": "interrupted", "error_type": "interrupted"}
+
+
+# ------------------------------------------------------ AC-M4-8 compaction wiring
+
+
+def test_ac_m4_8_loop_compacts_over_threshold_and_continues() -> None:
+    # call 1 = compaction summary, call 2 = the work round after compaction
+    fake = FakeModelClient(responses=[text_response("summary"), text_response("done")])
+    sink = ListEventSink()
+    filler = "x" * 120  # ~30 tokens per message; trigger is 0.7 * 50 = 35 tokens
+    head0 = Message.system("sys prompt")
+    head1 = Message.user("first task " + filler)
+    messages = [
+        head0,
+        head1,
+        Message(role="assistant", parts=(ToolCallPart(id="cT", name="echo", arguments={"value": filler}),)),
+        Message.tool_result("cT", "tool output " + filler),
+        Message.assistant_text("mid answer " + filler),
+        Message.user("user 1 " + filler),
+        Message.assistant_text("mid 2 " + filler),
+        Message.user("user 2 " + filler),
+        Message.assistant_text("mid 3 " + filler),
+        Message.user("final question " + filler),
+    ]
+
+    loop = AgentLoop(
+        model=fake,
+        sink=sink,
+        config=LoopConfig(model_name="m", compact_trigger_tokens=50),
+    )
+    result = loop.run(list(messages))
+
+    assert result.outcome == LoopOutcome.COMPLETED
+    assert any(e["event"] == CONTEXT_COMPACTED for e in sink.events)
+    # [0] = compaction summary call (its prompt carries the transcript with the
+    # placeholder line); [1] = the work round on the compacted message list
+    transcript = fake.requests[0].messages[0].text()
+    assert "[tool result omitted: echo]" in transcript
+    request = fake.requests[1]
+    assert request.messages[0] == head0  # head preserved
+    assert request.messages[1] == head1
+    texts = "\n".join(m.text() for m in request.messages)
+    assert "[compacted context summary]" in texts
+    assert request.messages[-1] == messages[-1]  # tail preserved
+
+
+def test_ac_m4_8_loop_under_threshold_never_compacts() -> None:
+    fake = FakeModelClient(responses=[text_response("done")])
+    sink = ListEventSink()
+    loop = AgentLoop(
+        model=fake,
+        sink=sink,
+        config=LoopConfig(model_name="m", compact_trigger_tokens=50),
+    )
+    loop.run([Message.user("tiny go")])
+    assert any(e["event"] == CONTEXT_COMPACTED for e in sink.events) is False

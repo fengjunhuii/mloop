@@ -16,9 +16,12 @@ from dataclasses import dataclass
 
 from mloop.budget import IterationBudget
 from mloop.collaboration import allowed_specs, tool_allowed
+from mloop.context.compaction import Compactor
+from mloop.context.estimation import estimate_messages_tokens, should_compact
 from mloop.errors import ModelCallError, WaitingForUserInput
 from mloop.events import (
     BUDGET_EXHAUSTED,
+    CONTEXT_COMPACTED,
     LOOP_FINISHED,
     LOOP_INTERRUPTED,
     LOOP_STARTED,
@@ -84,6 +87,9 @@ class LoopConfig:
     temperature: float | None = None
     max_tokens: int | None = None
     summary_max_tokens: int = 1024
+    # AC-M4-8 (F1.7): context window for should_compact; default mirrors the
+    # 5.4 budget_tokens=200000 and triggers at its 70% via should_compact.
+    compact_trigger_tokens: int = 200_000
 
 
 class AgentLoop:
@@ -115,6 +121,7 @@ class AgentLoop:
         self._interrupt_check = interrupt_check
         self._config = config if config is not None else LoopConfig()
         self._sleeper = sleeper
+        self._compactor = Compactor(self._model, model_name=self._config.model_name)
 
     def _emit(self, event: str, **payload: object) -> None:
         if self._sink is not None:
@@ -181,6 +188,19 @@ class AgentLoop:
                 )
             if not self._budget.consume_round():
                 return self._summary_round(messages, tool_events, usage_total)
+
+            # AC-M4-8 (F1.7): before spending a work round, compact if the
+            # running message list has reached the trigger. Compaction itself
+            # costs one model call (the middle summary) on the same client.
+            if should_compact(messages, self._config.compact_trigger_tokens):
+                compacted = self._compactor.compact(messages)
+                if compacted.summary_text is not None:
+                    messages = compacted.messages
+                    self._emit(
+                        CONTEXT_COMPACTED,
+                        removed=compacted.compacted_count,
+                        estimated_tokens=estimate_messages_tokens(messages),
+                    )
 
             self._emit(TURN_STARTED, round=self._budget.rounds_used)
             self._hook("on_turn_start", {"round": self._budget.rounds_used})
