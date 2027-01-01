@@ -25,11 +25,11 @@ jobs:
         run: python scripts/gate.py
 
   g3-timing:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: G3 timing (clean venv pip install -> first compare report, AC-M2-2 <= 30min)
+      - name: G3 timing regression (clean venv pip install -> first compare report <= 30min, D-13 Windows-only)
         run: python scripts/g3_timing.py

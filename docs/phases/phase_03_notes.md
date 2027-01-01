@@ -160,3 +160,11 @@
 ### G1 防植入组合路径（r10 承接②补强，AC-M1-1 的 M2 维护面）
 
 v23-v26 四用例（tests/acceptance/test_g1_injection.py）：直写 Store 植入伪 digest（armed root）拒 / 真实 digest 无 runner 文件拒 / runner 真证据落库控制组 / task_id 穿越直写拒——补齐 M1 评审指出的「v07-v10 全为 guard 单元级、组合路径零覆盖」缺口；mutation M1 三连（tmp/mutation-r10-m1-*.log）。
+
+## CI 腿闭环补记（2027-01-01，交互会话；用户裁定 D-13）
+
+- 用户转 Public 仓解除 GitHub 计费 blocked_on（原行 1 阻塞源）；CI run 53084212858（commit 601d401）实跑：gate windows-latest success + gate ubuntu-latest success（312 用例 Linux 全绿，含 tests/test_resume.py POSIX kill -9 腿实跑通过）。
+- **D-13（用户 AskUserQuestion waived）**：验收平台口径=Windows 单平台。AC-M2-2 按 Windows 本地读数验收（17.3s r10 / 18.7s 验证轮独立复跑，均 ≤30min）；AC-M2-4 按 Windows 腿验收（taskkill 实跑用例 + r10 心跳三用例）；CI ubuntu 腿与 POSIX 腿保留为回归参考（且实测通过）。
+- g3-timing 初版 CI 作业误配 ubuntu-latest（脚本 Windows 专用：venv/Scripts 硬编码，FileNotFoundError 即败）——已迁 windows-latest（D-13 一致），下 run 产出 Windows CI 回归读数。
+- AC-M2-2 / AC-M2-4 对账状态由 BLOCKED 改判 **passed（D-13 口径）**；AC-M2-7 仍待 TTY 人工腿（用户自做：tmp/tty-leg-m2a/ 工装就绪，审批 apr-b5278373dfd1 pending）。
+- 证据：tmp/ci-legs-m2a/run-53084212858-summary.md（job 结论表+失败栈）；规格 §8.2 D-13 登记（97b1cea 后续提交）。

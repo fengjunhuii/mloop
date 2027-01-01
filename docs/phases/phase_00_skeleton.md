@@ -14,7 +14,7 @@
 | AC | 结果 | 证据 |
 |---|---|---|
 | AC-M0-1 仓库+三目录骨架 | passed | git init（main）；src/tests/.github 存在，`ls` 可断言 |
-| AC-M0-2 CI 双平台 | **blocked_on** | workflow YAML 就位（windows+ubuntu matrix，入口=scripts/gate.py 与本地同一）；实跑需 GitHub 远端与 push 授权（见 §6 遗留） |
+| AC-M0-2 CI 双平台 | passed（2027-01-01 回填） | 用户转 Public 仓解计费阻塞后 CI 实跑：run 53084212858 gate windows+ubuntu **双平台 success**（312 用例/ruff/mypy，入口=scripts/gate.py 与本地同一）；证据 tmp/ci-legs-m2a/run-53084212858-summary.md |
 | AC-M0-3 THIRD_PARTY.md + 三篇 ADR | passed | THIRD_PARTY.md（Apache-2.0 登记）；docs/adr/0001/0002/0003 存在 |
 | AC-M0-4 运行时零第三方 | passed | tests/test_zero_deps.py（fresh subprocess + sys.stdlib_module_names 过滤） |
 
