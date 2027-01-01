@@ -47,8 +47,8 @@ mloop board [--port N]
 | 项 | 契约 |
 |---|---|
 | 传输 | stdio，换行分隔 **UTF-8** JSON-RPC 2.0（MCP stdio 传输；消息内禁换行；server 强制两端 UTF-8，Windows 管道默认 locale 编码不依赖，评审 F-1） |
-| 方法 | `initialize`（protocolVersion 回显客户端请求值；capabilities=`{"tools":{}}`；serverInfo=`{"name":"mloop","version":<包版本>}`）、`notifications/initialized`（通知，无响应）、`tools/list`、`tools/call`、`ping`；未知方法 → `-32601`；`params` 非 object（合法 JSON、非法 JSON-RPC 形态）→ `-32602`（id 回显）；服务端未预期异常 → `-32603`（id 回显，进程不退出） |
-| `.mloop/` 寻址 | 从 server 进程 cwd 向上找 `.mloop/`（与 CLI `find_mloop_dir` 同规则）；**找不到 → 启动即打 `-32000` 错误并退出（fail-fast，偏安全侧）**，后续请求无响应——宿主按启动失败处理 |
+| 方法 | `initialize`（protocolVersion 在支持集 {`2024-11-05`, `2025-06-18`} 内原样回显，集外/缺省/非字符串 → 回服务器最新支持版 `2025-06-18`（AC-M4-14，不逐字回显垃圾值）；capabilities=`{"tools":{}}`；serverInfo=`{"name":"mloop","version":<包版本>}`）、`notifications/initialized`（通知，无响应）、`tools/list`、`tools/call`、`ping`；未知方法 → `-32601`；`id` 非 string/number/null → `-32600`（响应 id=null，AC-M4-14）；`params` 非 object（合法 JSON、非法 JSON-RPC 形态）→ `-32602`（id 回显）；服务端未预期异常 → `-32603`（id 回显，进程不退出） |
+| `.mloop/` 寻址 | 只查 server 进程启动 cwd 的 `.mloop/`（不向上递归，与 CLI `find_mloop_dir` 实现一致——宿主须在含 `.mloop/` 的目录启动）；**找不到 → 启动即打 `-32000` 错误并退出（fail-fast，偏安全侧）**，后续请求无响应——宿主按启动失败处理 |
 | 工具结果形态 | `{"content":[{"type":"text","text":<JSON 字符串>}], "isError": bool}`；工具级错误（未知 goal/非法参数/**存储不可读**）→ `isError:true` + 原因文本，不断连接 |
 | 工具数 | **恰好 3 个只读工具**（AC-M3-3 列表断言；无任何写工具） |
 

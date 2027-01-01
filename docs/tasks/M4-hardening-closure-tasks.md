@@ -163,7 +163,7 @@
 - **G 验证**：归档在库+无 key 形态自检+gate 全绿（脚本不入 gate 面）。
 - **H 阻塞**：网络/配额失败→blocked_on 如实登记。
 
-## TASK-13: judge 政策文档+README 对齐【状态：待办】
+## TASK-13: judge 政策文档+README 对齐【状态：完成 r2（B1 NEW docs/judge-adopt-policy.md：七项执行语义声明表（执行内容/工作区暴露面/网络面/超时资源/评分边界/可复核性/密钥纪律）+沙箱化设计要点六分项（进程隔离/文件系统边界/网络门/资源门/审计闭环/降级路径——后续里程碑，本包不实现）；B2 claude-code README 步骤 1 与写路径纪律统一 mloop-mcp 形态；B3 两 README「向上找」改「只查启动 cwd（不向上递归，与 find_mloop_dir 实现一致——cli.py:132-137 核验）」；B4 grep 自洽：旧形态残留复扫时发现 docs/api_contract.md:51 同一陈旧表述（「向上找」），一并修正（选型注记：落在 B4「无残留」验收面内，docs 范围内最小改动）；环境注保留 python -I 形态仅为兼容性说明（标注仅系统级安装可用）；phase_04_notes.md 历史记录不改）】
 
 - **A 背景**：行 2 承接 5 的 M2 最小处置至今无落点（R-C 行3 发现 2）；R-A 行4-4/5——两 README 启动形态表述与清单不符（「python -I -m」vs 实际「mloop-mcp」；「向上找」vs 实现只查 cwd）。
 - **B 验收**：B1 NEW docs/judge-adopt-policy.md：第三方判据接入须声明执行语义（judge 进程执行什么/工作区代码是否被执行/超时与资源约束）+沙箱化设计要点（列后续，不在本包实现）；B2 integrations/claude-code/README.md 步骤 1 与环境注统一为 mloop-mcp 形态（消除 python -I 残留表述）；B3 两 README「从启动 cwd 向上找」改为「在含 .mloop/ 的目录启动」（与 find_mloop_dir 实现一致）或实现改向上查找（写明选型；推荐改文档，零代码）；B4 文档一致性自查（grep 无残留旧形态）。

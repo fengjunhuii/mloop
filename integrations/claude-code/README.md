@@ -4,7 +4,7 @@
 
 ## 安装
 
-1. 先在目标 Python 环境装好 mloop 本体：`pip install -e <本仓路径>`（MCP server 以 `python -I -m mloop.mcp` 启动，`python` 需指向该环境）；
+1. 先在目标 Python 环境装好 mloop 本体：`pip install -e <本仓路径>`（MCP server 以 `mloop-mcp` 启动——装完即出现在 PATH 的包装器，解释器自带正确环境；plugin.json 即此形态）；
 2. 在 Claude Code 中注册插件目录（插件市场可用后可直接指向本目录）：
    ```
    claude plugin add <本仓路径>/integrations/claude-code
@@ -23,7 +23,7 @@
 
 ## 写路径纪律
 
-三工具与看板全部只读；一切写经 CLI（`mloop ...`）。MCP server 从启动时的 cwd 向上找 `.mloop/`——在仓库根启动宿主即可。
+三工具与看板全部只读；一切写经 CLI（`mloop ...`）。MCP server 只查启动 cwd 的 `.mloop/`（不向上递归，与 find_mloop_dir 实现一致）——**在含 `.mloop/` 的目录启动宿主**。
 
 ## 环境注（2027-01-01 宿主腿实测）
 

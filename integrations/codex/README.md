@@ -5,7 +5,7 @@
 1. 目标 Python 环境 `pip install -e <本仓路径>`；
 2. 把 [`config-snippet.toml`](config-snippet.toml) 的 `[mcp_servers.mloop]` 一节并入
    `~/.codex/config.toml`（用户配置文件，由人操作；本仓不代写用户环境）；
-3. 在仓库根（含 `.mloop/` 的目录）启动 Codex 会话——MCP server 以该 cwd 向上找 `.mloop/`。
+3. 在含 `.mloop/` 的目录启动 Codex 会话——MCP server 只查启动 cwd 的 `.mloop/`（不向上递归，与 find_mloop_dir 实现一致）。
 
 ## 验收对照（AC-M3-4）
 
