@@ -1,0 +1,32 @@
+=== gate: pytest ===
+........................................................................ [ 18%]
+........................................................................ [ 37%]
+........................................................................ [ 55%]
+........................................................................ [ 74%]
+........................................................................ [ 92%]
+............................                                             [100%]
+388 passed in 326.17s (0:05:26)
+=== gate: ruff ===
+F401 [*] `mloop.messages.ToolResultPart` imported but unused
+  --> tests\test_loop.py:36:51
+   |
+34 | from mloop.llm.types import LLMResponse, StopReason
+35 | from mloop.loop import BUDGET_EXHAUSTED_INSTRUCTION, AgentLoop, LoopConfig, retry_backoff_delay
+36 | from mloop.messages import Message, ToolCallPart, ToolResultPart
+   |                                                   ^^^^^^^^^^^^^^
+37 | from mloop.protocols import CollaborationMode, ListEventSink
+38 | from mloop.tools import ToolRegistry
+   |
+help: Remove unused import: `mloop.messages.ToolResultPart`
+   |
+35 | from mloop.loop import BUDGET_EXHAUSTED_INSTRUCTION, AgentLoop, LoopConfig, retry_backoff_delay
+   - from mloop.messages import Message, ToolCallPart, ToolResultPart
+36 + from mloop.messages import Message, ToolCallPart
+37 | from mloop.protocols import CollaborationMode, ListEventSink
+   |
+
+Found 1 error.
+[*] 1 fixable with `--fix`.
+=== gate: mypy ===
+Success: no issues found in 39 source files
+gate FAILED: ruff

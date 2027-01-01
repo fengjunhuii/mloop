@@ -185,7 +185,7 @@
 - **G 验证**：新探针绿+gate 全绿+m3_smoke 17/17 不回退。
 - **H 阻塞**：无。
 
-## TASK-15: 零依赖哨兵扩面【状态：待办】
+## TASK-15: 零依赖哨兵扩面【状态：完成 r2（test_zero_deps.py 扩面：pkgutil.iter_modules 手工栈遍历 src/mloop 全部子模块（35 叶子+子包）逐一 importlib.import_module，第三方过滤口径不变（fresh subprocess+env 全替换[防 user-site .pth 启动钩子注入噪声——实测发现：继承环境跑会混入 pywin32/_distutils_hack 等四个环境层模块，全净 env 下不出现]+stdlib_module_names+__main__ 排除）；变异推演注记=子模块注入 import pytest 必红（测试注释钉推演路径）；原顶层哨兵测试保留不回退；新测试 1 条；联合门禁（T14+T15 同树）tmp/gate-m4-t14-t15-r2-run1.log 407 passed 一次绿）】
 
 - **A 背景**：R-A 行4-14——tests/test_zero_deps.py 只 import 顶层 `mloop`（__init__ 仅 __version__），子模块第三方导入面未钉。
 - **B 验收**：B1 哨兵遍历 src/mloop 全部子模块（pkgutil.iter_modules 递归）逐一 import，任一第三方→红；B2 fresh subprocess+stdlib_module_names 过滤口径不变（含 __main__ 排除先例）；B3 现有零依赖行为不回退（正向变异思路：注入 import pytest 必红——读码推演即可）。
