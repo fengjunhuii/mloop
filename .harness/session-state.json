@@ -7,7 +7,7 @@
     "宿主腿归档后人追认行 4（验收包 #8 八件裁定，#8⑧=r2 POST RST 返工追认；机器重验由 runner 在宿主腿留档后重跑）",
     "行 3 机器初审 PASS 仍待人追认（[W]）——追认后翻 ✅；两行互不阻塞"
   ],
-  "blocked_on": "行4 verdict 返工轮（run autopilot-20270101-194238 r2）：verdict 返工清单 2 条（AC-M3-2/4 宿主会话腿）均为非代码返工——装真 Claude Code 插件需写用户级宿主配置（~/.claude 面）、Codex 腿需并入 ~/.codex/config.toml+真会话冒烟，均不在授权 write_paths（仅仓内路径）且属无人值守禁做项（宿主/运维面；授权记录明示「宿主腿留验收人」），verdict 明示「不可由执行者自动闭合」→执行侧零代码改动、门禁冒烟零重跑（树 c28ae9a 与 verdict 基准一致，verdict 内验证实跑全绿）→待人执行验收包 #8① 两腿并归档后交 runner 重验；执行侧文档链已落盘（笔记 §11+验收包头注+大纲行 4 备注+verdict 入库，本轮提交）",
+  "blocked_on": null,
   "gate_retry": {
     "count": 1,
     "last_reason": "r1 收口后 runner 冒烟门挂 test_error_paths_404_400_405（POST-405 WinError 10053）——非环境抖动：split 探针实锤 do_POST 未排空请求体→RST 丢响应；修复后门禁两连绿 371×2+冒烟双绿一次通过（AV 台账族仍未复发）"
