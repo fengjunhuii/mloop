@@ -42,7 +42,7 @@ mloop board [--port N]
 
 安全三问（投影面）：①谁有权调用=仅本机回环进程/浏览器（无认证是 D-4 已确认口径）；②最坏泄露=本地仓库的 goal/台账/审批/报告明文（不上网、不监听外卡）；③滥用路径=无写路径 → 攻击面收敛为读（AC-M3-1 双门为证）。
 
-## 2. MCP server — `python -m mloop.mcp`（F6.3，M3）
+## 2. MCP server — `mloop-mcp`（F6.3，M3；console-script 入口，`pip install -e .` 后 PATH 可解析；兼容形态 `python -I -m mloop.mcp` 需系统级安装，见 integrations README 环境注）
 
 | 项 | 契约 |
 |---|---|

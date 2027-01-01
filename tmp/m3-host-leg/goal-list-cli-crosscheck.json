@@ -1,0 +1,21 @@
+{
+  "goals": [
+    {
+      "goal_id": "01a2d12b-a303-73ca-a869-067ebe521cfb",
+      "title": "host-leg-probe-2",
+      "template_id": "optimize-loop",
+      "eval_id": null,
+      "status": "draft",
+      "budget_rounds": 8,
+      "budget_tokens": 200000,
+      "budget_state": "ok",
+      "lease_owner": null,
+      "lease_until": null,
+      "kill_flag": 0,
+      "pause_reason": null,
+      "paused_at": null,
+      "created_at": 1798805627,
+      "updated_at": 1798805627
+    }
+  ]
+}
