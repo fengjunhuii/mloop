@@ -1,0 +1,24 @@
+=== gate: pytest ===
+........................................................................ [ 19%]
+........................................................................ [ 38%]
+........................................................................ [ 57%]
+........................................................................ [ 77%]
+........................................................................ [ 96%]
+.............                                                            [100%]
+373 passed in 377.50s (0:06:17)
+=== gate: ruff ===
+BLE001 Do not catch blind exception: `Exception`
+  --> src\mloop\dashboard.py:84:16
+   |
+82 |         except sqlite3.OperationalError as error:
+83 |             self._send_json(503, {"error": f"read-only store unavailable: {error}"})
+84 |         except Exception as error:
+   |                ^^^^^^^^^
+85 |             # AC-M4-1 last-resort net: an unclassified failure (e.g. a corrupt
+86 |             # read-only file raising UnicodeDecodeError, which none of the
+   |
+
+Found 1 error.
+=== gate: mypy ===
+Success: no issues found in 39 source files
+gate FAILED: ruff
