@@ -174,7 +174,7 @@
 - **G 验证**：grep 自洽+gate 全绿（文档改不入 gate 面但 ruff 扫 scripts/docs 不涉）。
 - **H 阻塞**：无。
 
-## TASK-14: mcp 协议容忍级【状态：待办】
+## TASK-14: mcp 协议容忍级【状态：完成 r2（支持集=（"2024-11-05", "2025-06-18"）写明于 mcp.py 常量：集内回显、集外/缺省/非字符串→回服务器最新支持版 2025-06-18（MCP 协商语义=客户端拿服务器版自行决定，不逐字回显垃圾值）；id 校验前置：非 string/int/float（bool 显式排除——Python bool 是 int 子类；null=通知语义放行）→-32600 且响应 id=null（非法 id 不可回显）；新测试 3 条（单测伪版本四形态×→最新版/单测怪 id 三形态拒+合法 id 三形态过/真 stdio 探针一次进程四请求三形态断言）；m3_smoke 17/17 不回退（tmp/m4-smoke-m3-r2-run1.log）；api_contract.md §2 方法行同步新行为；联合门禁（T14+T15 同树）tmp/gate-m4-t14-t15-r2-run1.log 407 passed 一次绿）】
 
 - **A 背景**：R-A 行4-2/3——initialize 把客户端 protocolVersion 原样回显（bogus 版本也声称支持）；JSON-RPC id 非 string/number/null 原样回显。
 - **B 验收**：B1 initialize：客户端版本在支持集（如 2024-11-05/2025-06-18，写明集合）→回显；未知→按服务器最新支持版应答（响应含所选版本，不逐字回显垃圾值）；B2 id 非 string/number/null→-32600 Invalid Request 错误响应；B3 测试：真 stdio 探针三形态（合法版本/伪版本/怪 id）断言。

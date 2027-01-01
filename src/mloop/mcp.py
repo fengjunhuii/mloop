@@ -57,7 +57,10 @@ SUPPORTED_TOOLS: list[dict] = [
     },
 ]
 
-_PROTOCOL_VERSION_FALLBACK = "2025-06-18"
+# MCP protocol revisions this server speaks (AC-M4-14): a client asking for a
+# version outside the set gets the server's latest, never an echo of garbage.
+_SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-06-18")
+_PROTOCOL_VERSION_LATEST = "2025-06-18"
 
 
 class ProjectionToolError(Exception):
@@ -120,6 +123,11 @@ def handle_message(message: object, mloop_dir: Path) -> dict | None:
         return _rpc_error(None, -32600, "request must be an object")
     method = message.get("method")
     request_id = message.get("id")
+    if request_id is not None and (
+        isinstance(request_id, bool) or not isinstance(request_id, (str, int, float))
+    ):
+        return _rpc_error(None, -32600,
+                          f"id must be a string, number, or null, got {type(request_id).__name__}")
     params = message.get("params")
     if params is not None and not isinstance(params, dict):
         return _rpc_error(request_id, -32602,
@@ -127,7 +135,7 @@ def handle_message(message: object, mloop_dir: Path) -> dict | None:
     if method == "initialize":
         params = params or {}
         requested = params.get("protocolVersion")
-        version = requested if isinstance(requested, str) else _PROTOCOL_VERSION_FALLBACK
+        version = requested if requested in _SUPPORTED_PROTOCOL_VERSIONS else _PROTOCOL_VERSION_LATEST
         return {
             "jsonrpc": "2.0",
             "id": request_id,

@@ -46,6 +46,61 @@ def test_initialize_echoes_client_version() -> None:
     assert isinstance(fallback["result"]["protocolVersion"], str)
 
 
+def test_ac_m4_14_unknown_version_gets_server_latest_not_echo() -> None:
+    for bogus in ("9.9.9-garbage", 123, {"evil": "dict"}, None):
+        response = handle_message(
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+             "params": {"protocolVersion": bogus}},
+            Path("."),
+        )
+        assert response["result"]["protocolVersion"] == "2025-06-18", f"bogus={bogus!r}"
+
+
+def test_ac_m4_14_invalid_id_types_get_32600() -> None:
+    for bad_id in (["list"], {"dict": 1}, True):
+        response = handle_message(
+            {"jsonrpc": "2.0", "id": bad_id, "method": "ping"}, Path(".")
+        )
+        assert response["error"]["code"] == -32600, f"bad_id={bad_id!r}"
+        assert response["id"] is None  # invalid id cannot be echoed back
+    for good_id in ("str-id", 7, 1.5):
+        response = handle_message({"jsonrpc": "2.0", "id": good_id, "method": "ping"}, Path("."))
+        assert response["result"] == {} and response["id"] == good_id
+
+
+def test_stdio_subprocess_protocol_tolerance(tmp_path, monkeypatch) -> None:
+    # AC-M4-14 B3: real stdio probe, three forms over one process -
+    # supported version echoes, bogus version gets server latest, weird id
+    # gets -32600 and cannot crash or hang the connection.
+    workspace, _goal_id = build_workspace(tmp_path, monkeypatch)
+    requests = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+         "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "probe"}}},
+        {"jsonrpc": "2.0", "id": 2, "method": "initialize",
+         "params": {"protocolVersion": "0.0.0-not-real", "capabilities": {}, "clientInfo": {"name": "probe"}}},
+        {"jsonrpc": "2.0", "id": {"weird": ["id"]}, "method": "ping"},
+        {"jsonrpc": "2.0", "id": 3, "method": "ping"},
+    ]
+    stdin = "\n".join(json.dumps(message) for message in requests) + "\n"
+    completed = subprocess.run(
+        [sys.executable, "-m", "mloop.mcp"],
+        input=stdin.encode("utf-8"),
+        capture_output=True,
+        cwd=workspace,
+        env=_mcp_env(),
+        timeout=120,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr.decode("utf-8", "replace")
+    lines = [line for line in completed.stdout.decode("utf-8").splitlines() if line.strip()]
+    assert len(lines) == 4, f"expected 4 responses, got {len(lines)}"
+    r1, r2, r_weird, r3 = (json.loads(line) for line in lines)
+    assert r1["id"] == 1 and r1["result"]["protocolVersion"] == "2024-11-05"
+    assert r2["id"] == 2 and r2["result"]["protocolVersion"] == "2025-06-18"
+    assert r_weird["id"] is None and r_weird["error"]["code"] == -32600
+    assert r3["id"] == 3 and r3["result"] == {}
+
+
 def test_notifications_silence_and_unknown_method() -> None:
     assert handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"}, Path(".")) is None
     assert handle_message({"jsonrpc": "2.0", "id": 3, "method": "ping"}, Path("."))["result"] == {}
