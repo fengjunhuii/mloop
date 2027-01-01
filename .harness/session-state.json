@@ -1,13 +1,13 @@
 {
   "task": "行3 M2 控制面+资产（AC-M2-1..10）——rw7 blocked_on 事件登记轮（run autopilot-20270101-131747 第 4 轮 rework）",
-  "current_phase": "行 3 ⏳：rw7 升级判据触发（台账族第 7/8 次零代码差两连挂），零代码改动 blocked_on 待人裁定环境面处置",
+  "current_phase": "行 3 blocked_on 已由人解除(2027-01-01):用户裁定菜单A并授权直接操作——Defender排除pytest-of-27833临时树已落地（UAC提权执行回读tmp/excl-result.txt），行为学验证门禁两连绿+冒烟24/24（tmp/gate-post-av-run1/2.log、tmp/m2-smoke-post-av-console-r1.log），大纲行3已记人解除",
   "last_updated": "2027-01-01",
   "next_3_steps": [
     "人裁定环境面处置（验收包 #8⑭ 菜单）：A 管理员查证/按需增配 Defender 排除（推荐）/B 流程面容忍复跑追认/C 代码面新返工授权（不推荐）——自验入口=台账第 4 行+笔记「返工轮 rw7 记录」节",
     "裁定落地后：门禁×2（绿时预期 321 passed）+冒烟 24/24 → 行 3 收口（⏳ 保持）→ 机器重验+人追认",
     "追认后翻 ✅（ratify），随后行 4 M3 看板+宿主"
   ],
-  "blocked_on": "AV 抖动族（flaky-ledger 第 4 行）：s007 冒烟（第 7 次）+当前树复跑 tmp/gate-r4-run1.log（第 8 次，test_f01_resume 同签名同位置 storage.py:145）零代码差两连挂，rw6 三处登记的升级判据触发——判据点名处置（复查 AV 排除清单/环境隔离）属运维面需人授权（auto-run.json denied 含 ops_authorization）；代码面再扩窗已被 rw6 实证定性输面不重启。环境只读补证：Defender 实时防护 ON+SysMain/WSearch Running，ExclusionPath 已配 1 条但非管理员不可读值（是否覆盖 pytest 临时树待人管理员查证）。本轮零代码改动（无 mutation/探针），历史门禁/冒烟读数仍有效",
+  "blocked_on": null,
   "gate_retry": {
     "count": 5,
     "last_reason": "rw7 冒烟门 s007 FAIL=台账族第 7 次 CANTOPEN（56s 重试窗耗尽=rw6 升级判据触发：判据点名处置=运维面需人授权）——本轮按判据 blocked_on 不猜，零代码改动；复跑加重证据=第 8 次同签名连挂（.harness/flaky-ledger.md 第 4 行登记）"
