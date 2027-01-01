@@ -43,3 +43,36 @@ def test_api_key_never_in_repr() -> None:
     rendered = repr(config)
     assert "sk-super-secret-key" not in rendered
     assert "glm-4.7" in rendered
+# ---------------------------------------------------------------- AC-M4-11: MLOOP_LIVE_MODEL switch
+
+
+def test_ac_m4_11_real_provider_refused_without_live_switch(monkeypatch) -> None:
+    from mloop.cli import UsageError, _build_model_client
+
+    monkeypatch.delenv("MLOOP_LIVE_MODEL", raising=False)
+    monkeypatch.setenv("MLOOP_LLM_CONFIG", "whatever.json")
+    with pytest.raises(UsageError, match="MLOOP_LIVE_MODEL"):
+        _build_model_client()
+
+
+def test_ac_m4_11_live_switch_with_external_config_constructs_offline(monkeypatch, tmp_path) -> None:
+    import json
+
+    from mloop.cli import _build_model_client
+
+    monkeypatch.setenv("MLOOP_LIVE_MODEL", "1")
+    config_file = tmp_path / "llm.json"
+    config_file.write_text(json.dumps({"api": "zhipu", "model": "glm-4.7"}), encoding="utf-8")
+    monkeypatch.setenv("MLOOP_LLM_CONFIG", str(config_file))
+    client = _build_model_client()
+    assert client.config.api == "openai-chat-completions"  # zhipu alias normalized
+    assert client.config.base_url == ZHIPU_DEFAULT_BASE_URL
+
+
+def test_ac_m4_11_live_switch_without_config_still_refused(monkeypatch) -> None:
+    from mloop.cli import UsageError, _build_model_client
+
+    monkeypatch.setenv("MLOOP_LIVE_MODEL", "1")
+    monkeypatch.delenv("MLOOP_LLM_CONFIG", raising=False)
+    with pytest.raises(UsageError, match="MLOOP_LLM_CONFIG"):
+        _build_model_client()

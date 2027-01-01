@@ -141,7 +141,7 @@
 - **G 验证**：新用例绿+gate 全绿。
 - **H 阻塞**：无。
 
-## TASK-11: MLOOP_LIVE_MODEL 开关【状态：待办】
+## TASK-11: MLOOP_LIVE_MODEL 开关【状态：完成 r2（_build_model_client 入口 MLOOP_LIVE_MODEL 未设（非 "1"）即 raise UsageError（文案指引开关与 D-6 key 纪律），设 "1" 后按既有 MLOOP_LLM_CONFIG 路径构造；FakeProvider 测试路径不经此函数不受影响；新测试 3 条（未设拒/设 1+假配置离线构造成功（zhipu 别名归一+默认 base_url 断言）/设 1 无配置仍拒）；门禁 r1 被 r2 前执行超时截断（tmp/gate-m4-t11-run1.log pytest 53% 处，如实留档）→r2 全绿 403 passed tmp/gate-m4-t11-run2.log）】
 
 - **A 背景**：D-6/D-14 机制口径——开关仅存在于文档，src 无实现（三轮评审点名）；真模型调用需显式开关+外部凭证。
 - **B 验收**：B1 真实 provider 构造路径（cli.py _build_model_client 或 llm/config.py 工厂）在 MLOOP_LIVE_MODEL 未设（非 "1"）时 raise UsageError（文案指引开关与 D-6）；B2 设 "1" 时按 MLOOP_LLM_CONFIG 外部凭证构造（既有路径）；B3 FakeProvider 路径不受开关影响；B4 测试（离线）：未设→拒；设 1+假配置文件→构造成功（不真联网）。

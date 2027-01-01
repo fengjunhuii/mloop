@@ -472,7 +472,18 @@ def cmd_goal_show(args: argparse.Namespace) -> tuple[dict, int]:
 
 
 def _build_model_client():
-    """Real path: provider config via MLOOP_LLM_CONFIG (JSON) or env key."""
+    """Real path: explicit live switch + provider config via MLOOP_LLM_CONFIG (D-6).
+
+    AC-M4-11: the switch is deliberately not a default - real provider
+    construction without it would let a stray env var put paid calls on the
+    happy path. Tests inject fakes directly and never pass through here.
+    """
+    if os.environ.get("MLOOP_LIVE_MODEL") != "1":
+        raise UsageError(
+            "real model calls are gated (D-6): set MLOOP_LIVE_MODEL=1 and point "
+            "MLOOP_LLM_CONFIG at a JSON file with {api, model, api_key?, base_url?} "
+            "(keys never live in the repo)"
+        )
     config_path = os.environ.get("MLOOP_LLM_CONFIG", "")
     if not config_path:
         raise UsageError(
