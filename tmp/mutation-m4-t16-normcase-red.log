@@ -1,0 +1,18 @@
+....F.............                                                       [100%]
+================================== FAILURES ===================================
+__________ test_bare_directory_pattern_catches_case_variants_windows __________
+
+    @pytest.mark.skipif(os.name != "nt", reason="normcase case-folding is Windows semantics (D-13)")
+    def test_bare_directory_pattern_catches_case_variants_windows() -> None:
+        # AC-M4-3 (R-A-3): the bare-directory first rule compared case-sensitively,
+        # so on Windows (case-insensitive filesystem) a case variant walked right
+        # past `secrets` - normcase semantics close that escape hatch.
+        policy = SafetyPolicy(denylist=("secrets",))
+>       assert denylist_hit(policy, "SECRETS/token.txt") == "secrets"
+E       AssertionError: assert None == 'secrets'
+E        +  where None = denylist_hit(SafetyPolicy(denylist=('secrets',), max_files=200), 'SECRETS/token.txt')
+
+tests\test_safety.py:66: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_safety.py::test_bare_directory_pattern_catches_case_variants_windows
+1 failed, 17 passed in 0.25s

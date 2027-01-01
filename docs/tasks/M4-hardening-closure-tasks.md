@@ -196,7 +196,7 @@
 - **G 验证**：哨兵绿+gate 全绿。
 - **H 阻塞**：无。
 
-## TASK-16: 阶段收口【状态：待办】
+## TASK-16: 阶段收口【状态：完成 r2（门禁×2 同轮同树：tmp/gate-m4-t16-final-r2-run1.log+run3.log 各 407 passed+ruff+mypy exit 0×2（两连间一次后台时限截断如实留档 run2-killed-partial.log，树零变化）；冒烟 m3 17/17+m2 24/24（tmp/m4-smoke-m3-r2-run1.log+m2 同款，exit 0×2）；mutation 抽查 ≥2 三连读数落 tmp/：心跳 lost 置位恒假（hblost：6 passed/1 failed 恰目标测试/6 passed）+denylist normcase 恒等（normcase：18 passed/1 failed 恰裸目录 Windows 用例/18 passed）；阶段笔记 docs/phases/phase_05_notes.md（八节+AC-M4 对账表 15/15）；验收包 docs/phases/phase_05_package.md（10 项+减项声明+#8 裁定 8 件）；ROADMAP 行 5 ⏳+证据+SHA+「←当前」核对（该行本无此标记，无需摘除）；白名单提交=收口批+ROADMAP 批两笔）】
 
 - 门禁×2（同轮同树）+冒烟（profile.run_smoke：gate+m2_smoke；如 M3 冒烟已并入则按 profile 现值）+mutation 抽查 ≥2 关键断言（心跳 lost 置位恒假变异/denylist normcase 恒真变异）三连读数落 tmp/、阶段笔记 docs/phases/phase_05_notes.md（八节+AC-M4 对账表）、验收包 docs/phases/phase_05_package.md、ROADMAP 行 5 回写 ⏳+证据+SHA+摘「←当前」（不翻 ✅）、白名单提交。
 

@@ -1,0 +1,44 @@
+....F.                                                                   [100%]
+================================== FAILURES ===================================
+________ test_heartbeat_store_init_failure_sets_lost_and_writes_audit _________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2871/test_heartbeat_store_init_fail0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001EAB39B9A90>
+
+    def test_heartbeat_store_init_failure_sets_lost_and_writes_audit(tmp_path, monkeypatch) -> None:
+        # R-A-3 / AC-M4-2: Store construction used to sit outside any retry - a
+        # transient lock family lasting past one attempt killed the heartbeat
+        # thread silently and ``lost`` never flipped. Exhaustion must be honest:
+        # lost flips (the run-side poll reads exactly this flag) and an audit row
+        # lands with reason=heartbeat_store_init.
+        import sqlite3
+    
+        from mloop import goals as goals_module
+        from mloop.goals import LeaseHeartbeat
+    
+        mloop_dir = tmp_path / ".mloop"
+        mloop_dir.mkdir()
+        db_path = mloop_dir / "mloop.db"
+    
+        attempts: list[int] = []
+    
+        def failing_store(_path):
+            attempts.append(1)
+            raise sqlite3.OperationalError("database is locked (simulated AV hold)")
+    
+        monkeypatch.setattr(goals_module, "Store", failing_store)
+        monkeypatch.setattr(goals_module.time, "sleep", lambda _s: None)  # no real backoff in-test
+    
+        beat = LeaseHeartbeat(db_path, "hb-goal", "run:1:1", interval=0.05)
+        beat.start()
+        beat.stop()  # joins the thread
+        assert attempts, "Store construction must have been attempted"
+>       assert beat.lost is True, "store-init exhaustion must flip lost (run side observable)"
+E       AssertionError: store-init exhaustion must flip lost (run side observable)
+E       assert False is True
+E        +  where False = <mloop.goals.LeaseHeartbeat object at 0x000001EAB39BA9C0>.lost
+
+tests\test_lease_race.py:284: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_lease_race.py::test_heartbeat_store_init_failure_sets_lost_and_writes_audit
+1 failed, 5 passed in 13.63s
