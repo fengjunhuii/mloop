@@ -1,0 +1,2 @@
+{"action": "approval_requested", "approval_id": "apr-b5278373dfd1", "goal_id": "01a2cf58-0b51-7eae-9116-45eefc1b143f", "kind": "write_file", "ts": 1798774983.5163553}
+{"action": "approval_decided", "approval_id": "apr-b5278373dfd1", "decision": "approved", "ts": 1798775635.9024882}

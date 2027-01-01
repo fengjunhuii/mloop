@@ -1,0 +1,12 @@
+{
+  "eval_id": "demo-fix",
+  "signal_type": "tests",
+  "criterion": {
+    "command": "python judge.py --workspace {workspace} --task {task}",
+    "pass_score": 1.0,
+    "min_score": 0.0,
+    "timeout_seconds": 600
+  },
+  "shortcut_overlay": "shortcut",
+  "validity": "draft"
+}
