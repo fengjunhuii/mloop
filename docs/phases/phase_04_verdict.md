@@ -1,48 +1,37 @@
-所有验证完成。汇总结论：AC-1/3/5 本人实跑全绿(门禁 371+冒烟 17/17+24/24+文件复算 0.75 一致);AC-2/4 宿主会话腿(装插件后 /mloop、Codex 会话内工具调用)无任何冒烟记录存在，执行者自评亦标 ⏳ 留人——证据不足以判，按规则 BLOCKED→结论 FAIL。
+# 第 4 行 机器验收初审(run autopilot-20270101-211621,第 1 次)
 
-# 第 4 行 机器验收初审(run autopilot-20270101-194238,第 1 次)
+结论： PASS
 
-结论: FAIL
-
-AC 总数: 5
+AC 总数： 5
 
 ## 逐条验收
 
-表中 AC-1..AC-5 对应规格 AC-M3-1..5;全部证据均为本人本轮实跑或本人打开核对。
-
 | AC | 结果 | 证据 | 备注 |
 |---|---|---|---|
-| AC-1 | PASS | tests/test_dashboard.py::test_ast_scan_finds_no_write_calls(写调用名单+写 SQL 字面量+禁 Store+唯一 connect=mode=ro+execute 全 SELECT)与 open 写形态参数化 4 例、test_all_get_endpoints_serve_and_leave_db_mtime_unchanged(mloop.db mtime 前后逐位相同)——均在本人实跑 gate(371 passed+ruff+mypy 全绿，exit 0)内；本人实跑 m3 冒烟 17/17(7737 九端点真打+验后端口释放)；黑盒留档 tmp/blackbox-m3-r4-probe.log(mtime+size 逐位不变)；源码走读 dashboard.py(仅回环 ("127.0.0.1",port) 硬绑定、GET-only、POST/PUT/DELETE/PATCH 排空后 405)+projection.py(open_ro mode=ro) | 静态+运行时双门成立；-wal/-shm 边车已披露(只及缓存文件不及 db 本体) |
-| AC-2 | BLOCKED | 可自动化腿全绿：tests/test_integrations.py 5 例(plugin.json 与 .mcp.json 同源、commands/mloop.md+SKILL.md frontmatter 与三工具引用，本人 gate 实跑内)+本人实跑 m3 冒烟 MCP 真 stdio 握手三工具真数据；但规格验证方式「宿主内冒烟记录」(装插件后 /mloop 入口、skills 分发、三工具在真 Claude Code 会话可用)零留档存在——integrations/claude-code/README.md 明文该腿由人执行，验收包 #6①/#8① 亦列 unverified 留人 | 服务器侧(协议+数据)已证，宿主会话行为未证；装插件=改用户级宿主配置，验收者不可代做；证据不足不许猜 → BLOCKED |
-| AC-3 | PASS | 本人实跑 m3 冒烟真 stdio 子进程断言「tools/list is exactly 3 read-only tools :: goal_status,ledger_tail,should_run」+三工具 tools/call 真数据+未知工具 isError 文本点名恰 3;src/mloop/mcp.py SUPPORTED_TOOLS 恰 3 条目(should_run/goal_status/ledger_tail)走读；tests/test_mcp.py 协议级断言在本人 gate 实跑内 | 无任何写工具；ledger_tail n 钳制行为冒烟内亦验 |
-| AC-4 | BLOCKED | 可自动化腿全绿：tests/test_integrations.py::test_codex_snippet_declares_the_same_server(config-snippet.toml 与插件 manifest 同一 server 命令行 python -I -m mloop.mcp,本人 gate 实跑内)；但规格验证方式「goal_status 查询与 should_run 决策在 Codex 会话内可用——冒烟记录」零留档存在——integrations/codex/README.md 明文该腿由人执行(需并入 ~/.codex/config.toml 用户配置+真 Codex 会话)，验收包 #6①/#8① 亦列 unverified 留人 | 与 AC-3 同一进程面已证，Codex 会话内行为未证 → BLOCKED |
-| AC-5 | PASS | 本人实跑 m3 冒烟：run 结束 payload calibration 字段={iterations_recorded:8, scoreable:8, hits:6, rate:0.75, computable:true};本人对夹具 calibration.jsonl 独立逐行复算=8 行全 scoreable、hits=6/8→0.75、computable=True,与上报逐字段一致(本人手核 hit 映射 improve-keep=1/improve-revert=0/not_improve-keep=0 与规格映射一致)；tests/test_calibration.py oracle 手算单测(含 computable@5 边界与 crash/unscored 不计分)+test_m3_wiring.py ≥5 轮集成在本人 gate 实跑内；黑盒留档 tmp/blackbox-m3-r4-probe.log 0.75 双侧一致 | ≥5 轮可复算成立 |
+| AC-1 | PASS | 本会话亲跑 `python scripts/gate.py`=371 passed+ruff 全绿+mypy 39 文件 clean,内含 tests/test_dashboard.py::test_ast_scan_finds_no_write_calls、test_all_get_endpoints_serve_and_leave_db_mtime_unchanged、test_post_405_survives_late_arriving_body;另亲跑 `python -I scripts/m3_smoke.py`=17/17(7737 真板 9 端点 200+端口释放)；我自建独立探针(仓外临时副本起真板):9 个 GET 全 200+未知 goal 404+非法 id 400+带体 POST 405,mloop.db sha256 与 mtime+size 前后逐位不变；留档旁证 tmp/blackbox-m3-r4-probe.log、tmp/gate-173546-r2-run1/2.log(371×2) | AC-M3-1;-shm 边车文件变动为 dashboard.py docstring 披露的 mode=ro 已知行为，db 本体字节级不写，判据(mloop.db mtime 不变)成立 |
+| AC-2 | PASS | tmp/m3-host-leg/run-summary.md+m3-claude-host-smoke-r7.json+r7-result-utf8.txt:插件真安装(validate→marketplace add→plugin install user scope)+真会话冷加载三只读工具各一次返回真实 JSON,/mloop 命令+mloop-loop skill 双可见;integrations/claude-code/ 8 文件在库(tests/test_integrations.py 5 例在 gate 371 内)；我用 stdio 真握手对同一 workspace 独立复现三工具返回，与转录 JSON 逐字节一致 | AC-M3-2;宿主腿由交互会话在用户全自动委托下执行(大纲行 4 人解除记录)；转录内 permission_denials 显示宿主被拒 bash 直查 db 后改走 MCP 工具——真实性旁证；本环境不可重装插件复跑，判据=留档+协议级独立复现一致 |
+| AC-3 | PASS | tests/test_mcp.py::test_tool_list_is_exactly_three_readonly(gate 371 内)+冒烟 17/17 内 tools/list 恰 3 断言+tmp/blackbox-m3-r4-probe.log;我的独立探针:`python -m mloop.mcp` 真 stdio tools/list 恰 [should_run, goal_status, ledger_tail] 共 3 个，全部带 inputSchema+description,无任何写工具 | AC-M3-3 |
+| AC-4 | PASS | tmp/m3-host-leg/m3-codex-host-smoke-r7.out/.err:`codex exec` 真 session id(01a2d163-…,model gpt-6.3-astra),mloop MCP 服务器不在初始化失败列表(失败仅用户原有 3 个)，goal_status/should_run 两工具 started/completed,真实 JSON 归档；integrations/codex/config-snippet.toml 在库(test_integrations.py::test_codex_snippet_declares_the_same_server 在 gate 内)；我的独立 stdio 复现与该 JSON 逐字段一致(与 Claude 腿构成三源一致) | AC-M3-4;config 并入 ~/.codex(留备份)与 stdin 管道修复均由交互会话执行并归档于 run-summary |
+| AC-5 | PASS | tests/test_calibration.py 7 例(含 test_ac_m3_5_five_iteration_run_hit_rate_computable、test_summary_oracle_and_computable_bar、test_crash_iteration_recorded_but_never_scores)+tests/test_m3_wiring.py run payload calibration 手算断言(均在 gate 371 内)；我的独立文件复算:对亲跑冒烟工作区的 calibration.jsonl 逐行解析，8 行全 scoreable、hits=6、rate=0.75、computable=True,与 `mloop run` 上报及 goal_status 输出逐字段一致；tmp/blackbox-m3-r4-probe.log 同读数 0.75 | AC-M3-5;计分口径按实现语义独立复算(realized∈{keep,revert} 才 scoreable),非复述输出 |
 
 ## 范围漂移
 
-- 提交面 dee23a8^..HEAD 共 5 提交：M3 主体(dee23a8)、证据链入库(2d5aa8a)、两次大纲回写(d0a8daa/c28ae9a,各仅改 ROADMAP)、r2 返工修复(c97745f,仅 dashboard.py +15 行+test_dashboard.py +21 行+文档/证据日志)——与声明改动面一致。
-- 新命令 `mloop board` 为规格 F6.2 点名功能所必需(第 15 命令，docs/api_contract.md 契约登记);`compare --last`=D-16 明文授权收编；goal new/run 缺省值模板种子=D-15 收编且契约注记——均规格授权内，非漂移。
-- pyproject.toml 零改动(dependencies=[] 保持)；新模块 import 面经本人扫描纯 stdlib+mloop 自身(AC-G-1 不破)；规格 §7 验收条目零改写(本区间仅行 3 收尾的 D-14..D-16 登记，用户批准入库)。
-- tmp/ 证据日志随提交入库=行 1-3 既定证据惯例非杂物；无删除文件(diff-filter=D 空);F5.4 worktree 未实装(记债待人，无 AC 承载——正确不越界);F-15 init 四问再延(D-16 授权)。
-- 未发现规格外功能、被改写验收条目、新增依赖或与红线冲突改动。
+- 无实质漂移。逐项核查 3aad60d..HEAD(45c4d1d,共 24 提交)：代码面=src 六模块(calibration/cli/dashboard/goals/mcp/projection)+integrations 8 文件+scripts(gate_evidence/m3_smoke)+pyproject 仅 +1 行(mloop-mcp console script,**零新依赖**)+tests 五新文件——全部落在规格 F6.2/F6.3/F4.4 与 D-15/D-16 授权承接项(模板种子三层优先级/compare --last/run payload calibration 字段)内，任务包逐项判定收编。
+- docs/specs/mloop.md 窗口内实质变化仅 +7/-3 行(536 行原始 diff 系 CRLF 噪声，`--ignore-cr-at-eol` 复核)：§5.1 补 audit.jsonl(D-7)、D-8 括注据实修正、§8.2 新增 D-14..D-16、§5.3 标题口径(D-14 同批)、§1 现状锚点状态行——均为行 3 门 2 用户追认登记，**§7 验收条目零改写**。
+- 其余:profile.json run_smoke/lint 命令更新(收口声明)、.gitignore 补 .venv-mcp/、tmp/ 证据归档为行 1-3 既定惯例。无新增功能越界、无红线冲突改动。
 
 ## 返工核对
 
-- 不适用(返工依据=「无」，本次非返工后的初审)。
+- 不适用(返工依据=无)。附注：本轮为宿主腿人执行闭合后的初审；AC-2/AC-4 闭合过程见大纲行 4 人解除记录与 tmp/m3-host-leg/run-summary.md,其真实性由本会话独立 stdio 复现(逐字节一致)补强。
 
 ## 盲区
 
-- AC-M3-2/4 宿主会话腿：装真插件+/mloop 入口、Codex 会话内工具调用，需真宿主环境与用户级配置，本环境不可验且无留档(验收包 #8① 留人)。
-- 看板页面 JS 视觉行为无浏览器级断言(library 形态显式披露；端点面/payload 同源性已断言；是否升级浏览器门=验收包 #8④ 待人裁)。
-- runner 侧冒烟失败留档 logs/s002-smoke.log 位于禁碰的执行过程目录内，本验收不可读——r2 返工根因改以 tmp/repro-r2-post-rst-split-before/after.log(0/50 全挂同签名 10053→50/50 绿)+mutation 三连(tmp/mutation-173546-postrace-*)+回归测试 test_post_405_survives_late_arriving_body 旁证成立(返工核对不适用，不影响判定)。
-- CI 腿本轮未复跑(D-13 裁定 Windows 本地为验收基准；AC-M3-1..5 无 CI 依赖项；本地 gate 与 CI 同一入口 scripts/gate.py)。
-- doc_drift exit 1=FastAPI 布局误配单项(library 形态，声明缓办先例同)；test_dashboard.py:105-107 源码文本存在性断言(评审纪律边缘命中，已声明列债)。
+- 看板页面 JS 视觉行为无浏览器级断言(library 形态显式披露；端点+payload+同源性已由 gate/冒烟覆盖；是否补浏览器门=验收包 #8④ 待人裁)。
+- 宿主腿的「真宿主会话」本身本环境不可重演(装插件/并 config 均动用户级配置)：依赖转录留档+内部真实性佐证(Claude permission_denials、Codex session id 与初始化失败列表)+我的协议级独立复现一致。
+- run-summary 引用的 CLI 交叉核对文件名 goal-list-cli-crosscheck.json 与实际归档名 goal-list.json 不一致，且后者内容为第一腿(ws,host-leg-probe)非 r7 的 ws2 goal——三源一致实质已由本会话独立复现补证，属文档瑕疵非证据缺失。
+- 大纲行 4 SHA 列(c97745f)落后当前 HEAD(45c4d1d),其间含产品修复 46c00f6(mloop-mcp 入口/测试钉)；树级证据已由本会话按 HEAD 亲验(gate 371×1+冒烟 17/17+24/24+独立探针)补齐。
+- 已声明缓办/记债项(非本行 AC):doc_drift exit 1(FastAPI 布局误配单项)、test_dashboard 源码文本断言债、cli.py 体量观察、F5.4 worktree 记债(#8⑤)、F-15 再延(D-16)。
 
 ## 红线扫描
 
-- 无(区间内无删除文件；夹具全在系统 %TEMP% 合成仓，树内 .mloop 文件均属 tmp/bb-verify-r1/ 行 2 合成验证夹具，非真实数据；密钥零命中——唯一 sk- 命中为笔记对 M1 存量离线哑值 tests/test_llm_config.py:42 的描述文字，该文件本行零改动；无 .env/__pycache__/coverage 混入；src/scripts/integrations/tests 无密钥形态文件名；本人验收会话收尾 git status tracked 改动=0)。
-
-## 返工清单
-
-- AC-M3-2 宿主会话腿未闭合：现象=规格验证方式「宿主内冒烟记录」零留档(装插件后 /mloop 入口+skills 分发+三只读工具在真 Claude Code 会话内可用)，执行者自评亦标 ⏳ 留人；期望=真实 Claude Code 会话内按 integrations/claude-code/README.md 步骤安装插件、执行 /mloop 并调用三工具各一次，输出留档且与 `mloop status --json` 同源一致；最小修复建议=非代码返工——按验收包 #8① 由人/交互会话执行宿主腿并归档记录(可自动化腿已全绿，代码侧无缺陷指征)。
-- AC-M3-4 Codex 会话腿未闭合：现象=「goal_status 查询与 should_run 决策在 Codex 会话内可用——冒烟记录」零留档；期望=按 integrations/codex/README.md 将 config-snippet.toml 并入 ~/.codex/config.toml 后在仓库根起真 Codex 会话，调用 goal_status 与 should_run 各一次留档；最小修复建议=非代码返工——同上由人执行(改用户级宿主配置超无人值守与验收授权，不可由执行者自动闭合)。
+- 无。密钥：src/tests/scripts/integrations/docs diff 与 tmp/m3-host-leg 全部转录 grep 零命中(唯一 sk- 命中=M1 存量测试哑值，文档已裁误报)；无真实数据目录被碰(探针均在仓外临时副本，git status 全程 clean);fixtures 为合成(host-leg-probe 工作区由 mloop init/goal new 生成)；无文件删除(diff-filter=D 空)；无 .gitignore 外杂物(.pyc/__pycache__/.venv 等零命中；tmp/ 归档为既定证据惯例)；ps1 留档脚本内容良性(仓内 pip install 与 Defender 排除，均有人授权记录)。
