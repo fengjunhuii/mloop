@@ -1,7 +1,8 @@
 # 阶段笔记：M3 看板+宿主（phase_04）
 
 > 规格锚点：docs/specs/mloop.md §3.1 F6.2/F6.3/F4.4/F5.4 + §7 AC-M3-1..5；决策登记 §8.2 D-4/D-11/D-15/D-16；口径以该规格为准。
-> 执行轮：run autopilot-20270101-151506（r3 开工步 1-2，r4 续做步 3-8，2027-01-01）。
+> 执行轮：run autopilot-20270101-151506（r3 开工步 1-2，r4 续做步 3-8，r5 独立评审，r6 修复 F-1..F-7，2027-01-01）；r6 半成品超时未提交，交互会话代为落盘（commit dee23a8）。
+> 复验收口轮：run autopilot-20270101-173546 r1（2027-01-01，修复后树零改动复验+文档链补齐，见文末「评审修复与复验收口轮」节）。
 
 ## 1. 目标与范围
 
@@ -59,7 +60,7 @@
 - mutation 抽查两处三连读数（TASK-8 要求）：M1=calibration_summary 的 scoreable 过滤（变异→REALIZED_VALUES 计入 crash）→test_calibration 2 例红（恰是 crash 不计分断言）；M2=ledger_tail 钳制（变异→移除 min(n,100)）→test_mcp 钳制断言红；各自还原绿。读数落档：tmp/mutation-m3-r4-baseline-green.log、tmp/mutation-m3-r4-m1-scoreable-red.log、tmp/mutation-m3-r4-m1-restored-green.log、tmp/mutation-m3-r4-m2-tailclamp-red.log、tmp/mutation-m3-r4-m2-restored-green.log（绿/红/绿三连×2）。
 - 真实路径纪律：用例走真 CLI/真 HTTP/真 stdio 子进程；离线（FakeProvider，无网络无真模型）；eval 夹具用真实名字与真实后缀（demo-fix/tasks 目录）。
 - 增量覆盖映射：改动面（calibration/projection/dashboard/mcp/cli 接线/goals Protocol/integrations）↔测试面（5 个新测试文件+gate 全量回归 354 passed）——无缺口。
-- 独立评审记录：见 phase_04_review.md（独立子代理评审，未读实现思路；发现三态清单+反模式/测试纪律对照+收尾两行）。
+- 独立评审记录：docs/phases/phase_04_review.md（r5 独立评审者，未读实现思路；12 发现三态=F-1..F-7 已证实/F-8..F-12 已排除+反模式/测试纪律对照+契约安全三问 13 端点逐条+收尾两行；发现全文 tmp/m3-r5-review-findings.md）。处置：F-1..F-7 修复轮落地（见 phase_04_review.md §四 处置表），F-2 下界断言 mutation 三连复验（tmp/mutation-173546-taillow-*）。
 - 未测（显式声明）：看板页面 JS 视觉行为（浏览器渲染断言不适用 library 形态——端点面与 payload 同源已断言）；宿主会话内行为（人腿）。
 
 ## 7. 踩坑记录
@@ -85,7 +86,7 @@
 4. **AV 抖动族**：台账第 5 行判据第 3 版继续有效——本轮门禁/冒烟若再挂同签名（CANTOPEN 56s 窗耗尽）→环境隔离评估（运维面需人授权）；本轮实际读数见 §6/验收包 #3/#5。
 5. **V2 方向**（open-core/多租户）：规格外，用户另行发起。
 6. 下一步：行 4 ⏳ 待机器初审+人追认；宿主会话腿补验可参考 integrations/claude-code/README.md 与 integrations/codex/README.md 的分步说明。
-7. **doc_drift_check 显式声明缓办**：exit 1 唯一项=`backend/app/api`/`backend/app/services` 目录不存在——脚本默认 FastAPI 布局，本仓 library 形态无该布局（同款误配+声明先例=行 3 r1 轮 tmp/doc-drift-151506-r1.log）；本仓契约面=docs/api_contract.md 自定义表格式，端点双漂移检测不适用；留档 tmp/doc-drift-m3-r4.log。
+7. **doc_drift_check 显式声明缓办**：exit 1 唯一项=`backend/app/api`/`backend/app/services` 目录不存在——脚本默认 FastAPI 布局，本仓 library 形态无该布局（同款误配+声明先例=行 3 r1 轮 tmp/doc-drift-151506-r1.log；本行 r4 轮 tmp/doc-drift-m3-r4.log、本 run 复验 tmp/doc-drift-173546-r1.log 同读数）；本仓契约面=docs/api_contract.md 自定义表格式，端点双漂移检测不适用。
 8. **process_gate start 相位自评**（tmp 未留档，结论在此）：FAIL 1 项=仓根 CLAUDE.md dev-* 路由表缺失——仓级存量缺口（M0-M3 各行收口均无此文件），且 CLAUDE.md 不在本 run write_paths（根级仅 README.md 点名）→不越权创建，留交互会话/授权扩围后补建；MANUAL 2 项均实际已做：①现状勘察=cli.py/goals.py 既有实现全读+契约对账（TASK-1 契约先行）；②调研与拆分=docs/tasks/M3-board-host-tasks.md 任务包（r3 落盘，四行契约+承接项判定表）。
 9. **secrets 全量审计 1 处=确认误报**（preflight.py secrets --paths src scripts tests integrations）：tests/test_llm_config.py:42 的 LLMConfig repr 掩蔽断言用显式哑值（sk- 前缀占位串，非真实凭证；断言该值不出现在 repr 中）——存量 M1 测试文件，本轮零改动、不进暂存面；提交门以 `secrets --staged` 为准（预期干净）。按纪律不开豁免、不改测试表述（改哑值措辞属顺手扩范围）；本笔记行措辞已避开扫描模式（2027-01-01 交互会话提交门裁定）。
 
@@ -93,8 +94,26 @@
 
 | AC | 状态 | 证据（测试/实测留档） |
 |---|---|---|
-| AC-M3-1 看板零写路径 | ✅（本地证据） | ast 门+mtime 门测试（tests/test_dashboard.py，gate 354 内）；黑盒探针 mtime+size 逐位不变（tmp/blackbox-m3-r4-probe.log）；冒烟 9 端点真打（tmp/m3-smoke-r4-console-r3.log） |
-| AC-M3-2 Claude Code 插件实装 | ⏳（可自动化腿 ✅，宿主会话腿留人） | 结构校验 tests/test_integrations.py（5 例）；MCP stdio 协议级握手（冒烟 6 响应+黑盒探针）；宿主会话腿=integrations/claude-code/README.md 步骤待人执行 |
-| AC-M3-3 MCP 恰 3 只读工具 | ✅（本地证据） | tools/list 列表断言（test_mcp.py）+真 stdio 冒烟与黑盒探针一致 |
+| AC-M3-1 看板零写路径 | ✅（本地证据） | ast 门（含 r5 F-3 修复后属性式 open 设防）+mtime 门测试（tests/test_dashboard.py，gate 370 内）；黑盒探针 mtime+size 逐位不变（tmp/blackbox-m3-r4-probe.log）；冒烟 9 端点真打（tmp/m3-smoke-r4-console-r3.log；复验 tmp/m3-smoke-173546-console-r1.log 17/17） |
+| AC-M3-2 Claude Code 插件实装 | ⏳（可自动化腿 ✅，宿主会话腿留人） | 结构校验 tests/test_integrations.py（5 例）；MCP stdio 协议级握手（冒烟 6 响应+黑盒探针+复验 17/17 内 UTF-8 往返）；宿主会话腿=integrations/claude-code/README.md 步骤待人执行 |
+| AC-M3-3 MCP 恰 3 只读工具 | ✅（本地证据） | tools/list 列表断言（test_mcp.py）+真 stdio 冒烟与黑盒探针一致；r5 F-1 修复后 UTF-8 端到端往返钉住（test_stdio_subprocess_utf8_roundtrip） |
 | AC-M3-4 Codex CLI 接入 | ⏳（可自动化腿 ✅，宿主会话腿留人） | config-snippet.toml 同源声明断言（test_integrations.py）；server=python -I -m mloop.mcp 与 AC-M3-3 同一进程面；Codex 会话腿=integrations/codex/README.md 步骤待人执行 |
-| AC-M3-5 自校准台账 | ✅（本地证据） | oracle 单测+集成用例（≥5 轮复算）+黑盒文件复算探针（0.75 双侧一致）；run payload calibration 字段（wiring 用例） |
+| AC-M3-5 自校准台账 | ✅（本地证据） | oracle 单测+集成用例（≥5 轮复算）+黑盒文件复算探针（0.75 双侧一致）；run payload calibration 字段直接断言（r5 F-7 修复，test_m3_wiring.py:73-78 手算 3/2） |
+
+## 9. 评审修复与复验收口轮（run autopilot-20270101-173546 r1，2027-01-01）
+
+**背景**：r5 独立评审产出 12 发现（7 已证实/5 已排除，tmp/m3-r5-review-findings.md），r6 修复 F-1..F-7 并跑过一次门禁（tmp/gate-m3-halfwork-postfix-r1.log，370 passed）+一次 m3 冒烟后超时；半成品（含修复）由交互会话代为落盘=commit dee23a8。本 run（start 型）承接：修复后树零改动复验+补齐收口文档链。
+
+**本 run 读数（全部实跑）**：
+1. 聚焦 sanity：五 M3 测试文件 49 passed（163s）；
+2. 门禁两连绿：tmp/gate-173546-r1-run1.log、tmp/gate-173546-r1-run2.log（各 370 passed+ruff 全绿+mypy 39 文件 clean，exit 0×2；较修复前 354 增 16=修复新增测试在跑；全程无 AV 抖动同签名）；
+3. mutation 三连（F-2 下界新断言抽查）：tmp/mutation-173546-taillow-baseline.log（绿）→ -red.log（还原缺陷形态 `rows[-clamped:]`，恰 `clamped_low["rows"]==[]` 断言挂，exit 1）→ -restored.log（绿，还原后 git diff 空）；
+4. 冒烟：m3 17/17（tmp/m3-smoke-173546-console-r1.log：看板 9 端点 7737 真打+mtime 门+MCP stdio 真握手+UTF-8；验后端口释放确认仅 TIME_WAIT 无 LISTENING）+m2 回归 24/24（tmp/m2-smoke-173546-console-r1.log）；
+5. 凭证：gate.json+smoke.json 双 GREEN，gate_evidence verify --require ×2 exit 0；
+6. 收口机器门：discipline_gate 93 测试文件零违规（tmp/discipline-gate-173546-r1.log）；doc_drift exit 1=FastAPI 布局误配单项（已声明缓办，见 §8.7；tmp/doc-drift-173546-r1.log）。
+
+**文档链补齐**：phase_04_review.md 新建（r5 正式评审记录+处置表+复验读数）；本笔记更新（§6 指针/§8.7/AC 对账表证据列/本节）；验收包 docs/phases/phase_04_package.md 新建（9 项）。
+
+**process_gate start 相位自评（本 run）**：FAIL 1 项=仓根 CLAUDE.md dev-* 路由表缺失（仓级存量缺口同 §8.8，不越权创建）；MANUAL 2 项同 §8.8 自评（现状勘察+任务包已在上轮落地，本轮承接）。preflight ambiguity 7 行=规格既有描述词（规格门 1 已人确认，spec_changes 禁改，不阻塞）。
+
+**遗留不变**：宿主会话腿（AC-M3-2/4）仍留人（§8.1）；F5.4 worktree、F-15、AV 抖动判据第 3 版均按 §8 原样有效。行 4 → ⏳ 待机器初审+人追认。

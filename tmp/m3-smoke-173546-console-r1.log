@@ -1,0 +1,164 @@
+=== M3 smoke: board + MCP real-run ===
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\mloop-m3-smoke-2yljdehn\demo-repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 529b506e04a56baf336190d18cfaa000041e66155fe96b8eee5460a819aae8bd
+goal_id: 01a2d0ab-c63f-7499-a90b-47d914a19a98
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: exhausted
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+goal_id: 01a2d0ab-c63f-7499-a90b-47d914a19a98
+variant: candidate
+iterations: 4
+outcome: budget_exhausted
+best_score: 1.0
+best_iter: 0
+budget_state: exhausted
+approvals_applied: 0
+summary: wrap-up summary
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 1 file(s): C:\\Users\\27833\\AppData\\Local\\Temp\\mloop-m3-smoke-2yljdehn\\demo-repo\\calculator.py", "signal_value": "1.0000", "d
+  - {"iter": 1, "change": "reverted 1 file(s)", "signal_value": "1.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "1.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "1.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 8, "scoreable": 8, "hits": 6, "rate": 0.75, "computable_at": 5, "computable": true}
+{
+  "eval_id": "demo-fix",
+  "variant_a": {
+    "variant": "baseline",
+    "completed": 0,
+    "total": 5,
+    "ci": [
+      0.0,
+      0.434482
+    ],
+    "mean_score": 0.0,
+    "state_counts": {
+      "scored": 5,
+      "judge_pending": 0,
+      "evaluator_error": 0,
+      "runtime_failure": 0,
+      "unscored": 0
+    }
+  },
+  "variant_b": {
+    "variant": "candidate",
+    "completed": 5,
+    "total": 5,
+    "ci": [
+      0.565518,
+      1.0
+    ],
+    "mean_score": 1.0,
+    "state_counts": {
+      "scored": 5,
+      "judge_pending": 0,
+      "evaluator_error": 0,
+      "runtime_failure": 0,
+      "unscored": 0
+    }
+  },
+  "drift": [
+    {
+      "task_id": "task-001",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-002",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-003",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-004",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-005",
+      "baseline": false,
+      "candidate": true
+    }
+  ],
+  "warning_small_sample": true,
+  "unclear": false,
+  "recommendation": null,
+  "goal_id": "01a2d0ab-c63f-7499-a90b-47d914a19a98",
+  "ledger_ref": ".mloop\\ledgers\\01a2d0ab-c63f-7499-a90b-47d914a19a98\\ledger.jsonl",
+  "report_file": "C:\\Users\\27833\\AppData\\Local\\Temp\\mloop-m3-smoke-2yljdehn\\demo-repo\\.mloop\\reports\\01a2d0ab-c63f-7499-a90b-47d914a19a98\\1798797252-baseline-vs-candidate.json"
+}
+workspace: C:\Users\27833\AppData\Local\Temp\mloop-m3-smoke-2yljdehn\demo-repo
+goal: 01a2d0ab-c63f-7499-a90b-47d914a19a98
+probe goal: 01a2d0ab-d648-7e3b-9534-ba42abebcc64
+
+$ mloop board --port 7737  (cwd=C:\Users\27833\AppData\Local\Temp\mloop-m3-smoke-2yljdehn\demo-repo)
+  OK  board healthz to 200
+  OK  GET html (/) :: status=200 bytes=4873
+  OK  GET goals (/api/goals) :: status=200 bytes=1216
+  OK  GET goal detail (/api/goals/01a2d0ab-c63f-7499-a90b-47d914a19a98) :: status=200 bytes=1855
+  OK  GET ledger (/api/goals/01a2d0ab-c63f-7499-a90b-47d914a19a98/ledger) :: status=200 bytes=1344
+  OK  GET calibration (/api/goals/01a2d0ab-c63f-7499-a90b-47d914a19a98/calibration) :: status=200 bytes=1281
+  OK  GET approvals (/api/approvals) :: status=200 bytes=17
+  OK  GET reports (/api/reports/01a2d0ab-c63f-7499-a90b-47d914a19a98) :: status=200 bytes=1122
+  OK  GET report by variant (/api/reports/01a2d0ab-c63f-7499-a90b-47d914a19a98/candidate) :: status=200 bytes=1056
+  OK  port 7737 released after kill
+
+$ python -m mloop.mcp  (stdio JSON-RPC)
+  OK  mcp: 6 responses for 6 id-bearing requests :: got 6
+  OK  mcp: initialize echoes protocol version
+  OK  mcp: tools/list is exactly 3 read-only tools (AC-M3-3) :: goal_status,ledger_tail,should_run
+  OK  mcp: should_run allows a draft goal with eval bound (deterministic gate)
+  OK  mcp: goal_status returns iterations + calibration
+  OK  mcp: ledger_tail returns last 2 rows
+  OK  mcp: should_run refuses a done goal (budget-exhausted run closed it)
+
+=== summary ===
+  OK  board healthz to 200
+  OK  GET html (/)
+  OK  GET goals (/api/goals)
+  OK  GET goal detail (/api/goals/01a2d0ab-c63f-7499-a90b-47d914a19a98)
+  OK  GET ledger (/api/goals/01a2d0ab-c63f-7499-a90b-47d914a19a98/ledger)
+  OK  GET calibration (/api/goals/01a2d0ab-c63f-7499-a90b-47d914a19a98/calibration)
+  OK  GET approvals (/api/approvals)
+  OK  GET reports (/api/reports/01a2d0ab-c63f-7499-a90b-47d914a19a98)
+  OK  GET report by variant (/api/reports/01a2d0ab-c63f-7499-a90b-47d914a19a98/candidate)
+  OK  port 7737 released after kill
+  OK  mcp: 6 responses for 6 id-bearing requests
+  OK  mcp: initialize echoes protocol version
+  OK  mcp: tools/list is exactly 3 read-only tools (AC-M3-3)
+  OK  mcp: should_run allows a draft goal with eval bound (deterministic gate)
+  OK  mcp: goal_status returns iterations + calibration
+  OK  mcp: ledger_tail returns last 2 rows
+  OK  mcp: should_run refuses a done goal (budget-exhausted run closed it)
+
+17/17 checks matched expected outcomes
