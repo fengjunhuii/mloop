@@ -153,6 +153,15 @@
   - 冒烟 24/24（tmp/m2-smoke-r9-console-r1.log，exit 0）。
   - 门禁×2 同轮同树（当时最终树）：tmp/gate-r9-run4.log、gate-r9-run5.log（300 passed ×2）。
 
+## 返工轮 rw7 记录（2027-01-01；run autopilot-20270101-131747 第 4 轮 rework——blocked_on 登记轮，零代码改动）
+
+- **返工依据**：runner 冒烟门 s007（.harness/autopilot/autopilot-20270101-131747/logs/s007-smoke.log，14:30）——tests/test_cli_m2.py::test_run_crash_breaker_blocks_after_three 于 `Store._open_connection` 12 次/~56s 指数退避耗尽后仍 `sqlite3.OperationalError: unable to open database file`（storage.py:145 PRAGMA WAL 处，1 failed/320 passed，ruff+mypy 绿）=**台账族第 7 次，rw6 三处登记的升级判据触发**（「再挂同签名且 56s 窗口内不恢复→复查 AV 排除清单配置（需人授权，属运维面）或评估环境隔离」——台账第 3 行+本文件 rw6 节+验收包 #6⑧三处一致）。
+- **本轮复跑加重证据**：当前树（bbb9b79，与 s007 零代码差）门禁复跑 **tmp/gate-r4-run1.log**（14:43）——tests/test_resume.py::test_f01_resume_redoes_partial_iteration_on_fresh_reps **同签名同位置再挂**（1 failed/320 passed，219.5s，ruff+mypy 绿）=第 8 次；**s007+r4 两跑零代码差同处（storage.py:145）连挂**。挂率形态：s001 挂/s003 绿/s005 挂/s007 挂/r4 挂——近 45 分钟三连挂（此前四小时为间歇单发），疑似环境面恶化中（索引器/AV 积压正反馈：每轮失败套件再向 %TEMP% 风暴树添数百新 db）。
+- **本轮定性（按判据，不猜）**：判据点名处置=运维面。①AV 排除清单复查/增配需管理员 UAC+运维授权（auto-run.json denied 明列 ops_authorization）；②环境隔离变更同属运维面；③代码面再扩窗已被 rw6 实证定性「输面」（9s→56s 两轮扩窗均被耗尽）且 storage.py 两轮零改动——本轮**零代码改动，blocked_on 人裁定**（模式规则：要人裁定的事写 blocked_on 结束）。无 mutation/探针（无改动面可验）。
+- **环境只读补证**（tmp/env-defender-rw7-r1.log，14:39）：Defender RealTimeProtection=True / AMRunningMode=Normal；SysMain、WSearch 均 Running（StartType=Automatic，与 rw6 实测一致）；**Get-MpPreference ExclusionPath 计数=1 但值非管理员不可读**（「Must be an administrator to view exclusions」）——现有唯一排除是否覆盖 pytest 临时树待人以管理员查证；pytest 临时树规模 9 会话目录/33MB/4060 文件。
+- **裁定菜单（台账第 4 行+验收包 #8⑭ 同口径）**：A（推荐）=管理员查证现有排除→按需 `Add-MpPreference -ExclusionPath 'C:\Users\27833\AppData\Local\Temp\pytest-of-27833'` 增配（安全权衡：temp 树排除降低对落盘恶意件的实时拦截面，人自裁）→落地后重跑门禁×2+冒烟 24/24 即收口；B=流程面容忍已知签名单发挂、复跑追认（occurrences 1-4 前例）——需人/runner 侧明示，执行者不得自开豁免；C=代码面处置（再扩窗/读路径收缩）——需新返工授权点名（违背 rw6 输面定性，不推荐）。
+- AC 对账：零代码改动，10 条 AC 证据与语义不变，AC 表零改行；无规格改动；行 3 保持 ⏳ 不翻 ✅。
+
 ## 返工轮 rw6 记录（2027-01-01；run autopilot-20270101-131747 第 3 轮 rework）
 
 - **返工依据**：runner 冒烟门 s005（.harness/autopilot/autopilot-20270101-131747/logs/s005-smoke.log）双失败：①test_drill_2_termination_dry_and_crash_breaker 于 `Store._open_connection` **12 次/~56s 指数退避耗尽后仍 CANTOPEN**——rw5 台账自设升级判据（「再挂同签名且 56s 窗口内不恢复=升级真 bug 复查」）触发，台账族第 6 次；②test_gap1_draft_check_still_becomes_valid 新签名：evals/checks.py 临时目录清理 rmtree 于 `mloop-check-*/shortcut/__pycache__` 上 `OSError: WinError 145 目录不是空的`。时间线（rounds.csv）：s001 冒烟挂（同族①）→ rw5 收口（7c3fbbc）→ **s003 冒烟全绿 314 passed** → validate 超时（runner 侧 900s，非本行产物）→ s005 挂——同树零代码差下绿红交替=时序竞争形态实锤。

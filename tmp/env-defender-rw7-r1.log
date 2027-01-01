@@ -1,0 +1,14 @@
+RealTimeProtection=True
+AMRunningMode=Normal
+ExclusionPath count: 1
+N/A: Must be an administrator to view exclusions
+ExclusionExtension count: 1
+N/A: Must be an administrator to view exclusions
+
+Name     Status StartType
+----     ------ ---------
+SysMain Running Automatic
+WSearch Running Automatic
+
+
+
