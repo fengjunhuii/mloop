@@ -1,0 +1,51 @@
+=== gate: pytest ===
+........................................................................ [ 18%]
+........................................................................ [ 37%]
+........................................................................ [ 56%]
+........................................................................ [ 75%]
+........................................................................ [ 94%]
+...................                                                      [100%]
+379 passed in 319.80s (0:05:19)
+=== gate: ruff ===
+I001 [*] Import block is un-sorted or un-formatted
+   --> tests\acceptance\test_m2_drills.py:216:13
+    |
+215 |           def stream(self, request):
+216 | /             from mloop.messages import TextPart
+217 | |             from mloop.llm.types import LLMStreamEvent, MessageDone, TextDelta
+    | |______________________________________________________________________________^
+218 |
+219 |               response = self.complete(request)
+    |
+help: Organize imports
+    |
+215 |         def stream(self, request):
+216 +             from mloop.llm.types import LLMStreamEvent, MessageDone, TextDelta
+217 |             from mloop.messages import TextPart
+    -             from mloop.llm.types import LLMStreamEvent, MessageDone, TextDelta
+218 |
+    |
+
+F401 [*] `mloop.llm.types.LLMStreamEvent` imported but unused
+   --> tests\acceptance\test_m2_drills.py:217:41
+    |
+215 |         def stream(self, request):
+216 |             from mloop.messages import TextPart
+217 |             from mloop.llm.types import LLMStreamEvent, MessageDone, TextDelta
+    |                                         ^^^^^^^^^^^^^^
+218 |
+219 |             response = self.complete(request)
+    |
+help: Remove unused import: `mloop.llm.types.LLMStreamEvent`
+    |
+216 |             from mloop.messages import TextPart
+    -             from mloop.llm.types import LLMStreamEvent, MessageDone, TextDelta
+217 +             from mloop.llm.types import MessageDone, TextDelta
+218 |
+    |
+
+Found 2 errors.
+[*] 2 fixable with `--fix`.
+=== gate: mypy ===
+Success: no issues found in 39 source files
+gate FAILED: ruff

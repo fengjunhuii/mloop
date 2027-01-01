@@ -920,11 +920,30 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                 budget=IterationBudget(rounds_total=0),  # no work rounds: summary fires immediately
                 config=LoopConfig(model_name=model_name),
             )
-            wrapup_turn = wrapup.run([Message.user(
-                f"Goal budget exhausted after {len(ledger_rows)} iteration(s). Summarize progress and the next step."
-            )])
-            goal_budget.record_usage(wrapup_turn.usage)
-            summary_text = wrapup_turn.text
+            try:
+                wrapup_turn = wrapup.run([Message.user(
+                    f"Goal budget exhausted after {len(ledger_rows)} iteration(s). Summarize progress and the next step."
+                )])
+            except ModelCallError:
+                # AC-M4-5: the wrap-up round calls the same provider as the
+                # work rounds; a failure here used to escape cli.main as a bare
+                # traceback (exit 1, no ledger row) - X1 says crash = ledger
+                # row + exit 2. The wrap-up writes nothing unscored (no work
+                # rounds, no tools), so unlike the in-loop crash there is no
+                # journal revert to do.
+                crash_row = store.append_ledger(
+                    mloop_dir, args.goal_id,
+                    {"iter": iteration,
+                     "change": "wrap-up model call failed after retries",
+                     "signal_value": "n/a", "decision": "crash", "evidence_ref": None,
+                     "best_pointer": best_iter},
+                )
+                ledger_rows.append(crash_row)
+                _audit(mloop_dir, {"action": "wrapup_crash", "goal_id": args.goal_id, "iter": iteration})
+                final_outcome = "crash"
+            else:
+                goal_budget.record_usage(wrapup_turn.usage)
+                summary_text = wrapup_turn.text
 
         # budget exhaustion is the terminal stop (X3: halt + wrap-up + close out
         # -> done). Patience/threshold completions keep the goal running so the

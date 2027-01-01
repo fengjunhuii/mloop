@@ -75,7 +75,7 @@
 - **G 验证**：新用例绿+gate 全绿。
 - **H 阻塞**：无。
 
-## TASK-5: wrapup 容错【状态：待办】
+## TASK-5: wrapup 容错【状态：完成 r2（cli.py:923-946 wrapup.run 包 ModelCallError→crash 台账行（iter 收尾形态）+wrapup_crash audit 行+exit 2；收尾轮零工具零写故无需 journal revert；用例落 tests/acceptance/test_m2_drills.py drill-4（call 计数 5=2 工作轮+3 重试耗尽、stderr 无 Traceback 断言、goal 保持 running 不误关）；gate 379 passed tmp/gate-m4-t5-run1.log（ruff import 序拦截）→run2 绿）】
 
 - **A 背景**：R-C-3/R-A 行3-6——cli.py:907-917 wrapup.run 裸调用，provider 收尾轮故障→裸 traceback/exit 1/无台账行，与 X1「crash 退 2 记台账」不一致。
 - **B 验收**：B1 wrapup 段 try/except ModelCallError→crash 台账行（iteration 收尾形态）+exit 2；B2 测试：FakeProvider 收尾轮抛 ModelCallError→断言 exit 2+台账 crash 行+无裸 traceback（stderr 不含 "Traceback"）。

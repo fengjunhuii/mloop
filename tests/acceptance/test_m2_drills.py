@@ -190,3 +190,77 @@ def test_drill_3_kill_switch_stops_claiming_within_5s(tmp_path: Path, monkeypatc
             store.close()
     finally:
         os.chdir(original_cwd)
+
+
+def test_drill_4_wrapup_model_failure_crash_row_exit_2(tmp_path: Path, monkeypatch) -> None:
+    """AC-M4-5: a provider failure in the wrap-up round must follow X1 -
+    crash ledger row + exit 2, never a bare traceback (old shape: exit 1,
+    no ledger row, raw traceback out of cli.main)."""
+    workspace, goal_id = _prepare(tmp_path, budget_rounds=2)
+
+    class WrapupFails:
+        """2 successful calls (one per scored iteration), then the goal
+        wrap-up round (call 3) and its retries all die (AC-M4-5)."""
+
+        def __init__(self) -> None:
+            self._inner = FakeModelClient(responses=[text_response(f"iter {i}") for i in range(2)])
+            self.calls = 0
+
+        def complete(self, request):
+            self.calls += 1
+            if self.calls > 2:
+                raise ModelCallError("provider down during goal wrap-up")
+            return self._inner.complete(request)
+
+        def stream(self, request):
+            from mloop.llm.types import MessageDone, TextDelta
+            from mloop.messages import TextPart
+
+            response = self.complete(request)
+            for part in response.parts:
+                if isinstance(part, TextPart):
+                    yield TextDelta(part.text)
+            yield MessageDone(response)
+
+    import contextlib
+    import io
+    import json
+
+    client = WrapupFails()
+    monkeypatch.setattr(cli, "_build_model_client", lambda: client)
+    previous = os.getcwd()
+    os.chdir(workspace)
+    buffer = io.StringIO()
+    err_buffer = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buffer), contextlib.redirect_stderr(err_buffer):
+            exit_code = cli.main(["--json", "run", "--goal", goal_id, "--variant", "candidate", "--patience", "99"])
+    finally:
+        os.chdir(previous)
+    assert exit_code == 2, "wrap-up provider failure is an environment failure (X1 -> exit 2)"
+    assert client.calls == 5, f"wrap-up call must have been attempted (saw {client.calls})"
+    assert "Traceback" not in err_buffer.getvalue(), (
+        "wrap-up provider failure must not escape cli.main as a bare traceback (AC-M4-5 B2)"
+    )
+
+    payload = json.loads(buffer.getvalue())
+    assert payload["outcome"] == "crash"
+    assert payload["summary"] is None or payload["summary"] == ""  # wrap-up never produced a summary
+
+    rows = read_audit(workspace / ".mloop")
+    assert [r for r in rows if r.get("action") == "wrapup_crash"], "wrapup_crash audit row missing"
+    finish_rows = [r for r in rows if r.get("action") == "run_finished"]
+    assert finish_rows and finish_rows[-1]["outcome"] == "crash"
+
+    store = Store(workspace / ".mloop" / "mloop.db")
+    try:
+        goal = store.get_goal(goal_id)
+        assert goal is not None and goal["status"] == "running", (
+            "a crashed run must not close the goal out as done (X1 shape)"
+        )
+        ledger = store.read_ledger(workspace / ".mloop", goal_id)
+        assert len(ledger) == 3, "2 scored iterations + 1 crash row"
+        assert ledger[-1]["decision"] == "crash"
+        assert "wrap-up" in ledger[-1]["change"]
+    finally:
+        store.close()
