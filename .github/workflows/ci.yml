@@ -23,3 +23,13 @@ jobs:
           pip install -e ".[dev]"
       - name: Quality gate (same entry as local)
         run: python scripts/gate.py
+
+  g3-timing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: G3 timing (clean venv pip install -> first compare report, AC-M2-2 <= 30min)
+        run: python scripts/g3_timing.py
