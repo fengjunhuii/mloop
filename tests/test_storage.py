@@ -1,9 +1,11 @@
 """TASK-11 B1-B5: six tables, schema version, lease CAS, reruns, rollback."""
 
+import sqlite3
 import uuid
 
 import pytest
 
+from mloop import storage as storage_module
 from mloop.evals.model import TrialOutcome, TrialRecord
 from mloop.storage import SCHEMA_VERSION, StorageError, Store
 
@@ -144,3 +146,37 @@ def test_ledger_roundtrip_through_guard(tmp_path) -> None:
     assert len(lines) == 1
     assert store.read_ledger(tmp_path, "g1")[0]["change"] == "tweak|`x`"
     store.close()
+
+
+def test_store_connection_retry_absorbs_transient_cantopen(tmp_path, monkeypatch) -> None:
+    """flaky-ledger family: Windows %TEMP% cold-start transient lock makes one
+    connect/WAL-pragma attempt raise CANTOPEN; the bounded retry must absorb it."""
+    real_connect = sqlite3.connect
+    calls = {"n": 0}
+
+    def flaky_connect(path, *args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise sqlite3.OperationalError("unable to open database file")
+        return real_connect(path, *args, **kwargs)
+
+    monkeypatch.setattr(storage_module.sqlite3, "connect", flaky_connect)
+    store = Store(tmp_path / "flaky.db")
+    assert store.get_eval_row("absent") is None
+    store.close()
+    assert calls["n"] == 2
+
+
+def test_store_connection_retry_fails_closed_after_eight(tmp_path, monkeypatch) -> None:
+    """Persistent CANTOPEN is a real failure: bounded retries then raise (fail-closed)."""
+    attempts = {"n": 0}
+
+    def always_fail(path, *args, **kwargs):
+        attempts["n"] += 1
+        raise sqlite3.OperationalError("unable to open database file")
+
+    monkeypatch.setattr(storage_module.sqlite3, "connect", always_fail)
+    monkeypatch.setattr(storage_module.time, "sleep", lambda _s: None)
+    with pytest.raises(sqlite3.OperationalError, match="unable to open database file"):
+        Store(tmp_path / "never.db")
+    assert attempts["n"] == 8

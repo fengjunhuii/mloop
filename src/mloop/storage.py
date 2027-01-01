@@ -123,11 +123,33 @@ class Store:
         self.db_path = Path(db_path)
         self.evidence_root = Path(evidence_root) if evidence_root is not None else None
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(str(self.db_path), isolation_level=None)
-        self._conn.row_factory = sqlite3.Row
-        self._conn.execute("PRAGMA journal_mode=WAL")
-        self._conn.execute("PRAGMA foreign_keys=ON")
-        self._migrate()
+        self._conn = self._open_connection()
+
+    def _open_connection(self) -> sqlite3.Connection:
+        # flaky-ledger family: on Windows %TEMP% an AV/indexer can hold a fresh
+        # or just-closed -wal/-shm for seconds under full-suite file churn (the
+        # rw4 gate run3 reading failed 5 quick retries in a row), so the retry
+        # window must span ~7s. Persistent failures still raise, and
+        # StorageError findings (schema mismatch) are never retried - only
+        # sqlite3.OperationalError is.
+        last_error: sqlite3.OperationalError | None = None
+        for attempt in range(8):
+            conn: sqlite3.Connection | None = None
+            try:
+                conn = sqlite3.connect(str(self.db_path), isolation_level=None)
+                conn.row_factory = sqlite3.Row
+                conn.execute("PRAGMA journal_mode=WAL")
+                conn.execute("PRAGMA foreign_keys=ON")
+                self._conn = conn
+                self._migrate()
+                return conn
+            except sqlite3.OperationalError as error:
+                last_error = error
+                if conn is not None:
+                    conn.close()
+                time.sleep(0.25 * (attempt + 1))
+        assert last_error is not None
+        raise last_error
 
     def close(self) -> None:
         self._conn.close()
