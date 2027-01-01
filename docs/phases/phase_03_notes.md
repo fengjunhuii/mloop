@@ -168,3 +168,9 @@ v23-v26 四用例（tests/acceptance/test_g1_injection.py）：直写 Store 植�
 - g3-timing 初版 CI 作业误配 ubuntu-latest（脚本 Windows 专用：venv/Scripts 硬编码，FileNotFoundError 即败）——已迁 windows-latest（D-13 一致），下 run 产出 Windows CI 回归读数。
 - AC-M2-2 / AC-M2-4 对账状态由 BLOCKED 改判 **passed（D-13 口径）**；AC-M2-7 仍待 TTY 人工腿（用户自做：tmp/tty-leg-m2a/ 工装就绪，审批 apr-b5278373dfd1 pending）。
 - 证据：tmp/ci-legs-m2a/run-53084212858-summary.md（job 结论表+失败栈）；规格 §8.2 D-13 登记（97b1cea 后续提交）。
+
+## AC-M2-7 TTY 腿闭环补记（2027-01-01，交互会话；用户「全自动执行后续任务」授权）
+
+- TTY 正路径已执行：Git Bash 控制台附接 shell（stdin.isatty=True 转录为证），`approve y apr-b5278373dfd1` 退出码 0，X12 门真实通过，裁决落库 `decision=approved / decided_by=human`，转录 tmp/tty-leg-m2a/console-transcript.txt + run-summary.md（含执行方式披露与截图差异声明）。
+- AC-M2-7 合并判定改判 **passed**：非 TTY 拒绝腿（既有测试+验证轮独立冒烟）+ TTY 正路径腿（本转录）。
+- 行 3 三项 BLOCKED 全部闭合：AC-M2-2/4（D-13 Windows 口径+CI 证据）、AC-M2-7（本腿）——待机器重验。

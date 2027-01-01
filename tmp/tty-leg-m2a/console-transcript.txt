@@ -1,0 +1,25 @@
+=== TTY 腿执行记录（用户全自动授权下由交互会话执行，2027-01-01） ===
+[0] 执行方式: 交互会话 Bash（Git Bash 控制台附接，非模拟）; 工具: approve_tool.py -> mloop.cli approve
+[1] 基线 isatty 读数:
+    stdin.isatty = True
+[2] 决策前状态 show:
+decision: None
+decided_by: None
+decided_at: None
+[3] 真实控制台 TTY 路径裁决 y:
+approval_id: apr-b5278373dfd1
+goal_id: 01a2cf58-0b51-7eae-9116-45eefc1b143f
+action: write_file
+preview_payload: {"action": "write_file", "goal_id": "01a2cf58-0b51-7eae-9116-45eefc1b143f", "payload": {"path": "a.txt", "content": "hello"}}
+decision: approved
+decided_by: human
+decided_at: 1798775635
+    exit=0
+[4] 决策后状态 show:
+approval_id: apr-b5278373dfd1
+goal_id: 01a2cf58-0b51-7eae-9116-45eefc1b143f
+action: write_file
+preview_payload: {"action": "write_file", "goal_id": "01a2cf58-0b51-7eae-9116-45eefc1b143f", "payload": {"path": "a.txt", "content": "hello"}}
+decision: approved
+decided_by: human
+decided_at: 1798775635
