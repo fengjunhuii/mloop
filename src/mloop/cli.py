@@ -38,10 +38,11 @@ from mloop.calibration import (
     predict_iteration,
     read_calibration,
 )
+from mloop.config import RunDefaults, load_run_defaults
 from mloop.dashboard import DEFAULT_PORT, BoardServer
 from mloop.dashboard import serve_server as serve_board
 from mloop.doctor import doctor_payload
-from mloop.errors import ModelCallError
+from mloop.errors import ConfigError, ModelCallError
 from mloop.evals.checks import EvalChecker
 from mloop.evals.freeze import freeze, repair, require_usable
 from mloop.evals.guard import (
@@ -64,6 +65,8 @@ from mloop.evals.model import (
 from mloop.evals.runner import EvalRunner
 from mloop.evals.stats import compare_variants, report_to_json
 from mloop.goals import (
+    CRASH_CIRCUIT,
+    UNSCORED_CIRCUIT,
     LeaseHeartbeat,
     TransitionError,
     circuit_breaker_tripped,
@@ -104,6 +107,11 @@ tokens = 200000
 
 [termination]
 patience = 3
+
+[runner]
+step_timeout_seconds = 600
+crash_circuit = 3
+unscored_circuit = 3
 """
 
 SAFETY_YAML_TEMPLATE = """\
@@ -140,6 +148,14 @@ def _resolve_in_workspace(workspace: Path, relative: str) -> Path:
 
 def _audit(mloop_dir: Path, entry: dict) -> None:
     write_audit(mloop_dir, entry)
+
+
+def _run_defaults(mloop_dir: Path) -> RunDefaults:
+    """AC-M4-9: workspace mloop.toml defaults; malformed file is exit-2 usage."""
+    try:
+        return load_run_defaults(mloop_dir)
+    except ConfigError as error:
+        raise UsageError(str(error)) from error
 
 
 # ---------------------------------------------------------------- init
@@ -333,21 +349,27 @@ def cmd_goal_new(args: argparse.Namespace) -> tuple[dict, int]:
             raise UsageError(str(error)) from error
         # D-15: an unflagged goal seeds its budget from the template's declared
         # termination budget (daily-triage's 1 round takes effect here); an
-        # explicit --budget-rounds always wins; no template value -> spec 5.4 default 8
+        # explicit --budget-rounds always wins. AC-M4-9: the workspace
+        # mloop.toml [budget] sits between the template and the spec 5.4
+        # defaults (goal-level declaration beats the global default).
+        defaults = _run_defaults(mloop_dir)
         budget_rounds = args.budget_rounds
         if budget_rounds is None:
             template_budget = template.termination.budget_rounds if template.termination else None
+            if template_budget is None:
+                template_budget = defaults.budget_rounds
             budget_rounds = template_budget if template_budget is not None else 8
         goal_id = new_uuid_v7()
-        store.insert_goal(
-            {
-                "goal_id": goal_id,
-                "title": args.title,
-                "template_id": args.template,
-                "eval_id": args.eval_id,
-                "budget_rounds": budget_rounds,
-            }
-        )
+        goal_row = {
+            "goal_id": goal_id,
+            "title": args.title,
+            "template_id": args.template,
+            "eval_id": args.eval_id,
+            "budget_rounds": budget_rounds,
+        }
+        if defaults.budget_tokens is not None:
+            goal_row["budget_tokens"] = defaults.budget_tokens
+        store.insert_goal(goal_row)
         goal = store.get_goal(goal_id)
         assert goal is not None
         return {"goal_id": goal_id, "title": goal["title"], "eval_id": goal["eval_id"], "status": goal["status"]}, EXIT_OK
@@ -589,6 +611,9 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
     # evidence_root arms the store-side anti-implant recheck (R-A finding 2,
     # M2 first fix): scored settlements must cite a runner-written evidence file
     store = Store(mloop_dir / "mloop.db", evidence_root=mloop_dir / "runs")
+    # AC-M4-9: workspace mloop.toml [runner] thresholds (breaker limits, step
+    # timeout); absent keys fall back to the spec 5.4 values at each use site
+    defaults = _run_defaults(mloop_dir)
     lease_owner: str | None = None
     heartbeat: LeaseHeartbeat | None = None
     try:
@@ -796,7 +821,11 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                      "prev_best": None if best_score is None else f"{best_score:.4f}"},
                 )
                 store.settle_todo(todo_id, f"crash:{args.goal_id}:{iteration}", done=False)
-                breaker = circuit_breaker_tripped(store.read_ledger(mloop_dir, args.goal_id))
+                breaker = circuit_breaker_tripped(
+                    store.read_ledger(mloop_dir, args.goal_id),
+                    crash_limit=defaults.crash_circuit if defaults.crash_circuit is not None else CRASH_CIRCUIT,
+                    unscored_limit=defaults.unscored_circuit if defaults.unscored_circuit is not None else UNSCORED_CIRCUIT,
+                )
                 if breaker == "crash":  # X4: 3 consecutive crashes -> blocked
                     fresh = store.get_goal(args.goal_id)
                     assert fresh is not None
@@ -813,7 +842,12 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
             predicted = predict_iteration(journal.changed())
 
             # score the workspace as it stands after this iteration
-            runner = EvalRunner(eval_obj, eval_root, workspace=workspace)
+            # AC-M4-9: a toml-declared step timeout is a deliberate workspace
+            # knob and overrides the eval criterion's (itself defaulted to 600)
+            runner = EvalRunner(
+                eval_obj, eval_root, workspace=workspace,
+                timeout_seconds=defaults.step_timeout_seconds,
+            )
             run_result = runner.run_tasks(tasks, variant=args.variant, rep=rep)
             iter_digests: set[str] = set()
             runs_dir = mloop_dir / "runs" / args.goal_id / str(rep)
@@ -890,7 +924,11 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                      "signal_value": "n/a" if aggregate is None else f"{aggregate:.4f}",
                      "prev_best": None if prev_best is None else f"{prev_best:.4f}"},
                 )
-                breaker = circuit_breaker_tripped(store.read_ledger(mloop_dir, args.goal_id))
+                breaker = circuit_breaker_tripped(
+                    store.read_ledger(mloop_dir, args.goal_id),
+                    crash_limit=defaults.crash_circuit if defaults.crash_circuit is not None else CRASH_CIRCUIT,
+                    unscored_limit=defaults.unscored_circuit if defaults.unscored_circuit is not None else UNSCORED_CIRCUIT,
+                )
                 if breaker == "unscored":  # X9: 3 consecutive unscored -> blocked
                     fresh = store.get_goal(args.goal_id)
                     assert fresh is not None

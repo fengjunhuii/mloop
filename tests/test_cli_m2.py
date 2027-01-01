@@ -651,3 +651,116 @@ def test_run_heartbeat_wired_on_normal_run(tmp_path: Path, monkeypatch) -> None:
     _run(["run", "--goal", json.loads(_capture_json(["--json", "goal", "list"], workspace))["goals"][0]["goal_id"], "--termination", "dry"], cwd=workspace, expect=0)
     # dry returns before the loop, but the heartbeat must already be running
     assert started == [True]
+
+
+# ---------------------------------------------------------------- AC-M4-9: mloop.toml consumer
+
+
+def test_ac_m4_9_toml_budget_seed_cli_wins(tmp_path: Path, monkeypatch) -> None:
+    from mloop.assets import template_from_json, validate_template
+
+    workspace = _repo(tmp_path)
+    (workspace / ".mloop" / "mloop.toml").write_text(
+        "[budget]\nrounds = 2\ntokens = 123456\n", encoding="utf-8"
+    )
+    # a template that declares no budget: the toml layer is what fills the seed
+    bare = validate_template(template_from_json({
+        "template_id": "bare",
+        "program": "p",
+        "artifact_slot": "code",
+        "signals": [{"name": "tests", "role": "gate", "direction": "up"}],
+        "ledger": "runs/",
+        "termination": {"patience": 2},
+    }))
+    monkeypatch.setattr(cli, "load_template", lambda _id: bare)
+    _run(["goal", "new", "--title", "seeded"], cwd=workspace, expect=0)
+    _run(["goal", "new", "--title", "explicit", "--budget-rounds", "5"], cwd=workspace, expect=0)
+    store = Store(workspace / ".mloop" / "mloop.db")
+    goals = {g["title"]: g for g in store.list_goals()}
+    store.close()
+    assert goals["seeded"]["budget_rounds"] == 2  # toml beat the 5.4 default 8
+    assert goals["seeded"]["budget_tokens"] == 123456
+    assert goals["explicit"]["budget_rounds"] == 5  # CLI flag beat the toml seed
+
+
+def test_ac_m4_9_template_seed_beats_toml(tmp_path: Path) -> None:
+    workspace = _repo(tmp_path)
+    (workspace / ".mloop" / "mloop.toml").write_text(
+        "[budget]\nrounds = 6\n", encoding="utf-8"
+    )
+    # the bundled daily-triage template declares budget_rounds=1 (D-15): the
+    # goal-level template declaration beats the workspace toml default
+    _run(["goal", "new", "--title", "templated", "--template", "daily-triage"], cwd=workspace, expect=0)
+    store = Store(workspace / ".mloop" / "mloop.db")
+    goals = {g["title"]: g for g in store.list_goals()}
+    store.close()
+    assert goals["templated"]["budget_rounds"] == 1
+
+
+def test_ac_m4_9_toml_circuit_breaker_threshold(tmp_path: Path, monkeypatch) -> None:
+    from mloop.errors import ModelCallError
+
+    workspace = _repo(tmp_path)
+    eval_id = _frozen_eval(workspace, tmp_path)
+    (workspace / ".mloop" / "mloop.toml").write_text(
+        "[runner]\ncrash_circuit = 1\n", encoding="utf-8"
+    )
+    _run(["goal", "new", "--title", "tight-breaker", "--eval", eval_id, "--budget-rounds", "8"], cwd=workspace, expect=0)
+    goal_id = json.loads(_capture_json(["--json", "goal", "list"], workspace))["goals"][0]["goal_id"]
+
+    class AlwaysFails:
+        def complete(self, request):
+            raise ModelCallError("provider down")
+
+    monkeypatch.setattr(cli, "_build_model_client", lambda: AlwaysFails())
+    code = _run(["run", "--goal", goal_id, "--variant", "cand", "--resume"], cwd=workspace)
+    assert code == 1  # one crash already trips the toml-tightened breaker (finding exit)
+    store = Store(workspace / ".mloop" / "mloop.db")
+    row = store.get_goal(goal_id)
+    ledger = store.read_ledger(workspace / ".mloop", goal_id)
+    store.close()
+    assert row is not None and row["status"] == "blocked"
+    assert len([r for r in ledger if r["decision"] == "crash"]) == 1
+
+
+def test_ac_m4_9_toml_step_timeout_reaches_runner(tmp_path: Path, monkeypatch) -> None:
+    workspace = _repo(tmp_path)
+    eval_id = _frozen_eval(workspace, tmp_path)
+    (workspace / ".mloop" / "mloop.toml").write_text(
+        "[runner]\nstep_timeout_seconds = 123\n", encoding="utf-8"
+    )
+    _run(["goal", "new", "--title", "timeout-probe", "--eval", eval_id, "--budget-rounds", "1"], cwd=workspace, expect=0)
+    goal_id = json.loads(_capture_json(["--json", "goal", "list"], workspace))["goals"][0]["goal_id"]
+
+    real_runner = cli.EvalRunner
+    seen: dict = {}
+
+    class SpyRunner(real_runner):
+        def __init__(self, *args, **kwargs):
+            seen.update(kwargs)
+            super().__init__(*args, **kwargs)
+
+    monkeypatch.setattr(cli, "EvalRunner", SpyRunner)
+    # each iteration costs two model calls: one work round + one wrap-up round
+    monkeypatch.setattr(
+        cli, "_build_model_client",
+        lambda: FakeModelClient(responses=[text_response("work"), text_response("wrapup")]),
+    )
+    _run(["run", "--goal", goal_id, "--variant", "cand"], cwd=workspace)
+    assert seen.get("timeout_seconds") == 123
+
+
+def test_ac_m4_9_malformed_toml_is_exit2(tmp_path: Path) -> None:
+    workspace = _repo(tmp_path)
+    (workspace / ".mloop" / "mloop.toml").write_text("budget = [broken\n", encoding="utf-8")
+    code = _run(["goal", "new", "--title", "nope"], cwd=workspace)
+    assert code == 2
+
+
+def test_ac_m4_9_init_template_carries_runner_defaults(tmp_path: Path) -> None:
+    workspace = _repo(tmp_path)
+    from mloop.config import load_run_defaults
+
+    defaults = load_run_defaults(workspace / ".mloop")
+    assert (defaults.budget_rounds, defaults.budget_tokens) == (8, 200000)
+    assert (defaults.step_timeout_seconds, defaults.crash_circuit, defaults.unscored_circuit) == (600, 3, 3)

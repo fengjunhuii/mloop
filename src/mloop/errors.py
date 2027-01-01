@@ -11,6 +11,10 @@ class ModelCallError(MLoopError):
     """Model call failed after retries; carries no provider secrets."""
 
 
+class ConfigError(MLoopError):
+    """Workspace config file exists but is malformed (mloop.toml reader)."""
+
+
 class AgentLoopInterrupted(MLoopError):
     """User interrupted the loop via interrupt_check."""
 

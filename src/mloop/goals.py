@@ -131,11 +131,19 @@ CRASH_CIRCUIT = 3  # spec 5.4: consecutive-crash breaker (goal lifetime)
 UNSCORED_CIRCUIT = 3  # spec 5.4 / X9: consecutive-unscored breaker
 
 
-def circuit_breaker_tripped(ledger_rows: list[dict]) -> str | None:
-    """'crash' / 'unscored' when the consecutive tail reached the breaker, else None."""
-    if count_trailing(ledger_rows, ("crash",)) >= CRASH_CIRCUIT:
+def circuit_breaker_tripped(
+    ledger_rows: list[dict],
+    crash_limit: int = CRASH_CIRCUIT,
+    unscored_limit: int = UNSCORED_CIRCUIT,
+) -> str | None:
+    """'crash' / 'unscored' when the consecutive tail reached the breaker, else None.
+
+    AC-M4-9: cmd_run passes the workspace mloop.toml [runner] thresholds here;
+    the defaults stay the spec 5.4 values.
+    """
+    if count_trailing(ledger_rows, ("crash",)) >= crash_limit:
         return "crash"
-    if count_trailing(ledger_rows, ("unscored",)) >= UNSCORED_CIRCUIT:
+    if count_trailing(ledger_rows, ("unscored",)) >= unscored_limit:
         return "unscored"
     return None
 

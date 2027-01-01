@@ -119,7 +119,7 @@
 - **G 验证**：新用例绿+gate 全绿。
 - **H 阻塞**：无。
 
-## TASK-9: mloop.toml 消费方【状态：待办】
+## TASK-9: mloop.toml 消费方【状态：完成 r1（新增 src/mloop/config.py：load_run_defaults（tomllib 标准库）→RunDefaults 五键（budget_rounds/tokens、step_timeout_seconds、crash_circuit/unscored_circuit；None=缺省回退 5.4），正值校验，未知键忽略（选型声明：用户手写配置向前兼容，严格拒绝会破坏既有 init 产物），ConfigError 新增于 errors.py→CLI UsageError 退 2；goal new 预算种子 CLI>template>toml>5.4（规格 5.4 标题「goal 级可再覆盖」=goal 级声明压全局默认，D-15 同构），budget_tokens 经 insert_goal；cmd_run 熔断经 circuit_breaker_tripped 新参 crash_limit/unscored_limit（默认=既有常量，None 显式回退）+单步超时经 EvalRunner timeout_seconds（选型声明：显式 toml 键=工作区旋钮，压 criterion 默认 600）；模板补 [runner] 段；新测试 6 条；gate 398 passed tmp/gate-m4-t9-run1.log（注：该门 pytest 段在 T9+T10 并存树上跑、ruff/mypy 段在 T9+T11 尾树上跑，混合态如实记录））】
 
 - **A 背景**：R-C-12——mloop.toml 仅 init 写出（cli.py:171）零读取；spec §5.4「全局默认覆盖」承诺未兑现。
 - **B 验收**：B1 新 toml 解析读取（标准库 tomllib）：budget_rounds/budget_tokens/单步超时/熔断阈值四键（缺省=5.4 默认值表）；B2 三层优先级 CLI > toml > 默认（与 D-15 模板 budget 种子同构）；B3 未知键忽略+注释声明（或 UsageError——写明选型）；B4 测试：toml 覆盖生效+CLI 显式覆盖 toml。
