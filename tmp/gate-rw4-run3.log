@@ -1,0 +1,110 @@
+=== gate: pytest ===
+........................................................................ [ 22%]
+.....F.................................................................. [ 45%]
+........................................................................ [ 68%]
+........................................................................ [ 91%]
+..........................                                               [100%]
+================================== FAILURES ===================================
+___________ test_f01_fresh_run_on_superseded_cell_takes_fresh_reps ____________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2472/test_f01_fresh_run_on_supersed0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000169B4845490>
+
+    def test_f01_fresh_run_on_superseded_cell_takes_fresh_reps(tmp_path: Path, monkeypatch) -> None:
+        """spec trials: 重跑 = 旧行 superseded + rep+1 新行；fresh run on a
+        superseded-only cell must not collide on UNIQUE(eval,variant,task,rep)."""
+        import uuid as _uuid
+    
+        from mloop.evals.model import TrialOutcome, TrialRecord
+    
+        workspace = _repo(tmp_path)
+>       eval_id = _frozen_eval(workspace, tmp_path)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_cli_m2.py:562: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\tests\test_cli_m2.py:49: in _frozen_eval
+    _run(["eval", "freeze", eval_id, "--yes"], cwd=workspace, expect=0)
+C:\fengjunhuii\mloop\mloop\tests\test_cli_m2.py:25: in _run
+    code = cli.main(argv)
+           ^^^^^^^^^^^^^^
+C:\fengjunhuii\mloop\mloop\src\mloop\cli.py:1258: in main
+    payload, code = args.func(args)
+                    ^^^^^^^^^^^^^^^
+C:\fengjunhuii\mloop\mloop\src\mloop\cli.py:253: in cmd_eval_freeze
+    store = Store(mloop_dir / "mloop.db")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\fengjunhuii\mloop\mloop\src\mloop\storage.py:126: in __init__
+    self._conn = self._open_connection()
+                 ^^^^^^^^^^^^^^^^^^^^^^^
+C:\fengjunhuii\mloop\mloop\src\mloop\storage.py:151: in _open_connection
+    raise last_error
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <mloop.storage.Store object at 0x00000169B48A7830>
+
+    def _open_connection(self) -> sqlite3.Connection:
+        # flaky-ledger family (5 readings): on Windows %TEMP% an AV/indexer can
+        # briefly hold a fresh -wal/-shm so connect or the WAL pragma raises
+        # "unable to open database file". Bounded retries absorb the transient;
+        # persistent failures still raise, and StorageError findings (schema
+        # mismatch) are never retried - only sqlite3.OperationalError is.
+        last_error: sqlite3.OperationalError | None = None
+        for attempt in range(5):
+            conn: sqlite3.Connection | None = None
+            try:
+                conn = sqlite3.connect(str(self.db_path), isolation_level=None)
+                conn.row_factory = sqlite3.Row
+>               conn.execute("PRAGMA journal_mode=WAL")
+E               sqlite3.OperationalError: unable to open database file
+
+C:\fengjunhuii\mloop\mloop\src\mloop\storage.py:140: OperationalError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2472\test_f01_fresh_run_on_supersed0\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+=========================== short test summary info ===========================
+FAILED tests/test_cli_m2.py::test_f01_fresh_run_on_superseded_cell_takes_fresh_reps
+1 failed, 313 passed in 136.37s (0:02:16)
+=== gate: ruff ===
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_storage.py:3:1
+   |
+ 1 |   """TASK-11 B1-B5: six tables, schema version, lease CAS, reruns, rollback."""
+ 2 |
+ 3 | / import sqlite3
+ 4 | | import uuid
+ 5 | |
+ 6 | | import pytest
+ 7 | |
+ 8 | | from mloop.evals.model import TrialOutcome, TrialRecord
+ 9 | | from mloop.storage import SCHEMA_VERSION, StorageError, Store
+10 | | from mloop import storage as storage_module
+   | |___________________________________________^
+help: Organize imports
+   |
+7  |
+8  + from mloop import storage as storage_module
+9  | from mloop.evals.model import TrialOutcome, TrialRecord
+10 | from mloop.storage import SCHEMA_VERSION, StorageError, Store
+   - from mloop import storage as storage_module
+11 |
+   |
+
+Found 1 error.
+[*] 1 fixable with `--fix`.
+=== gate: mypy ===
+Success: no issues found in 35 source files
+gate FAILED: pytest, ruff
