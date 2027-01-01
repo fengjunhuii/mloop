@@ -1,0 +1,143 @@
+=== M3 smoke: board + MCP real-run ===
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\mloop-m3-smoke-o18vo828\demo-repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: b30a683414c28030f0fa98894b1c2ff14f990e174f2d8b5dc8a4f698a363edd7
+goal_id: 01a2d06d-be56-7600-a3a9-eca739e9358d
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: exhausted
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+goal_id: 01a2d06d-be56-7600-a3a9-eca739e9358d
+variant: candidate
+iterations: 4
+outcome: budget_exhausted
+best_score: 1.0
+best_iter: 0
+budget_state: exhausted
+approvals_applied: 0
+summary: wrap-up summary
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 1 file(s): C:\\Users\\27833\\AppData\\Local\\Temp\\mloop-m3-smoke-o18vo828\\demo-repo\\calculator.py", "signal_value": "1.0000", "d
+  - {"iter": 1, "change": "reverted 1 file(s)", "signal_value": "1.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "1.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "1.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 8, "scoreable": 8, "hits": 6, "rate": 0.75, "computable_at": 5, "computable": true}
+{
+  "eval_id": "demo-fix",
+  "variant_a": {
+    "variant": "baseline",
+    "completed": 0,
+    "total": 5,
+    "ci": [
+      0.0,
+      0.434482
+    ],
+    "mean_score": 0.0,
+    "state_counts": {
+      "scored": 5,
+      "judge_pending": 0,
+      "evaluator_error": 0,
+      "runtime_failure": 0,
+      "unscored": 0
+    }
+  },
+  "variant_b": {
+    "variant": "candidate",
+    "completed": 5,
+    "total": 5,
+    "ci": [
+      0.565518,
+      1.0
+    ],
+    "mean_score": 1.0,
+    "state_counts": {
+      "scored": 5,
+      "judge_pending": 0,
+      "evaluator_error": 0,
+      "runtime_failure": 0,
+      "unscored": 0
+    }
+  },
+  "drift": [
+    {
+      "task_id": "task-001",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-002",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-003",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-004",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-005",
+      "baseline": false,
+      "candidate": true
+    }
+  ],
+  "warning_small_sample": true,
+  "unclear": false,
+  "recommendation": null,
+  "goal_id": "01a2d06d-be56-7600-a3a9-eca739e9358d",
+  "ledger_ref": ".mloop\\ledgers\\01a2d06d-be56-7600-a3a9-eca739e9358d\\ledger.jsonl",
+  "report_file": "C:\\Users\\27833\\AppData\\Local\\Temp\\mloop-m3-smoke-o18vo828\\demo-repo\\.mloop\\reports\\01a2d06d-be56-7600-a3a9-eca739e9358d\\1798793186-baseline-vs-candidate.json"
+}
+workspace: C:\Users\27833\AppData\Local\Temp\mloop-m3-smoke-o18vo828\demo-repo
+goal: 01a2d06d-be56-7600-a3a9-eca739e9358d
+
+$ mloop board --port 7737  (cwd=C:\Users\27833\AppData\Local\Temp\mloop-m3-smoke-o18vo828\demo-repo)
+  BAD board healthz to 200
+
+$ python -m mloop.mcp  (stdio JSON-RPC)
+  OK  mcp: 5 responses for 5 id-bearing requests :: got 5
+  OK  mcp: initialize echoes protocol version
+  OK  mcp: tools/list is exactly 3 read-only tools (AC-M3-3) :: goal_status,ledger_tail,should_run
+  BAD mcp: should_run returns the deterministic gate decision
+  OK  mcp: goal_status returns iterations + calibration
+  OK  mcp: ledger_tail returns last 2 rows
+
+=== summary ===
+  BAD board healthz to 200
+  OK  mcp: 5 responses for 5 id-bearing requests
+  OK  mcp: initialize echoes protocol version
+  OK  mcp: tools/list is exactly 3 read-only tools (AC-M3-3)
+  BAD mcp: should_run returns the deterministic gate decision
+  OK  mcp: goal_status returns iterations + calibration
+  OK  mcp: ledger_tail returns last 2 rows
+
+5/7 checks matched expected outcomes

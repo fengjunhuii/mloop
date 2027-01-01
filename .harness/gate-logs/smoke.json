@@ -1,0 +1,8 @@
+{
+  "step": "smoke",
+  "cmd": "python -I scripts/m3_smoke.py",
+  "exit": 0,
+  "ts": 1798793254.0962944,
+  "ts_iso": "2027-01-01T16:47:34+0800",
+  "host": "admin"
+}

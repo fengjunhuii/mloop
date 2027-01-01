@@ -1,0 +1,7 @@
+# Codex CLI MCP 接入片段（F6.3，M3；AC-M3-4）
+# 用法：把 [mcp_servers.mloop] 一节并入 ~/.codex/config.toml（用户级，本仓不代写），
+# 或按 Codex 文档放入项目级配置。python 需指向已 `pip install -e <本仓>` 的环境。
+
+[mcp_servers.mloop]
+command = "python"
+args = ["-I", "-m", "mloop.mcp"]

@@ -32,6 +32,14 @@ from mloop.approvals import (
 )
 from mloop.assets import TemplateError, load_template
 from mloop.budget import IterationBudget, TerminationChecker, TerminationPolicy
+from mloop.calibration import (
+    append_calibration,
+    calibration_summary,
+    predict_iteration,
+    read_calibration,
+)
+from mloop.dashboard import DEFAULT_PORT, BoardServer
+from mloop.dashboard import serve_server as serve_board
 from mloop.doctor import doctor_payload
 from mloop.errors import ModelCallError
 from mloop.evals.checks import EvalChecker
@@ -68,6 +76,7 @@ from mloop.goals import (
 from mloop.llm.config import LLMConfig
 from mloop.loop import AgentLoop, LoopConfig
 from mloop.messages import Message
+from mloop.projection import best_from_ledger
 from mloop.safety import (
     SafetyConfigError,
     SafetyPolicy,
@@ -311,9 +320,16 @@ def cmd_goal_new(args: argparse.Namespace) -> tuple[dict, int]:
             if not eval_root.is_dir():
                 raise UsageError(f"eval {args.eval_id} does not exist under .mloop/evals/")
         try:
-            load_template(args.template)
+            template = load_template(args.template)
         except TemplateError as error:
             raise UsageError(str(error)) from error
+        # D-15: an unflagged goal seeds its budget from the template's declared
+        # termination budget (daily-triage's 1 round takes effect here); an
+        # explicit --budget-rounds always wins; no template value -> spec 5.4 default 8
+        budget_rounds = args.budget_rounds
+        if budget_rounds is None:
+            template_budget = template.termination.budget_rounds if template.termination else None
+            budget_rounds = template_budget if template_budget is not None else 8
         goal_id = new_uuid_v7()
         store.insert_goal(
             {
@@ -321,7 +337,7 @@ def cmd_goal_new(args: argparse.Namespace) -> tuple[dict, int]:
                 "title": args.title,
                 "template_id": args.template,
                 "eval_id": args.eval_id,
-                "budget_rounds": args.budget_rounds,
+                "budget_rounds": budget_rounds,
             }
         )
         goal = store.get_goal(goal_id)
@@ -618,7 +634,25 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
         if getattr(args, "approval", "off") == "required":
             approval_ctx = (store, mloop_dir, args.goal_id)
 
-        termination = args.termination or "budget"
+        # D-15 (M3): the template's termination declaration is the default
+        # source when no explicit CLI flag is passed (CLI flag > template > spec
+        # 5.4 defaults). A dry template runs a validation pass by default.
+        try:
+            template = load_template(goal["template_id"])
+        except TemplateError:
+            template = None
+        template_term = template.termination if template is not None else None
+        termination = args.termination
+        if termination is None:
+            template_dry = template_term is not None and template_term.dry
+            termination = "dry" if template_dry else "budget"
+        patience = args.patience
+        if patience is None:
+            template_patience = template_term.patience if template_term is not None else None
+            patience = template_patience if template_patience is not None else 3
+        threshold = args.threshold
+        if threshold is None and template_term is not None:
+            threshold = template_term.threshold
         if termination == "dry":
             # dry is a validation pass (F-05): gates run, but it must not
             # apply approved writes, flip the goal lifecycle, or touch disk
@@ -672,7 +706,7 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
             rounds_used=resume_from,
             tokens_used=consumed_tokens,
         )
-        checker = TerminationChecker(TerminationPolicy(patience=args.patience, threshold=args.threshold))
+        checker = TerminationChecker(TerminationPolicy(patience=patience, threshold=threshold))
         ledger_rows: list[dict] = []
         trial_digests: set[str] = store.trial_digests()
         summary_text = ""
@@ -728,6 +762,7 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
             except ModelCallError:
                 # X1: retries exhausted inside the loop - record the crash row,
                 # undo the unscored writes, and surface the environment exit
+                crash_predicted = predict_iteration(journal.changed())
                 restored = journal.revert()
                 crash_row = store.append_ledger(
                     mloop_dir, args.goal_id,
@@ -737,6 +772,13 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                      "best_pointer": best_iter},
                 )
                 ledger_rows.append(crash_row)
+                # AC-M3-5: crashes are recorded but never score (hit stays null)
+                append_calibration(
+                    mloop_dir, args.goal_id,
+                    {"iter": iteration, "predicted": crash_predicted, "realized": "crash",
+                     "signal_value": "n/a",
+                     "prev_best": None if best_score is None else f"{best_score:.4f}"},
+                )
                 store.settle_todo(todo_id, f"crash:{args.goal_id}:{iteration}", done=False)
                 breaker = circuit_breaker_tripped(store.read_ledger(mloop_dir, args.goal_id))
                 if breaker == "crash":  # X4: 3 consecutive crashes -> blocked
@@ -749,6 +791,10 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                     final_outcome = "crash"
                 break
             goal_budget.record_usage(turn.usage)
+            # F4.4 (AC-M3-5): the reviewer's prediction comes from the work
+            # round alone, strictly before any score is read - the temporal
+            # order is what makes the hit-rate a calibration signal
+            predicted = predict_iteration(journal.changed())
 
             # score the workspace as it stands after this iteration
             runner = EvalRunner(eval_obj, eval_root, workspace=workspace)
@@ -790,6 +836,7 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
             aggregate = sum(scores) / len(scores) if scores and len(scores) == len(run_result.results) else None
             changed_files = journal.changed()
             change_text = f"wrote {len(changed_files)} file(s): {', '.join(changed_files) if changed_files else 'none'}"
+            prev_best = best_score
             improved = aggregate is not None and (
                 best_score is None
                 or (aggregate > best_score if direction == "up" else aggregate < best_score)
@@ -806,6 +853,12 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                      "decision": "keep", "evidence_ref": evidence_ref, "best_pointer": best_iter},
                     known_evidence=iter_digests,
                 )
+                append_calibration(
+                    mloop_dir, args.goal_id,
+                    {"iter": iteration, "predicted": predicted, "realized": "keep",
+                     "signal_value": f"{aggregate:.4f}",
+                     "prev_best": None if prev_best is None else f"{prev_best:.4f}"},
+                )
             else:
                 decision = "revert" if aggregate is not None else "unscored"
                 restored = journal.revert()
@@ -814,6 +867,12 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                     mloop_dir, args.goal_id,
                     {"iter": iteration, "change": f"reverted {len(restored)} file(s)", "signal_value": "n/a" if aggregate is None else f"{aggregate:.4f}",
                      "decision": decision, "evidence_ref": None, "best_pointer": best_iter},
+                )
+                append_calibration(
+                    mloop_dir, args.goal_id,
+                    {"iter": iteration, "predicted": predicted, "realized": decision,
+                     "signal_value": "n/a" if aggregate is None else f"{aggregate:.4f}",
+                     "prev_best": None if prev_best is None else f"{prev_best:.4f}"},
                 )
                 breaker = circuit_breaker_tripped(store.read_ledger(mloop_dir, args.goal_id))
                 if breaker == "unscored":  # X9: 3 consecutive unscored -> blocked
@@ -879,6 +938,7 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
             "approvals_applied": len(applied),
             "summary": summary_text,
             "ledger": ledger_rows,
+            "calibration": calibration_summary(read_calibration(mloop_dir, args.goal_id)),
         }
         # exit codes: crash = environment failure (2); a tripped breaker is a
         # finding needing human unblock (1); controlled stops are success (0)
@@ -909,6 +969,15 @@ def _resolve_goal_ref(ref: str) -> str:
     return ref
 
 
+def _latest_rep_trials(trials: list[TrialRecord]) -> list[TrialRecord]:
+    """F-16 (compare --last): keep only the most recent iteration's rows."""
+    live = [trial for trial in trials if not trial.superseded]
+    if not live:
+        return trials
+    top = max(trial.rep for trial in live)
+    return [trial for trial in trials if trial.rep == top and not trial.superseded]
+
+
 def cmd_compare(args: argparse.Namespace) -> tuple[dict, int]:
     mloop_dir = find_mloop_dir()
     goal_id = _resolve_goal_ref(args.goal)
@@ -925,6 +994,9 @@ def cmd_compare(args: argparse.Namespace) -> tuple[dict, int]:
             raise UsageError(str(error)) from error  # X5 -> exit 2
         trials_a = store.list_trials(eval_id=eval_obj.eval_id, variant=args.variant_a)
         trials_b = store.list_trials(eval_id=eval_obj.eval_id, variant=args.variant_b)
+        if args.last:
+            trials_a = _latest_rep_trials(trials_a)
+            trials_b = _latest_rep_trials(trials_b)
         report = compare_variants(
             eval_obj.eval_id, trials_a, trials_b,
             name_a=args.variant_a, name_b=args.variant_b,
@@ -953,7 +1025,13 @@ def cmd_status(args: argparse.Namespace) -> tuple[dict, int]:
     try:
         goals = store.list_goals()
         for goal in goals:
-            goal["ledger_rows"] = len(store.read_ledger(mloop_dir, goal["goal_id"]))
+            rows = store.read_ledger(mloop_dir, goal["goal_id"])
+            goal["ledger_rows"] = len(rows)
+            # same enrichment as projection.goals_payload (review F3): the
+            # same-shape invariant /api/goals == status --json must keep both
+            # sides carrying best + calibration
+            goal["best"] = best_from_ledger(rows, _metric_direction(goal))
+            goal["calibration"] = calibration_summary(read_calibration(mloop_dir, goal["goal_id"]))
         payload = {"root": str(mloop_dir), "goals": goals}
         return payload, EXIT_OK
     finally:
@@ -1130,6 +1208,32 @@ def cmd_doctor(args: argparse.Namespace) -> tuple[dict, int]:
     return payload, (EXIT_OK if code == 0 else (EXIT_FINDINGS if code == 1 else EXIT_USAGE))
 
 
+# ---------------------------------------------------------------- board (F6.2, M3)
+
+
+def cmd_board(args: argparse.Namespace) -> tuple[dict | None, int]:
+    mloop_dir = find_mloop_dir()
+    if not 1 <= args.port <= 65535:
+        raise UsageError(f"port must be 1-65535, got {args.port}")
+    # bind before any output (review F2/F4): a taken port is a usage error
+    # (exit 2), never a traceback or a silent second instance
+    try:
+        server = BoardServer(mloop_dir, args.port)
+    except OSError as error:
+        raise UsageError(f"cannot bind port {args.port} (in use or unavailable): {error}") from error
+    bound_port = server.server_address[1]
+    payload = {"root": str(mloop_dir), "url": f"http://127.0.0.1:{bound_port}/", "port": bound_port}
+    if getattr(args, "json", False):
+        # the startup payload is printed exactly once, before serving; returning
+        # None keeps main() from re-printing it after Ctrl+C
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        sys.stdout.flush()
+        serve_board(server, announce=False)
+    else:
+        serve_board(server, announce=True)
+    return None, EXIT_OK
+
+
 # ---------------------------------------------------------------- parser + main
 
 
@@ -1170,7 +1274,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_gnew.add_argument("--title", required=True)
     p_gnew.add_argument("--eval", dest="eval_id", default=None)
     p_gnew.add_argument("--template", default="optimize-loop")
-    p_gnew.add_argument("--budget-rounds", type=int, default=8)
+    p_gnew.add_argument("--budget-rounds", type=int, default=None,
+                        help="default: the template's declared termination budget, else 8")
     p_gnew.set_defaults(func=cmd_goal_new)
     p_glist = goal_sub.add_parser("list")
     p_glist.set_defaults(func=cmd_goal_list)
@@ -1190,8 +1295,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--goal", dest="goal_id", required=True)
     p_run.add_argument("--variant", default="candidate")
     p_run.add_argument("--resume", action="store_true")
-    p_run.add_argument("--termination", choices=VALID_TERMINATIONS, default=None)
-    p_run.add_argument("--patience", type=int, default=3)
+    p_run.add_argument("--termination", choices=VALID_TERMINATIONS, default=None,
+                       help="default: the bound template's termination declaration, else budget")
+    p_run.add_argument("--patience", type=int, default=None,
+                       help="default: the bound template's patience, else 3")
     p_run.add_argument("--threshold", type=float, default=None)
     p_run.add_argument("--approval", choices=("off", "required"), default="off",
                        help="required = repo-mutating writes queue for human approval (X6b)")
@@ -1240,6 +1347,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_audit.set_defaults(func=cmd_audit)
 
     sub.add_parser("doctor").set_defaults(func=cmd_doctor)
+
+    p_board = sub.add_parser("board", help="local read-only projection (loopback, F6.2)")
+    p_board.add_argument("--port", type=int, default=DEFAULT_PORT)
+    p_board.set_defaults(func=cmd_board)
     return parser
 
 
@@ -1298,6 +1409,9 @@ def main(argv: list[str] | None = None) -> int:
     except json.JSONDecodeError as error:
         print(f"invalid JSON: {error}", file=sys.stderr)
         return EXIT_USAGE
+    if payload is None:
+        # streaming/long-running commands (board) printed their own output
+        return code
     if getattr(args, "json", False):
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:

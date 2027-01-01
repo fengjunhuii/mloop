@@ -1,0 +1,11 @@
+{
+  "name": "mloop",
+  "description": "MLoop: measurable, verification-gated agent loop platform. Read-only MCP tools (should_run / goal_status / ledger_tail) plus the /mloop command and mloop-loop skill for driving the mloop CLI.",
+  "version": "0.0.1",
+  "mcpServers": {
+    "mloop": {
+      "command": "python",
+      "args": ["-I", "-m", "mloop.mcp"]
+    }
+  }
+}

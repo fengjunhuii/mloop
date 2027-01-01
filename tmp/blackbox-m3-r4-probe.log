@@ -1,0 +1,16 @@
+  OK  board up on 7737
+  OK  GET / :: status=200
+  OK  GET /healthz :: status=200
+  OK  GET /api/goals :: status=200
+  OK  GET /api/goals/01a2d06d-be56-7600-a3a9-eca739e9358d :: status=200
+  OK  GET /api/goals/01a2d06d-be56-7600-a3a9-eca739e9358d/ledger :: status=200
+  OK  GET /api/goals/01a2d06d-be56-7600-a3a9-eca739e9358d/calibration :: status=200
+  OK  GET /api/approvals :: status=200
+  OK  GET /api/reports/01a2d06d-be56-7600-a3a9-eca739e9358d :: status=200
+  OK  port released
+  OK  AC-M3-1: mloop.db mtime+size unchanged across all GETs :: before=1798793186942486700 after=1798793186942486700
+  OK  AC-M3-3: tools/list exactly 3 read-only :: goal_status,ledger_tail,should_run
+  file oracle: 8 rows, scoreable=8, hits=6, rate=0.75
+  OK  AC-M3-5: >=5 scoreable iterations and file-recomputed rate == reported :: reported={'iterations_recorded': 8, 'scoreable': 8, 'hits': 6, 'rate': 0.75, 'computable_at': 5, 'computable': True}
+
+black-box probes: 0 failed

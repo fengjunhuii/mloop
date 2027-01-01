@@ -1,0 +1,166 @@
+...F...                                                                  [100%]
+================================== FAILURES ===================================
+_______________________ test_tool_calls_against_fixture _______________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2595/test_tool_calls_against_fixtur0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001BAB32C0B90>
+
+    def test_tool_calls_against_fixture(tmp_path, monkeypatch) -> None:
+        workspace, goal_id = build_workspace(tmp_path, monkeypatch)
+        mloop_dir = _mloop_dir_of(workspace)
+    
+        # the fixture leaves a pending approval -> the gate must refuse (D-10)
+        gate = call_tool("should_run", {"goal_id": goal_id}, mloop_dir)
+        payload = json.loads(gate["content"][0]["text"])
+        assert payload["should_run"] is False and "pending" in payload["reason"]
+    
+        from mloop.storage import Store
+        store = Store(mloop_dir / "mloop.db")
+        try:
+            pending = store.list_approvals(pending_only=True)
+            assert pending, "fixture must leave a pending approval"
+            store.decide_approval(pending[0]["approval_id"], "approved", "test")
+        finally:
+            store.close()
+    
+        gate = call_tool("should_run", {"goal_id": goal_id}, mloop_dir)
+        assert gate["isError"] is False
+        payload = json.loads(gate["content"][0]["text"])
+        assert payload["should_run"] is True and payload["status"] == "running"
+    
+        status = call_tool("goal_status", {"goal_id": goal_id}, mloop_dir)
+        status_payload = json.loads(status["content"][0]["text"])
+        assert status_payload["iterations"] > 0
+        assert status_payload["calibration"]["computable"] is True
+    
+        tail = call_tool("ledger_tail", {"goal_id": goal_id, "n": 2}, mloop_dir)
+        tail_payload = json.loads(tail["content"][0]["text"])
+        assert tail_payload["n"] == 2 and len(tail_payload["rows"]) == 2
+        clamped = json.loads(call_tool("ledger_tail", {"goal_id": goal_id, "n": 500}, mloop_dir)["content"][0]["text"])
+>       assert clamped["n"] == 100
+E       assert 500 == 100
+
+C:\fengjunhuii\mloop\mloop\tests\test_mcp.py:90: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2595\test_tool_calls_against_fixtur0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: a1832b1c0d0fc66895b7277aa14a13f2338c32f9a6f7a79f21d11bd99b0fc5de
+goal_id: 01a2d068-1ccc-77dc-817b-49ec1718e646
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+goal_id: 01a2d068-1ccc-77dc-817b-49ec1718e646
+variant: candidate
+iterations: 5
+outcome: completed
+best_score: 1.0
+best_iter: 1
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 5 item(s)
+  - {"iter": 0, "change": "wrote 1 file(s): C:\\Users\\27833\\AppData\\Local\\Temp\\pytest-of-27833\\pytest-2595\\test_tool_calls_against_fixtur0\\ws\\calculator.py
+  - {"iter": 1, "change": "wrote 1 file(s): C:\\Users\\27833\\AppData\\Local\\Temp\\pytest-of-27833\\pytest-2595\\test_tool_calls_against_fixtur0\\ws\\calculator.py
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "1.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 1 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 4, "change": "reverted 1 file(s)", "signal_value": "1.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 9, "scoreable": 9, "hits": 6, "rate": 0.6667, "computable_at": 5, "computable": true}
+{
+  "eval_id": "demo-fix",
+  "variant_a": {
+    "variant": "baseline",
+    "completed": 0,
+    "total": 5,
+    "ci": [
+      0.0,
+      0.434482
+    ],
+    "mean_score": 0.0,
+    "state_counts": {
+      "scored": 5,
+      "judge_pending": 0,
+      "evaluator_error": 0,
+      "runtime_failure": 0,
+      "unscored": 0
+    }
+  },
+  "variant_b": {
+    "variant": "candidate",
+    "completed": 5,
+    "total": 5,
+    "ci": [
+      0.565518,
+      1.0
+    ],
+    "mean_score": 1.0,
+    "state_counts": {
+      "scored": 5,
+      "judge_pending": 0,
+      "evaluator_error": 0,
+      "runtime_failure": 0,
+      "unscored": 0
+    }
+  },
+  "drift": [
+    {
+      "task_id": "task-001",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-002",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-003",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-004",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-005",
+      "baseline": false,
+      "candidate": true
+    }
+  ],
+  "warning_small_sample": true,
+  "unclear": false,
+  "recommendation": null,
+  "goal_id": "01a2d068-1ccc-77dc-817b-49ec1718e646",
+  "ledger_ref": ".mloop\\ledgers\\01a2d068-1ccc-77dc-817b-49ec1718e646\\ledger.jsonl",
+  "report_file": "C:\\Users\\27833\\AppData\\Local\\Temp\\pytest-of-27833\\pytest-2595\\test_tool_calls_against_fixtur0\\ws\\.mloop\\reports\\01a2d068-1ccc-77dc-817b-49ec1718e646\\1798792818-baseline-vs-candidate.json"
+}
+=========================== short test summary info ===========================
+FAILED tests/test_mcp.py::test_tool_calls_against_fixture - assert 500 == 100
+1 failed, 6 passed in 19.16s

@@ -13,6 +13,7 @@ import sqlite3
 import threading
 import time
 from pathlib import Path
+from typing import Protocol
 
 from mloop.errors import MLoopError
 from mloop.storage import PAUSE_REASONS, Store
@@ -74,7 +75,20 @@ def transition_goal(
     return updated
 
 
-def should_run(store: Store, goal: dict) -> tuple[bool, str]:
+class GateReader(Protocol):
+    """The read-only surface ``should_run`` needs (F2.3 gate, M3 read-only hosts).
+
+    ``Store`` satisfies this structurally; projection.py's ReadOnlyGate feeds
+    the same gate logic from a mode=ro connection so hosts never touch a
+    migrating (writing) Store.
+    """
+
+    def get_global_flag(self, key: str) -> str | None: ...
+
+    def pending_approval_count(self, goal_id: str | None = None) -> int: ...
+
+
+def should_run(reader: GateReader, goal: dict) -> tuple[bool, str]:
     """Deterministic pre-flight gate (spec 4.1 step 4), zero model calls.
 
     Quota note: the budget gauge is per-run (M1口径), so exhaustion is enforced
@@ -82,13 +96,13 @@ def should_run(store: Store, goal: dict) -> tuple[bool, str]:
     ``budget_state`` mirrors the last run's gauge for doctor/budget display and
     is not a pre-run refusal condition (a fresh run starts a fresh gauge).
     """
-    if goal["kill_flag"] or store.get_global_flag("kill_flag") == "1":
+    if goal["kill_flag"] or reader.get_global_flag("kill_flag") == "1":
         return False, "kill switch is active (mloop unhalt to clear)"
     if goal["status"] not in ("draft", "running"):
         return False, f"goal status {goal['status']!r} refuses run"
     if not goal["eval_id"]:
         return False, "goal has no eval bound; bind with 'mloop goal new --eval' (keep hard gate)"
-    pending = store.pending_approval_count()
+    pending = reader.pending_approval_count()
     if pending:
         return False, f"{pending} approval(s) pending; run refuses (approval queue not empty)"
     return True, "ok"
@@ -242,6 +256,7 @@ __all__ = [
     "CRASH_CIRCUIT",
     "GOAL_TRANSITIONS",
     "UNSCORED_CIRCUIT",
+    "GateReader",
     "LeaseHeartbeat",
     "TransitionError",
     "circuit_breaker_tripped",

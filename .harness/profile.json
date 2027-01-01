@@ -12,8 +12,8 @@
     "source": "pyproject [tool.pytest.ini_options] pythonpath=src"
   },
   "run_smoke": {
-    "cmd": "python -c \"import mloop; print(mloop.__version__)\"",
-    "source": "M0 骨架冒烟；后续里程碑随 CLI 落地更新本键"
+    "cmd": "python -I scripts/m3_smoke.py",
+    "source": "M3 收口更新（2027-01-01 r4）：看板 7737 真打 17 断言 + MCP stdio 真握手；回归保留 python -I scripts/m2_smoke.py（M2 命令面 24 断言）；M0 版为版本号打印"
   },
   "pkg_toolchain": {
     "pip": "pip install -e \".[dev]\"（dev=pytest/ruff/mypy；运行时依赖为零）",
@@ -24,8 +24,8 @@
     "ci": "windows-latest + ubuntu-latest（.github/workflows/ci.yml）"
   },
   "lint": {
-    "cmd": "python -m ruff check src tests",
-    "source": "scripts/gate.py 内嵌第二段"
+    "cmd": "python -m ruff check src tests scripts",
+    "source": "scripts/gate.py 内嵌第二段（r9 起 scripts 入扫）"
   },
   "typecheck": {
     "cmd": "python -m mypy",

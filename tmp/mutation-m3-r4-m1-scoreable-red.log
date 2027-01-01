@@ -1,0 +1,183 @@
+...F..F                                                                  [100%]
+================================== FAILURES ===================================
+___________________ test_summary_oracle_and_computable_bar ____________________
+
+    def test_summary_oracle_and_computable_bar() -> None:
+        rows = [
+            {"iter": 0, "predicted": "improve", "realized": "keep", "hit": 1, "signal_value": "0.4", "prev_best": None},
+            {"iter": 1, "predicted": "improve", "realized": "revert", "hit": 0, "signal_value": "0.0", "prev_best": "0.4"},
+            {"iter": 2, "predicted": "not_improve", "realized": "crash", "hit": None, "signal_value": "n/a", "prev_best": "0.4"},
+        ]
+>       assert calibration_summary(rows) == {
+            "iterations_recorded": 3,
+            "scoreable": 2,
+            "hits": 1,
+            "rate": 0.5,
+            "computable_at": 5,
+            "computable": False,
+        }
+E       AssertionError: assert {'iterations_...: 0.3333, ...} == {'iterations_...te': 0.5, ...}
+E         
+E         Omitting 4 identical items, use -vv to show
+E         Differing items:
+E         {'rate': 0.3333} != {'rate': 0.5}
+E         {'scoreable': 3} != {'scoreable': 2}
+E         Use -v to get more diff
+
+tests\test_calibration.py:56: AssertionError
+_______________ test_crash_iteration_recorded_but_never_scores ________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-2593/test_crash_iteration_recorded_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001D80E62E750>
+
+    def test_crash_iteration_recorded_but_never_scores(tmp_path, monkeypatch) -> None:
+        workspace, _goal_id = build_workspace(tmp_path, monkeypatch, with_pending_approval=False)
+        monkeypatch.setattr("mloop.cli._build_model_client", lambda: _RaisingClient())
+        crash_goal = cli_json(["--json", "goal", "new", "--title", "crash", "--eval", "demo-fix"])["goal_id"]
+        exit_code = run_cli(["run", "--goal", crash_goal, "--variant", "crashprov",
+                             "--termination", "budget", "--patience", "9"], expect=2)
+        assert exit_code == 2  # X1: crash surfaces as environment exit
+        rows = read_calibration(workspace / ".mloop", crash_goal)
+        assert rows and rows[0]["realized"] == "crash" and rows[0]["hit"] is None
+        summary = calibration_summary(rows)
+        assert summary["iterations_recorded"] == len(rows)
+>       assert summary["scoreable"] == 0 and summary["rate"] is None
+E       assert (1 == 0)
+
+C:\fengjunhuii\mloop\mloop\tests\test_calibration.py:123: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-2593\test_crash_iteration_recorded_0\ws\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 74063922ce27afeaff352df40794cdd6e4116ce3bd1201277c05be4403247472
+goal_id: 01a2d067-a6e3-776a-8838-140a389575c6
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+goal_id: 01a2d067-a6e3-776a-8838-140a389575c6
+variant: candidate
+iterations: 5
+outcome: completed
+best_score: 1.0
+best_iter: 1
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 5 item(s)
+  - {"iter": 0, "change": "wrote 1 file(s): C:\\Users\\27833\\AppData\\Local\\Temp\\pytest-of-27833\\pytest-2593\\test_crash_iteration_recorded_0\\ws\\calculator.py
+  - {"iter": 1, "change": "wrote 1 file(s): C:\\Users\\27833\\AppData\\Local\\Temp\\pytest-of-27833\\pytest-2593\\test_crash_iteration_recorded_0\\ws\\calculator.py
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "1.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 1 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 4, "change": "reverted 1 file(s)", "signal_value": "1.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 9, "scoreable": 9, "hits": 6, "rate": 0.6667, "computable_at": 5, "computable": true}
+{
+  "eval_id": "demo-fix",
+  "variant_a": {
+    "variant": "baseline",
+    "completed": 0,
+    "total": 5,
+    "ci": [
+      0.0,
+      0.434482
+    ],
+    "mean_score": 0.0,
+    "state_counts": {
+      "scored": 5,
+      "judge_pending": 0,
+      "evaluator_error": 0,
+      "runtime_failure": 0,
+      "unscored": 0
+    }
+  },
+  "variant_b": {
+    "variant": "candidate",
+    "completed": 5,
+    "total": 5,
+    "ci": [
+      0.565518,
+      1.0
+    ],
+    "mean_score": 1.0,
+    "state_counts": {
+      "scored": 5,
+      "judge_pending": 0,
+      "evaluator_error": 0,
+      "runtime_failure": 0,
+      "unscored": 0
+    }
+  },
+  "drift": [
+    {
+      "task_id": "task-001",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-002",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-003",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-004",
+      "baseline": false,
+      "candidate": true
+    },
+    {
+      "task_id": "task-005",
+      "baseline": false,
+      "candidate": true
+    }
+  ],
+  "warning_small_sample": true,
+  "unclear": false,
+  "recommendation": null,
+  "goal_id": "01a2d067-a6e3-776a-8838-140a389575c6",
+  "ledger_ref": ".mloop\\ledgers\\01a2d067-a6e3-776a-8838-140a389575c6\\ledger.jsonl",
+  "report_file": "C:\\Users\\27833\\AppData\\Local\\Temp\\pytest-of-27833\\pytest-2593\\test_crash_iteration_recorded_0\\ws\\.mloop\\reports\\01a2d067-a6e3-776a-8838-140a389575c6\\1798792788-baseline-vs-candidate.json"
+}
+goal_id: 01a2d067-b89f-7a52-8177-2c4618e9aaec
+variant: crashprov
+iterations: 1
+outcome: crash
+best_score: None
+best_iter: None
+budget_state: ok
+approvals_applied: 0
+summary: 
+ledger: 1 item(s)
+  - {"iter": 0, "change": "model call failed after retries; reverted 0 file(s)", "signal_value": "n/a", "decision": "crash"}
+calibration: {"iterations_recorded": 1, "scoreable": 1, "hits": 0, "rate": 0.0, "computable_at": 5, "computable": false}
+=========================== short test summary info ===========================
+FAILED tests/test_calibration.py::test_summary_oracle_and_computable_bar - As...
+FAILED tests/test_calibration.py::test_crash_iteration_recorded_but_never_scores
+2 failed, 5 passed in 14.73s

@@ -1,0 +1,67 @@
+=== M3 smoke: board + MCP real-run ===
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\mloop-m3-smoke-9vbjskxz\demo-repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: 373c407965b69e0a5b8f868868eae2afb641239d2d02057e57bf109183131c9d
+goal_id: 01a2d06d-4800-7555-89e9-4865811db667
+variant: baseline
+iterations: 4
+outcome: completed
+best_score: 0.0
+best_iter: 0
+budget_state: exhausted
+approvals_applied: 0
+summary: 
+ledger: 4 item(s)
+  - {"iter": 0, "change": "wrote 0 file(s): none", "signal_value": "0.0000", "decision": "keep"}
+  - {"iter": 1, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 2, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+  - {"iter": 3, "change": "reverted 0 file(s)", "signal_value": "0.0000", "decision": "revert"}
+calibration: {"iterations_recorded": 4, "scoreable": 4, "hits": 3, "rate": 0.75, "computable_at": 5, "computable": false}
+Traceback (most recent call last):
+  File "C:\fengjunhuii\mloop\mloop\scripts\m3_smoke.py", line 235, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "C:\fengjunhuii\mloop\mloop\scripts\m3_smoke.py", line 222, in main
+    workspace, goal_id = _build_workspace()
+                         ^^^^^^^^^^^^^^^^^^
+  File "C:\fengjunhuii\mloop\mloop\scripts\m3_smoke.py", line 109, in _build_workspace
+    run(["run", "--goal", goal_id, "--variant", "candidate", "--patience", "9"])
+  File "C:\fengjunhuii\mloop\mloop\scripts\m3_smoke.py", line 69, in run
+    code = cli.main(argv)
+           ^^^^^^^^^^^^^^
+  File "C:\fengjunhuii\mloop\mloop\src\mloop\cli.py", line 1363, in main
+    payload, code = args.func(args)
+                    ^^^^^^^^^^^^^^^
+  File "C:\fengjunhuii\mloop\mloop\src\mloop\cli.py", line 912, in cmd_run
+    wrapup_turn = wrapup.run([Message.user(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\fengjunhuii\mloop\mloop\src\mloop\loop.py", line 164, in run
+    result = self._run_turns(messages, emit_tool_events, usage_total)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\fengjunhuii\mloop\mloop\src\mloop\loop.py", line 183, in _run_turns
+    return self._summary_round(messages, tool_events, usage_total)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\fengjunhuii\mloop\mloop\src\mloop\loop.py", line 279, in _summary_round
+    response = self._model_call(summary_request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\fengjunhuii\mloop\mloop\src\mloop\loop.py", line 134, in _model_call
+    return self._model.complete(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\fengjunhuii\mloop\mloop\tests\fixtures\fake_provider.py", line 36, in complete
+    raise AssertionError("FakeModelClient ran out of scripted responses")
+AssertionError: FakeModelClient ran out of scripted responses
