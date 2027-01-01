@@ -33,6 +33,16 @@ BUDGET_STATES = ("ok", "warn", "exhausted")
 TODO_STATUSES = ("open", "claimed", "done", "blocked", "skipped")
 APPROVAL_DECISIONS = ("approved", "denied", "always_deny")
 
+# flaky-ledger family (.harness/flaky-ledger.md): on Windows %TEMP% an
+# AV/indexer can hold a fresh or just-closed db/-wal/-shm for tens of seconds
+# under full-suite file churn - 5 occurrences recorded, the latest (run
+# autopilot-20270101-131747 smoke) exhausted the rw4 8-attempt/~9s linear
+# window. Exponential backoff spans ~56s worst case and is paid only on the
+# failure path. Persistent failures still raise, and StorageError findings
+# (schema mismatch) are never retried - only sqlite3.OperationalError is.
+_CONNECT_RETRIES = 12
+_CONNECT_BACKOFF_CAP_S = 8.0
+
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_version (
   version INTEGER NOT NULL,
@@ -126,14 +136,8 @@ class Store:
         self._conn = self._open_connection()
 
     def _open_connection(self) -> sqlite3.Connection:
-        # flaky-ledger family: on Windows %TEMP% an AV/indexer can hold a fresh
-        # or just-closed -wal/-shm for seconds under full-suite file churn (the
-        # rw4 gate run3 reading failed 5 quick retries in a row), so the retry
-        # window must span ~7s. Persistent failures still raise, and
-        # StorageError findings (schema mismatch) are never retried - only
-        # sqlite3.OperationalError is.
         last_error: sqlite3.OperationalError | None = None
-        for attempt in range(8):
+        for attempt in range(_CONNECT_RETRIES):
             conn: sqlite3.Connection | None = None
             try:
                 conn = sqlite3.connect(str(self.db_path), isolation_level=None)
@@ -147,7 +151,8 @@ class Store:
                 last_error = error
                 if conn is not None:
                     conn.close()
-                time.sleep(0.25 * (attempt + 1))
+                if attempt < _CONNECT_RETRIES - 1:
+                    time.sleep(min(0.25 * 2**attempt, _CONNECT_BACKOFF_CAP_S))
         assert last_error is not None
         raise last_error
 

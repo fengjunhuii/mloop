@@ -167,7 +167,7 @@ def test_store_connection_retry_absorbs_transient_cantopen(tmp_path, monkeypatch
     assert calls["n"] == 2
 
 
-def test_store_connection_retry_fails_closed_after_eight(tmp_path, monkeypatch) -> None:
+def test_store_connection_retry_fails_closed_after_bounded_retries(tmp_path, monkeypatch) -> None:
     """Persistent CANTOPEN is a real failure: bounded retries then raise (fail-closed)."""
     attempts = {"n": 0}
 
@@ -179,4 +179,4 @@ def test_store_connection_retry_fails_closed_after_eight(tmp_path, monkeypatch) 
     monkeypatch.setattr(storage_module.time, "sleep", lambda _s: None)
     with pytest.raises(sqlite3.OperationalError, match="unable to open database file"):
         Store(tmp_path / "never.db")
-    assert attempts["n"] == 8
+    assert attempts["n"] == storage_module._CONNECT_RETRIES
