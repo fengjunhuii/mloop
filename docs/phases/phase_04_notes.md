@@ -138,3 +138,24 @@
 **坑判定（dev-retro 路由表）**：「http.server 处理器不读请求体就回响应关连接 → Windows RST 丢响应」同类第 1 次、损失约 1.5 小时 < 半天 → 留本笔记不进错题本；但该机制跨项目通用（任何 http.server/BaseHTTPRequestHandler 写法），若后续项目再遇同签名（ConnectionAbortedError on response read）按本节处置。范围纪律：返工只动 do_POST 排空+回归测试，未顺手扩范围。
 
 **遗留不变**：宿主会话腿（AC-M3-2/4）仍留人（§8.1，验收包 #8①）；§8 其余各项原样有效。行 4 → ⏳ 维持，证据与 SHA 更新为 r2 复验读数。
+
+## 11. verdict 返工轮（run autopilot-20270101-194238 r2，2027-01-01）
+
+**返工依据**：r2 收口后 runner 验证轮机器初审 verdict a1（docs/phases/phase_04_verdict.md，与本 run verdicts/phase_04_a1.md 逐位一致）= **FAIL**——AC-M3-1/3/5 PASS（验证会话对 c28ae9a 树实跑：gate 371 passed+ruff+mypy exit 0、m3 冒烟 17/17+m2 24/24、黑盒 mtime 逐位不变、calibration 0.75 独立复算一致）；AC-M3-2/4 **BLOCKED**（规格验证方式「宿主内冒烟记录」零留档，证据不足不许猜）；范围漂移零、红线扫描零、规格 §7 验收条目零改写。
+
+**返工清单逐条判定**（返工只做点名改动，逐条过）：
+
+1. **AC-M3-2 宿主会话腿**：verdict 最小修复建议=「非代码返工——按验收包 #8① 由人/交互会话执行宿主腿并归档记录（可自动化腿已全绿，代码侧无缺陷指征）」。执行侧可行性=装真 Claude Code 插件需写用户级宿主配置（~/.claude 面），不在授权 write_paths（仅仓内路径），且属无人值守模式禁做项（宿主/运维面，授权记录亦明示「宿主腿按执行者披露留验收人」）→ **执行侧不可闭合**。
+2. **AC-M3-4 Codex 会话腿**：建议=「同上由人执行（改用户级宿主配置超无人值守与验收授权，不可由执行者自动闭合）」——config-snippet.toml 并入 ~/.codex/config.toml+真 Codex 会话，同理 **执行侧不可闭合**。
+
+→ 两条均为零代码项，执行侧无可返工改动；不扩范围（§8 债项、doc_drift 缓办项、test_dashboard 文本断言债均不在清单内，一律不动）。
+
+**零代码改动佐证**：本轮 git 面仅文档四处（本笔记 §11、验收包头注、大纲行 4 备注、verdict 文件入库）；src/tests/scripts 零触碰；HEAD 保持 c28ae9a=run start_sha=verdict 基准树。
+
+**门禁/冒烟零重跑声明（证据类型纪律）**：本轮树与 verdict 基准（c28ae9a）逐位一致，verdict 内验证会话已对同一树实跑全绿（371+ruff+mypy、17/17、24/24、mtime 门）——重跑不产生新信息；现行树的有效凭证仍为 r2 读数（tmp/gate-173546-r2-run1/2.log、tmp/m3-smoke-173546-console-r2.log、tmp/m2-smoke-173546-console-r2.log、凭证双 GREEN），本轮不引入新的门禁/冒烟读数，如实记 not run。
+
+**过程门禁自评（start 相）**：FAIL 1 项=CLAUDE.md dev-* 路由表缺失——根路径文件不在 write_paths，既有环境债非本轮引入，按「只做点名改动」不扩范围，显式披露；MANUAL×2 自评=现状勘察已做（verdict/笔记/验收包/大纲行 4/profile 已读）、返工轮无新需求调研拆分（范围=verdict 清单两条）。
+
+**处置**：session-state.json 写 **blocked_on**（人执行验收包 #8① 两腿）：①按 integrations/claude-code/README.md 装插件→真 Claude Code 会话验 /mloop 入口+should_run/goal_status/ledger_tail 三工具；②按 integrations/codex/README.md 并入 config→真 Codex 会话 goal_status 查询+should_run 决策；两腿输出与 `mloop status --json` 同源核对并归档→交 runner 重验。行 4 ⏳ 维持、证据链不变（r2 读数）、不翻 ✅。
+
+**坑判定**：「verdict 返工清单全为验收人执行项→无人值守轮零代码改动收 blocked_on」为流程形态第 1 次、零损失（返工成本=文档四处），留本节不回写错题本；宿主腿类 AC 的「可自动化腿+人腿」拆分自 r1 起已在验收包 #8① 显式登记，无新坑。

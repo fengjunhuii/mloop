@@ -1,13 +1,13 @@
 {
-  "task": "行4 M3 看板+宿主（AC-M3-1..5）——冒烟返工轮（run autopilot-20270101-173546 第 2 轮 rework：收口后冒烟门 POST RST 竞态修复）",
-  "current_phase": "行 4 r2 返工收口（2027-01-01）：r1 收口后 runner 冒烟门挂 test_error_paths_404_400_405（POST-405 收 WinError 10053，logs/s002-smoke.log）→根因实锤=do_POST 未排空请求体关连接触发 Windows RST 丢响应（split 探针修复前 0/50 同签名全挂→修复后 50/50 绿，tmp/repro-r2-post-rst-*.log）→修复 dashboard.py do_POST 排空 body（≤1MiB）+确定性回归测试 test_post_405_survives_late_arriving_body+mutation 三连（tmp/mutation-173546-postrace-*）→门禁两连绿 371×2（tmp/gate-173546-r2-run1/2.log）+冒烟 m3 17/17+m2 24/24（console-r2.log ×2）+凭证双 GREEN+discipline 93 文件零违规+doc_drift 同 §8.7 单项缓办；笔记 §10+验收包覆盖（裁定清单 7→8 件）+大纲行 4 ⏳ 证据与 SHA 更新；待机器初审+人追认",
+  "task": "行4 M3 看板+宿主（AC-M3-1..5）——verdict 返工轮（run autopilot-20270101-194238 第 2 轮 rework：机器初审 a1 FAIL，返工清单=AC-M3-2/4 宿主会话腿两条人执行项）",
+  "current_phase": "行 4 verdict 返工轮收尾（2027-01-01）：verdict a1（docs/phases/phase_04_verdict.md，已入库）=AC-M3-1/3/5 PASS（验证会话对 c28ae9a 树实跑 gate 371+ruff+mypy、冒烟 17/17+24/24、黑盒 mtime 门、0.75 复算）+AC-M3-2/4 BLOCKED（宿主内冒烟记录零留档）；返工清单 2 条均明示「非代码返工——由人/交互会话执行（不可由执行者自动闭合）」→执行侧零代码改动、门禁冒烟零重跑（树=HEAD c28ae9a 与 verdict 基准逐位一致，现行有效凭证仍为 r2 读数）→笔记 §11+验收包头注+大纲行 4 备注落盘，行 4 ⏳ 维持不翻 ✅",
   "last_updated": "2027-01-01",
   "next_3_steps": [
-    "机器初审行 4（runner 验证轮黑盒，verdict 落 docs/phases/phase_04_verdict.md；首列用裸 AC-M3-1..AC-M3-5 防 D-14 同族解析伪影）",
-    "人追认行 4（验收包 #8 八件裁定：①宿主会话腿执行[AC-M3-2/4 收尾，integrations/*/README.md 步骤]②AC 复核自验[预期 371 passed]③评审处置追认④盲区②看板 JS 浏览器门是否需要[形态升级=规格层]⑤F5.4 worktree 记债⑥F-15 再延确认⑦冒烟夹具断言口径⑧r2 返工追认[POST RST 竞态修复+回归测试]）",
+    "人/交互会话执行验收包 #8① 宿主会话腿（AC-M3-2/4 收尾）：按 integrations/claude-code/README.md 装插件→真 Claude Code 会话验 /mloop 入口+should_run/goal_status/ledger_tail 三工具真数据；按 integrations/codex/README.md 将 config-snippet.toml 并入 ~/.codex/config.toml→真 Codex 会话 goal_status 查询+should_run 决策——两腿输出与 mloop status --json 同源核对并归档",
+    "宿主腿归档后人追认行 4（验收包 #8 八件裁定，#8⑧=r2 POST RST 返工追认；机器重验由 runner 在宿主腿留档后重跑）",
     "行 3 机器初审 PASS 仍待人追认（[W]）——追认后翻 ✅；两行互不阻塞"
   ],
-  "blocked_on": null,
+  "blocked_on": "行4 verdict 返工轮（run autopilot-20270101-194238 r2）：verdict 返工清单 2 条（AC-M3-2/4 宿主会话腿）均为非代码返工——装真 Claude Code 插件需写用户级宿主配置（~/.claude 面）、Codex 腿需并入 ~/.codex/config.toml+真会话冒烟，均不在授权 write_paths（仅仓内路径）且属无人值守禁做项（宿主/运维面；授权记录明示「宿主腿留验收人」），verdict 明示「不可由执行者自动闭合」→执行侧零代码改动、门禁冒烟零重跑（树 c28ae9a 与 verdict 基准一致，verdict 内验证实跑全绿）→待人执行验收包 #8① 两腿并归档后交 runner 重验；执行侧文档链已落盘（笔记 §11+验收包头注+大纲行 4 备注+verdict 入库，本轮提交）",
   "gate_retry": {
     "count": 1,
     "last_reason": "r1 收口后 runner 冒烟门挂 test_error_paths_404_400_405（POST-405 WinError 10053）——非环境抖动：split 探针实锤 do_POST 未排空请求体→RST 丢响应；修复后门禁两连绿 371×2+冒烟双绿一次通过（AV 台账族仍未复发）"
@@ -20,12 +20,13 @@
       "python scripts/gate.py ×2（tmp/gate-173546-r2-run1/2.log：371 passed+ruff+mypy exit 0×2=两连绿）",
       "python -I scripts/m3_smoke.py（tmp/m3-smoke-173546-console-r2.log：17/17 exit 0，7737 验后仅 TIME_WAIT）",
       "python -I scripts/m2_smoke.py（tmp/m2-smoke-173546-console-r2.log：24/24 exit 0）",
-      "收口机器门：discipline_gate 93 测试文件零违规（tmp/discipline-gate-173546-r2.log）+doc_drift exit 1=布局误配单项同 §8.7（tmp/doc-drift-173546-r2.log）+gate_evidence verify --require ×2 exit 0"
+      "收口机器门：discipline_gate 93 测试文件零违规（tmp/discipline-gate-173546-r2.log）+doc_drift exit 1=布局误配单项同 §8.7（tmp/doc-drift-173546-r2.log）+gate_evidence verify --require ×2 exit 0",
+      "本轮（194238 r2）门禁/冒烟 not run——零代码改动零重跑声明：树 c28ae9a 与 verdict 基准逐位一致，verdict 内验证会话已对同一树实跑全绿（见 verdict 文件），重跑无新信息；过程门 start 相 FAIL 1 项=CLAUDE.md 路由表缺失（根路径不在 write_paths，既有环境债，显式披露不扩范围）"
     ],
-    "last_result": "closed（行 4 r2 返工收口：POST RST 竞态修复+复验全绿，大纲 ⏳ 证据与 SHA 已更新为 r2）",
+    "last_result": "blocked（行 4 verdict 返工轮：返工清单 2 条均人执行项，零代码改动零重跑，blocked_on 宿主腿待人执行 #8①；文档四处落盘+verdict 入库）",
     "unverified": [
       {
-        "item": "AC-M3-2/4 宿主会话腿（真宿主内装插件+/mloop 入口/Codex 会话三工具冒烟）——需用户级宿主配置+交互会话执行，超无人值守授权；自验路径=integrations/*/README.md（验收包 #8①）",
+        "item": "AC-M3-2/4 宿主会话腿（真宿主内装插件+/mloop 入口/Codex 会话三工具冒烟）——verdict a1 BLOCKED 列返工清单，非代码返工由人执行（integrations/*/README.md，验收包 #8①；归档后交 runner 重验）",
         "due_by": "待人追认"
       },
       {
@@ -55,8 +56,12 @@
       {
         "item": "状态层缺 current-task.md（仓库根不在授权 write_paths，未建；session-state.json 已更新）——需交互会话/授权扩围后补建",
         "due_by": "2027-01-08"
+      },
+      {
+        "item": "CLAUDE.md dev-* 路由表缺失（process_gate start 相 FAIL 项；根路径不在 write_paths，既有环境债非本轮引入）——需授权扩围或交互会话补建",
+        "due_by": "2027-01-08"
       }
     ]
   },
-  "notes": "执行链：run 151506 r3-r6（主体+评审+修复）超时→交互会话落盘（dee23a8）→173546 r1 复验收口（2d5aa8a+d0a8daa）→同 run r2 rework：runner 收口后冒烟门挂 POST-405（WinError 10053）→根因=do_POST 不读请求体直接回 405 关连接，body 段滞后到达留内核队列→关套接字发 RST 丢响应；GET 无 body 从不触发、空闲时序 body 被首读合并（快路径必胜）解释间歇性。修复=排空（≤1MiB 上限）+split-send 回归测试（mutation 三连钉住：排空注释掉即红）；零写路径不变（读进内存即弃，ast 门绿）；契约/端点面零变化。返工只动 dashboard.py（+15）与 test_dashboard.py（+21），未扩范围。宿主会话腿（AC-M3-2/4）仍按大纲行 4 备注规则留人（验收包 #8①）。"
+  "notes": "执行链：run 151506 r3-r6（主体+评审+修复）超时→交互会话落盘（dee23a8）→173546 r1 复验收口（2d5aa8a+d0a8daa）→同 run r2 rework：POST RST 竞态修复（c97745f+c28ae9a）→run 194238 validate 轮机器初审 a1=FAIL（AC-M3-2/4 宿主腿 BLOCKED 零留档；AC-1/3/5 PASS、范围漂移零、红线零）→194238 r2 rework（本轮）：返工清单 2 条均「由人执行宿主腿并归档」——装真插件=改用户级宿主配置超 write_paths 与无人值守授权→零代码改动、门禁冒烟零重跑（树 c28ae9a=verdict 基准，verdict 内验证实跑全绿，r2 读数仍为现行有效凭证）→笔记 §11+验收包头注+大纲行 4 备注+verdict 入库（白名单提交）→blocked_on 人执行 #8①。范围纪律：未动 §8 债项/doc_drift 缓办/test_dashboard 文本断言债（均不在返工清单内）。宿主腿（AC-M3-2/4）自 r1 起按大纲行 4 备注规则留人（验收包 #8①）。"
 }
