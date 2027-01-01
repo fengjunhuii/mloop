@@ -1,0 +1,7 @@
+=== AC-M2-7 TTY n/always_deny 真机腿（交互会话控制台 isatty=True，2027-01-01） ===
+[1] 决策前:
+[2] TTY 真机 n（拒绝）:
+error: unknown approval: apr-ee9a334ee2b7
+    exit=2
+[3] 决策后:
+error: unknown approval: apr-ee9a334ee2b7

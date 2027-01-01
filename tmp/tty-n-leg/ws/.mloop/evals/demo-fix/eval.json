@@ -1,0 +1,15 @@
+{
+  "eval_id": "demo-fix",
+  "signal_type": "tests",
+  "criterion": {
+    "command": "python judge.py --workspace {workspace} --task {task}",
+    "pass_score": 1.0,
+    "min_score": 0.0,
+    "timeout_seconds": 600
+  },
+  "shortcut_overlay": "shortcut",
+  "validity": "frozen",
+  "freeze_digest": "a8dae661508196fbbe4cf058005be101097cbd2b10852015bc2b16dd29de5f48",
+  "frozen_at": 1798813879,
+  "repair_reason": null
+}

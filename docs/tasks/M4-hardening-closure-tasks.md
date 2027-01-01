@@ -1,0 +1,215 @@
+# 任务包：M4 硬化与闭环清偿（M4-hardening-closure-tasks）
+
+> REQUIRED：执行者走 dev-loop 八步迷你循环——每 TASK 步 2 实现→步 3 离线单测→步 4 门禁（`python scripts/gate.py`）→状态行当场回写→白名单提交（每 TASK 一提交，勿攒）；全包闭环后阶段级步 6/7/8。
+> Goal：M0-M3 收官移交的全部欠账清偿（行 4 门 2 返工清单 5 条 + 行 3 移交 11 条 + D-17 用户裁定范围），AC-M4-1..15 全绿。
+> Architecture：零运行时第三方不变；MCP/dashboard 只读不变；一切新增行为有测试钉；mtime/AST 双门（test_dashboard.py:101）不得回退。
+> Tech Stack：Python 3.12 标准库（sqlite3/json/hashlib/uuid/argparse/http.server/threading），dev 工具 pytest/ruff/mypy。
+> 对账：规格无估算（纯清偿轮）；16 TASK 串行，依赖图=T1..T10 独立并行可行但执行器串行按序；T11 依赖 T11 前置全部完成（冒烟在收口前）；T16 收口最后。
+> 方案确认：范围=用户 2027-01-01 指令（D-17）；规格 §7 M4 切片已登记（本轮同批）。
+> 先行闭合项（非本包范围，证据在案）：TTY n/always_deny 真机腿（tmp/tty-n-leg/transcript.txt：denied/always_deny/X6b 硬拒三读数）；CI g3-timing windows 读数归档（tmp/g3-timing-ci-windows-r1.log，total=8.8s）。
+
+## ITEM 清单（来自已追认承接清单，15 条 AC）
+
+| ITEM | 类型 | 一句话描述 | AC |
+|---|---|---|---|
+| ITEM-1 | 硬化 | dashboard do_GET 兜底网+连接超时+405 排空边界 | AC-M4-1 |
+| ITEM-2 | 硬化 | LeaseHeartbeat Store 构造失败不静默（重试→耗尽置 lost+audit） | AC-M4-2 |
+| ITEM-3 | 硬化 | denylist 首规则 normcase（Windows 大小写语义） | AC-M4-3 |
+| ITEM-4 | 清偿 | goal delete/eval freeze 审计行+测试 | AC-M4-4 |
+| ITEM-5 | 清偿 | wrapup ModelCallError→crash 台账+exit 2 | AC-M4-5 |
+| ITEM-6 | 清偿 | traversal 批（read_ledger 读侧/compare 名/eval_id 前置/eval new 半成品） | AC-M4-6 |
+| ITEM-7 | 清偿 | 口径批（UUIDv7×2/ledger fsync+iter 单调/interrupt 配对/anthropic input_tokens/tests chdir 卫生） | AC-M4-7 |
+| ITEM-8 | 功能 | F1.7 Compactor 接线+middle 工具结果占位 | AC-M4-8 |
+| ITEM-9 | 功能 | mloop.toml 消费方（三层覆盖 CLI>toml>默认） | AC-M4-9 |
+| ITEM-10 | 功能 | report_only→done CLI 收尾边 | AC-M4-10 |
+| ITEM-11 | 功能 | MLOOP_LIVE_MODEL 开关门（未设拒真实 provider） | AC-M4-11 |
+| ITEM-12 | 验证 | 智谱真冒烟一次+归档（无 key 形态） | AC-M4-12 |
+| ITEM-13 | 文档 | judge adopt 政策文档+两 README 启动形态对齐 | AC-M4-13 |
+| ITEM-14 | 硬化 | mcp initialize 版本协商+id 类型校验 | AC-M4-14 |
+| ITEM-15 | 测试 | 零依赖哨兵扩面（src 全子模块逐一 import） | AC-M4-15 |
+| ITEM-16 | 收口 | 阶段笔记 phase_05+验收包+ROADMAP ⏳ | — |
+
+## TASK 清单（顺序即依赖，串行单任务）
+
+## TASK-1: 看板加固【状态：待办】
+
+- **A 背景**：行 4 门 2 R-A-1/6/7——do_GET except 链四类外无兜底网；handler 无连接超时、线程无界；405 排空上限 1MB 不处理 chunked。
+- **B 验收**：B1 do_GET 未分类异常→500 JSON（与 mcp -32603 对称）；B2 BaseHTTPRequestHandler.timeout 显式设置（如 30s）+daemon 线程模型注释；B3 405 排空：Content-Length>1MB 或 chunked 时安全处置（读上限即止+Connection: close）；B4 测试：注入损坏 ledger 文件（非 UTF-8 字节）→GET 该端点仍得 JSON 响应（500 而非连接重置）；测试排空边界。
+- **C 必读**：src/mloop/dashboard.py 全文；tests/test_dashboard.py（ast 门+mtime 门不得回退）。
+- **D 改动**：src/mloop/dashboard.py；tests/test_dashboard.py。
+- **E 内嵌摘录**：r2 修复=405 前排空（dashboard.py:127-140）；「board is read-only」语义不变；回环绑定/端口守卫不动。
+- **F 顺序**：独立。
+- **G 验证**：新增测试绿+gate 全绿+test_dashboard mtime/ast 门不回退。
+- **H 阻塞**：无。
+
+## TASK-2: 心跳线程加固【状态：待办】
+
+- **A 背景**：行 3 门 2 R-A-3——goals.py:231 `Store(self._db_path)` 在 try 外，AV 锁族 56s 耗尽时线程静默死亡、lost 永不置位。
+- **B 验收**：B1 Store 构造移入带重试的循环（指数退避同 Store._CONNECT_RETRIES 风格）；B2 重试耗尽→置 lost+写 audit 行（lease_lost，reason=heartbeat_store_init）+线程退出；B3 测试：monkeypatch Store 构造抛 OperationalError→断言 lost 置位（run 侧可观测）。
+- **C 必读**：src/mloop/goals.py:196-252；src/mloop/storage.py:216-292。
+- **D 改动**：src/mloop/goals.py；tests/test_lease_race.py 或新 tests/test_heartbeat.py。
+- **E 内嵌摘录**：lost 接线=cli.py:740-745（audit lease_lost+exit 2）；owner CAS 语义不变。
+- **F 顺序**：独立。
+- **G 验证**：新增测试绿+gate 全绿。
+- **H 阻塞**：无。
+
+## TASK-3: denylist 大小写【状态：待办】
+
+- **A 背景**：行 3 门 2 R-A-3——safety.py:145-147 首规则 startswith 大小写敏感，Windows（D-13 验收平台）下裸目录模式可被大小写变体绕过。
+- **B 验收**：B1 首规则比对改 normcase 语义（os.path.normcase 或显式 casefold，写明选型理由）；B2 测试：裸目录模式 `secrets` 拒绝 `SECRETS/token.txt` 与 `Secrets/x`（Windows 语义），带通配模式行为不回退。
+- **C 必读**：src/mloop/safety.py:130-180；tests/test_safety.py。
+- **D 改动**：src/mloop/safety.py；tests/test_safety.py。
+- **E 内嵌摘录**：X6a 硬拒语义不变；denylist 命中不可审批越过。
+- **F 顺序**：独立。
+- **G 验证**：新用例绿+gate 全绿。
+- **H 阻塞**：无。
+
+## TASK-4: 审计行补齐【状态：待办】
+
+- **A 背景**：R-B/R-C 双发现——goal delete（cli.py:395-402）与 eval freeze（cli.py:259-281）无 audit 行，AC-G-3 半缺（D-7 四类动作仅此二缺）。
+- **B 验收**：B1 goal delete 写 `{"action":"goal_delete","goal_id":...,"ts":...}`；B2 eval freeze 写 `{"action":"eval_freeze","eval_id":...,"freeze_digest":...,"ts":...}`；B3 测试：两动作后 audit.jsonl 含对应行（读回断言）。
+- **C 必读**：cli.py 现有 _audit 用法（:409 lease_force、approvals.py:46-48 with 写法）。
+- **D 改动**：src/mloop/cli.py；tests/test_cli_m2.py 或 test_cli.py。
+- **E 内嵌摘录**：audit.jsonl 在 §5.1 存储布局（D-7）；句柄 with 关闭口径（approvals.py 先例）。
+- **F 顺序**：独立。
+- **G 验证**：新用例绿+gate 全绿。
+- **H 阻塞**：无。
+
+## TASK-5: wrapup 容错【状态：待办】
+
+- **A 背景**：R-C-3/R-A 行3-6——cli.py:907-917 wrapup.run 裸调用，provider 收尾轮故障→裸 traceback/exit 1/无台账行，与 X1「crash 退 2 记台账」不一致。
+- **B 验收**：B1 wrapup 段 try/except ModelCallError→crash 台账行（iteration 收尾形态）+exit 2；B2 测试：FakeProvider 收尾轮抛 ModelCallError→断言 exit 2+台账 crash 行+无裸 traceback（stderr 不含 "Traceback"）。
+- **C 必读**：cli.py:900-930 与主循环 762 附近 except 形态；errors.py ModelCallError。
+- **D 改动**：src/mloop/cli.py；tests/test_cli.py。
+- **E 内嵌摘录**：X1 口径「crash 记台账退出 2」。
+- **F 顺序**：独立。
+- **G 验证**：新用例绿+gate 全绿。
+- **H 阻塞**：无。
+
+## TASK-6: traversal 批【状态：待办】
+
+- **A 背景**：R-C-4/R-A 行3-8——read_ledger 读侧裸拼（storage.py:639）；compare 报告名内插（cli.py:1011）；CLI eval_id 段无前置校验（cli.py:177,201-202,226-227,249-251）；eval new 非法 id 留半成品目录（cli.py:165-171）。
+- **B 验收**：B1 read_ledger 入参过 assert_no_path_traversal+单段校验（与 append 侧 :628-630 同规格）；B2 compare 变体名过 assert_no_path_traversal；B3 check/freeze/repair/goal new --eval 先 slug 校验再拼路径（复用 eval_id 正则）；B4 eval new 先校验 eval_id 再拷贝任务（非法 id 零残留）；B5 测试：各注入穿越形态断言拒绝+退出码 2。
+- **C 必读**：evals/guard.py assert_no_path_traversal；storage.py:628-631 append 侧先例。
+- **D 改动**：src/mloop/storage.py；src/mloop/cli.py；tests/（对应文件）。
+- **E 内嵌摘录**：eval_id 正则 `^[a-z0-9-]{3,40}$`（单源=Eval 构造器常量，测试 import 不复制）。
+- **F 顺序**：独立。
+- **G 验证**：新用例绿+gate 全绿。
+- **H 阻塞**：无。
+
+## TASK-7: 口径批【状态：待办】
+
+- **A 背景**：R-C-8/R-A 行3-9——trial_id/approval_id 用 uuid4（spec 5.2 规定 UUIDv7，goal 侧已有 new_uuid_v7 先例）；ledger 无 fsync/iter 单调校验（storage.py:637-644）；loop.py:222-232 interrupt 后 tool_use 无配对 tool_result；anthropic 流式不解析 message_start（llm/anthropic.py:206）；tests/acceptance/test_m2_drills.py:32 os.chdir。
+- **B 验收**：B1 trial_id/approval_id 改 new_uuid_v7（存量数据不迁移，新行生效）；B2 ledger append flush+fsync；append 前校验新 iter>该 goal 现有最大 iter（违反→StorageError）；B3 interrupt 返回路径构造 tool_result（"interrupted"信封）配对同 id；B4 anthropic 流式解析 message_start usage.input_tokens（缺省 0）；B5 test_m2_drills os.chdir→monkeypatch.chdir；B6 各项测试钉。
+- **C 必读**：goals.py new_uuid_v7 先例；llm/anthropic.py 流式段；tests/test_wire_anthropic.py 流式用例形态。
+- **D 改动**：src/mloop/cli.py、src/mloop/storage.py、src/mloop/loop.py、src/mloop/llm/anthropic.py、src/mloop/approvals.py、tests/test_m2_drills.py、对应测试文件。
+- **E 内嵌摘录**：spec 5.2「goal_id(TEXT UUIDv7)」；iter INT 单调（spec 5.2）。
+- **F 顺序**：独立（B4 与 wire 测试同步改）。
+- **G 验证**：新用例绿+gate 全绿（wire roundtrip 测试不回退）。
+- **H 阻塞**：无。
+
+## TASK-8: F1.7 压缩接线【状态：待办】
+
+- **A 背景**：R-C-5/R-A 行3-18——context/compaction.py 交付但 AgentLoop/cmd_run 零调用点；且 _summarize 只取 TextPart 丢 middle 工具结果。
+- **B 验收**：B1 _summarize 对 middle 段工具结果以占位符保留（如 `[tool result omitted: {tool_name or tool_use_id}]` 行）；B2 AgentLoop（或 cmd_run 组装处）在消息数/字符阈值触发 should_compact→compact 后继续；B3 测试：构造超阈值对话→断言压缩发生+占位行存在+首尾消息保留；B4 阈值默认值写明（如 40 轮/100k 字符，与 5.4 口径一致或注明新增默认）。
+- **C 必读**：context/compaction.py 全文；loop.py 消息组装段。
+- **D 改动**：src/mloop/context/compaction.py；src/mloop/loop.py（或 cli.py 组装处）；tests/test_context.py 或 test_loop.py。
+- **E 内嵌摘录**：spec F1.7「阈值压缩」；上下文注入协议不动。
+- **F 顺序**：独立。
+- **G 验证**：新用例绿+gate 全绿。
+- **H 阻塞**：无。
+
+## TASK-9: mloop.toml 消费方【状态：待办】
+
+- **A 背景**：R-C-12——mloop.toml 仅 init 写出（cli.py:171）零读取；spec §5.4「全局默认覆盖」承诺未兑现。
+- **B 验收**：B1 新 toml 解析读取（标准库 tomllib）：budget_rounds/budget_tokens/单步超时/熔断阈值四键（缺省=5.4 默认值表）；B2 三层优先级 CLI > toml > 默认（与 D-15 模板 budget 种子同构）；B3 未知键忽略+注释声明（或 UsageError——写明选型）；B4 测试：toml 覆盖生效+CLI 显式覆盖 toml。
+- **C 必读**：cli.py init 写出段与 goal new budget 种子段（:326-331）；mloop.toml 模板键名。
+- **D 改动**：src/mloop/cli.py（或新 config 模块）；tests/test_cli_m2.py。
+- **E 内嵌摘录**：spec §5.4 默认值表；D-15 三层优先级先例。
+- **F 顺序**：独立。
+- **G 验证**：新用例绿+gate 全绿。
+- **H 阻塞**：无。
+
+## TASK-10: report_only 收尾边【状态：待办】
+
+- **A 背景**：R-A 行3-5——规格 §4.2 合法边 report_only→done 在 CLI 无入口（API 层可达）；人裁定收尾无法经 CLI 闭环。
+- **B 验收**：B1 CLI 提供 report_only goal 收尾动作（形态自选：`goal done --goal <id>` 或 lifecycle 子命令扩展；写明选择）；B2 非 report_only 状态拒绝该动作（UsageError 退 2）；B3 测试：report_only→done 绿+draft→done 拒。
+- **C 必读**：goals.py GOAL_TRANSITIONS（report_only 出边）；cli.py lifecycle 段（:318-330 附近）。
+- **D 改动**：src/mloop/cli.py；tests/test_cli_m2.py。
+- **E 内嵌摘录**：spec §4.2 边集 report_only→done。
+- **F 顺序**：独立。
+- **G 验证**：新用例绿+gate 全绿。
+- **H 阻塞**：无。
+
+## TASK-11: MLOOP_LIVE_MODEL 开关【状态：待办】
+
+- **A 背景**：D-6/D-14 机制口径——开关仅存在于文档，src 无实现（三轮评审点名）；真模型调用需显式开关+外部凭证。
+- **B 验收**：B1 真实 provider 构造路径（cli.py _build_model_client 或 llm/config.py 工厂）在 MLOOP_LIVE_MODEL 未设（非 "1"）时 raise UsageError（文案指引开关与 D-6）；B2 设 "1" 时按 MLOOP_LLM_CONFIG 外部凭证构造（既有路径）；B3 FakeProvider 路径不受开关影响；B4 测试（离线）：未设→拒；设 1+假配置文件→构造成功（不真联网）。
+- **C 必读**：cli.py:353 MLOOP_LLM_CONFIG 既有注入；llm/config.py LLMConfig；D-6 登记。
+- **D 改动**：src/mloop/cli.py（或 llm/config.py）；tests/test_llm_config.py 或 test_cli.py。
+- **E 内嵌摘录**：D-6「AC 一律离线；真实调用仅显式开关+外部凭证；key 永不入仓/测试/日志」。
+- **F 顺序**：前置 T12（冒烟依赖本开关）。
+- **G 验证**：新用例绿+gate 全绿。
+- **H 阻塞**：无。
+
+## TASK-12: 智谱真冒烟【状态：待办】
+
+- **A 背景**：D-6 授权真实 key（智谱优先，外部凭证文件）；AC-M4-12 要求一次真调用闭环。付费上限受授权合同约束（20M tokens；本冒烟预计 <1k tokens）。
+- **B 验收**：B1 冒烟脚本（scripts/live_smoke.py 或 tmp 内一次性脚本——写明去向）：MLOOP_LIVE_MODEL=1+MLOOP_LLM_CONFIG=外部凭证文件路径 → 取智谱 provider（openai-chat-completions+base_url）→ complete() 一次（max_tokens ≤100，prompt 固定短句）→ 打印 stop_reason/usage/model（不含任何 key/凭证字段）；B2 脚本与归档输出全程无 key 形态（sk- 形态 grep 自检）；B3 归档：stdout 落 tmp/m4-live-smoke-r1.log 入库；B4 失败形态（网络/配额/鉴权）→如实归档错误（不含 key）并标 blocked_on 复跑，不冒充。
+- **C 必读**：T11 产物；llm/clients.py 真调用路径；凭证文件结构（providers/api_keys/default_provider，路径见授权记录 note——执行者经 MLOOP_LLM_CONFIG 指入，勿复制入仓）。
+- **D 改动**：scripts/ 或 tmp/ 冒烟脚本；tmp/m4-live-smoke-r1.log 归档。
+- **E 内嵌摘录**：D-6 全文；付费授权=合同 paid 上限；「智谱优先」（凭证文件 default_provider/providers 里有智谱项——执行者读文件选之）。
+- **F 顺序**：前置 T11；在 T13 之前完成。
+- **G 验证**：归档在库+无 key 形态自检+gate 全绿（脚本不入 gate 面）。
+- **H 阻塞**：网络/配额失败→blocked_on 如实登记。
+
+## TASK-13: judge 政策文档+README 对齐【状态：待办】
+
+- **A 背景**：行 2 承接 5 的 M2 最小处置至今无落点（R-C 行3 发现 2）；R-A 行4-4/5——两 README 启动形态表述与清单不符（「python -I -m」vs 实际「mloop-mcp」；「向上找」vs 实现只查 cwd）。
+- **B 验收**：B1 NEW docs/judge-adopt-policy.md：第三方判据接入须声明执行语义（judge 进程执行什么/工作区代码是否被执行/超时与资源约束）+沙箱化设计要点（列后续，不在本包实现）；B2 integrations/claude-code/README.md 步骤 1 与环境注统一为 mloop-mcp 形态（消除 python -I 残留表述）；B3 两 README「从启动 cwd 向上找」改为「在含 .mloop/ 的目录启动」（与 find_mloop_dir 实现一致）或实现改向上查找（写明选型；推荐改文档，零代码）；B4 文档一致性自查（grep 无残留旧形态）。
+- **C 必读**：tmp/m3-host-leg/run-summary.md；docs/api_contract.md §2（已同步形态）。
+- **D 改动**：docs/judge-adopt-policy.md；integrations/claude-code/README.md；integrations/codex/README.md。
+- **E 内嵌摘录**：R-A 行4-4/5 原文；AC-M4-13。
+- **F 顺序**：独立。
+- **G 验证**：grep 自洽+gate 全绿（文档改不入 gate 面但 ruff 扫 scripts/docs 不涉）。
+- **H 阻塞**：无。
+
+## TASK-14: mcp 协议容忍级【状态：待办】
+
+- **A 背景**：R-A 行4-2/3——initialize 把客户端 protocolVersion 原样回显（bogus 版本也声称支持）；JSON-RPC id 非 string/number/null 原样回显。
+- **B 验收**：B1 initialize：客户端版本在支持集（如 2024-11-05/2025-06-18，写明集合）→回显；未知→按服务器最新支持版应答（响应含所选版本，不逐字回显垃圾值）；B2 id 非 string/number/null→-32600 Invalid Request 错误响应；B3 测试：真 stdio 探针三形态（合法版本/伪版本/怪 id）断言。
+- **C 必读**：mcp.py initialize 段（:127-139）与 _handle_line（:160-161）；tests/test_mcp.py 探针形态。
+- **D 改动**：src/mloop/mcp.py；tests/test_mcp.py。
+- **E 内嵌摘录**：AC-M3-3 恰 3 只读工具闭集不变；test_dashboard 双门不涉。
+- **F 顺序**：独立。
+- **G 验证**：新探针绿+gate 全绿+m3_smoke 17/17 不回退。
+- **H 阻塞**：无。
+
+## TASK-15: 零依赖哨兵扩面【状态：待办】
+
+- **A 背景**：R-A 行4-14——tests/test_zero_deps.py 只 import 顶层 `mloop`（__init__ 仅 __version__），子模块第三方导入面未钉。
+- **B 验收**：B1 哨兵遍历 src/mloop 全部子模块（pkgutil.iter_modules 递归）逐一 import，任一第三方→红；B2 fresh subprocess+stdlib_module_names 过滤口径不变（含 __main__ 排除先例）；B3 现有零依赖行为不回退（正向变异思路：注入 import pytest 必红——读码推演即可）。
+- **C 必读**：tests/test_zero_deps.py 现实现与 phase_00 §2 mutation 史。
+- **D 改动**：tests/test_zero_deps.py。
+- **E 内嵌摘录**：AC-M0-4 口径不变；本 TASK=扩面非改语义。
+- **F 顺序**：独立（放最后——T1..T14 新模块面定型后扩）。
+- **G 验证**：哨兵绿+gate 全绿。
+- **H 阻塞**：无。
+
+## TASK-16: 阶段收口【状态：待办】
+
+- 门禁×2（同轮同树）+冒烟（profile.run_smoke：gate+m2_smoke；如 M3 冒烟已并入则按 profile 现值）+mutation 抽查 ≥2 关键断言（心跳 lost 置位恒假变异/denylist normcase 恒真变异）三连读数落 tmp/、阶段笔记 docs/phases/phase_05_notes.md（八节+AC-M4 对账表）、验收包 docs/phases/phase_05_package.md、ROADMAP 行 5 回写 ⏳+证据+SHA+摘「←当前」（不翻 ✅）、白名单提交。
+
+## 覆盖对账
+
+ITEM 16/16 全落 TASK（1:1）。TASK 顺序 1→16 串行；先行闭合项（TTY n 腿/CI g3 归档）已在授权前由交互会话完成并入库（tmp/tty-n-leg/、tmp/g3-timing-ci-windows-r1.log），不入本包 AC。动线「欠账清偿闭环」=T1..T15 全绿+T16 收口，拼装点=T16；横切（零依赖/密钥纪律/只读双门）由 gate 每 TASK 自动复验。Plan Self-Review：覆盖 ✓（AC-M4-1..15 一一对应）/单包串行 ✓/歧义已按 D-17 与来源清单裁决（形态选型处均写明）✓/默认行为保留（每 TASK 附回退钉）✓/沿依赖图可通 ✓。
+
+## 遗留与承接
+
+无（本包即清偿包；执行/验证中新发现按行规移交下一行规格或登记 docs/specs/mloop-log.md）。
+
+## 开发期真实模型纪律（D-6 复述，T11/T12 适用）
+
+- AC 验收测试一律离线 FakeProvider；真调用仅 T12 冒烟一次（MLOOP_LIVE_MODEL=1+外部凭证）；
+- key 只经外部凭证文件注入（MLOOP_LLM_CONFIG 路径），任何脚本/日志/归档/提交不含 key 形态；归档前 grep 自检；
+- 网络失败如实 blocked_on，不重试轰炸不冒充。

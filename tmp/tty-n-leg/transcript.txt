@@ -1,0 +1,31 @@
+=== AC-M2-7 TTY n/always_deny 真机腿（控制台 isatty=True，2027-01-01） ===
+[1] 决策前:
+decision: None
+[2] TTY 真机 n（拒绝一次）:
+approval_id: apr-ee9a334ee2b7
+goal_id: 01a2d1a9-8df5-7e26-b3eb-ef2e6f57626a
+action: write_file
+preview_payload: {"action": "write_file", "goal_id": "01a2d1a9-8df5-7e26-b3eb-ef2e6f57626a", "payload": {"path": "n-leg.txt", "content": "deny me"}}
+decision: denied
+decided_by: human
+decided_at: 1798813890
+    exit=0
+[3] 决策后:
+decision: denied
+decided_by: human
+decided_at: 1798813890
+[4] TTY 真机 n --always（永远拒绝）:
+approval_id: apr-d4f9b9445220
+goal_id: 01a2d1a9-8df5-7e26-b3eb-ef2e6f57626a
+action: write_file
+preview_payload: {"action": "write_file", "goal_id": "01a2d1a9-8df5-7e26-b3eb-ef2e6f57626a", "payload": {"path": "always-leg.txt", "content": "second"}}
+decision: always_deny
+decided_by: human
+decided_at: 1798813908
+    exit=0
+[5] 决策后:
+decision: always_deny
+decided_by: human
+decided_at: 1798813908
+[6] 同动作新请求硬拒（X6a）:
+REFUSED: action 'write_file' is always-denied for goal 01a2d1a9-8df5-7e26-b3eb-ef2e6f57626a; request refused (X6b)

@@ -215,6 +215,24 @@ budget_rounds=8；budget_tokens=200000；crash 熔断=3（Goal 生命周期累�
 - AC-M3-4 Codex CLI 接入：goal_status 查询与 should_run 决策在 Codex 会话内可用——冒烟记录。
 - AC-M3-5 自校准台账：评审器 predicted-vs-realized 台账在 ≥5 轮迭代后可复算 hit-rate——示例运行台账断言。
 
+### 里程碑 M4（硬化与闭环清偿；2027-01-01 用户指令新增，范围=已追认承接清单全量清偿，见 D-17）
+
+- AC-M4-1 看板加固：do_GET 兜底网（未分类异常→500 JSON，与 mcp -32603 对称）+ handler 连接超时 + 405 排空对 >1MB/chunked 的安全处置；损坏只读文件时对应 GET 仍返回 JSON 响应（测试注入）。
+- AC-M4-2 心跳线程加固：LeaseHeartbeat 线程内 Store 构造/首连失败不得静默死亡——重试并在耗尽时置 lost+audit 行；测试模拟构造失败断言 lost 置位。
+- AC-M4-3 denylist 大小写：首规则目录比对在 Windows 语义下 normcase（裸目录模式拦 `SECRETS/` 形态）；新增 case 用例。
+- AC-M4-4 审计行补齐：`goal delete` 与 `eval freeze` 各写 audit.jsonl（action=goal_delete/eval_freeze，含目标 id）+测试钉（AC-G-3 清偿）。
+- AC-M4-5 wrapup 容错：收尾轮 ModelCallError 捕获→crash 台账行+exit 2（X1 口径一致）；测试收尾轮 provider 故障。
+- AC-M4-6 traversal 批：read_ledger 读侧 sanitize+单段校验；compare 报告文件名 assert_no_path_traversal；check/freeze/repair/goal new --eval 的 eval_id 前置 slug 校验；eval new 非法 id 不留半成品目录。
+- AC-M4-7 口径批：trial_id/approval_id 改 UUIDv7（spec 5.2 对齐）；ledger 追加 fsync+iter 单调校验；工具循环 interrupt 返回时为 assistant tool_use 补配对 tool_result；anthropic 流式解析 message_start 取 input_tokens；tests os.chdir 全量改 monkeypatch.chdir。
+- AC-M4-8 F1.7 接线：AgentLoop 阈值触发 Compactor；middle 段工具结果以占位符保留不丢弃；测试超阈值触发+占位存在。
+- AC-M4-9 mloop.toml 消费方：quota/超时/熔断阈值三层覆盖（CLI > toml > 默认 5.4）读取实现；测试 toml 覆盖生效。
+- AC-M4-10 report_only 收尾边：CLI 提供人裁定收尾（report_only→done）；测试闭环。
+- AC-M4-11 MLOOP_LIVE_MODEL 开关：环境变量未设时真实 provider 构造拒绝（保守门，D-6）；设 1 时经 MLOOP_LLM_CONFIG 外部凭证可用；开关门测试离线。
+- AC-M4-12 智谱真冒烟：开关+外部凭证下对智谱端点真调用一次（完成式、极小 tokens），归档输出且全程无 key 形态（付费调用，D-6 授权范围）。
+- AC-M4-13 judge adopt 政策文档：docs/judge-adopt-policy.md（第三方判据接入须声明执行语义+沙箱化设计要点）；integrations 两 README 启动形态表述与清单对齐。
+- AC-M4-14 mcp 协议容忍级加固：initialize protocolVersion 不回显未知版本（未知→协商错误或按最新支持版应答）；JSON-RPC id 非 string/number/null 拒绝。
+- AC-M4-15 零依赖哨兵扩面：src 全部子模块逐一 import 断言（fresh subprocess），第三方必红。
+
 **全局红线验收**
 - AC-G-1 运行时 import 面为零第三方（与 AC-M0-4 同源，每个里程碑 CI 复跑）。
 - AC-G-2 全 CLI 命令 --json 输出与人类输出同源（同一数据两种渲染，快照测试）。
@@ -259,6 +277,7 @@ budget_rounds=8；budget_tokens=200000；crash 熔断=3（Goal 生命周期累�
 | D-14 | 机器初审解析伪影口径 | 行 3（115455-a1）verdict 正文 **PASS 10/10** 被 runner 记 FAIL 系 AC 首列括注解析伪影（探针 tmp/verdict-parse-rw3-probe.*；同族第三次：行 2 #8④、行 1 rw1）——追认「FAIL=伪影、实质 PASS」口径；harness AC_ID_RE 已放宽为 `AC-(?:M\d+-)?\d+`（2027-01-01），重验 verdict 首列用裸 AC-n 编号防复发 | 用户（AskUserQuestion 按推荐收编），2027-01-01 |
 | D-15 | 模板 termination 运行期接线 | F-10：模板 JSON 的 termination 字段保持声明性（缺要素拒载 X13 已钉），运行期接线列 **M3** 承接 | 用户（AskUserQuestion 按推荐收编），2027-01-01 |
 | D-16 | M1 遗留功能项去向 | F-15（init 四问引导）、F-16（compare --last）列 **M3 候选**，不承诺必做；M3 任务包落盘时逐项判定收编或再延 | 用户（AskUserQuestion 按推荐收编），2027-01-01 |
+| D-17 | M4 硬化与闭环清偿范围 | 用户 2027-01-01 指令「全流程的对 A/B/C 进行开发，直到完全闭环」：A=行 4 门 2 返工清单 5 条、B=行 3 移交 11 条登记项、C=可选/待人裁项（TTY n 腿与 CI g3 归档由交互会话先行闭合；真模型冒烟=AC-M4-11/12 智谱优先）。新增里程碑切片 §7 M4（AC-M4-1..15）并建行 5；F-16 compare --last 已于 M3 实装（cli.py:972-999） | 用户（本轮指令），2027-01-01 |
 
 ## 9. 遗留与承接
 
