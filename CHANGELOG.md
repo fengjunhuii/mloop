@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.0 - 2027-01-02
+
+M5 收尾包：五个明示不做/待人裁项全部转正闭环（D-18），AC-M5-1..5 全绿（机器初审 PASS + 委托专家评审 phase_06_gate_review.md）。
+
+### Added
+
+- `mloop init` 四问引导：TTY 下依次问①改进什么（artifact 绑定）②怎么算变好（信号类型）③跑在哪（本地命令确认）④预算上限（默认 8 轮/20 万 tokens），空回车即推荐默认，答案落 mloop.toml 注释头与 `[budget]` 实际消费键（三层覆盖 CLI > toml > 默认不变）；非 TTY 与 `--yes` 静默零提问；Ctrl+C/EOF 在动笔前取消、零半成品
+- judge 沙箱可行子集：第三方判据子进程环境净化（系统必需键白名单，`*KEY*/*TOKEN*/*SECRET*/*CREDENTIALS*` 形态、`MLOOP_*`、`PYTHONPATH` 全剥）+ 工作区只读快照（judge 写落临时副本，原工作区字节不变，评分 stdout 契约不破）；网络隔离 stdlib 不可行如实留边界（judge-adopt-policy.md 两节）
+- 看板结构契约：pytest 双源断言（`lang=zh`/零外链 script/css/恰 1 内联 script/fetch 白名单恰 3 端点/HTML 源与 served 逐字节一致）+ 八步浏览器真机验证清单与执行记录（ego lite 实测八步全过、console 全程零错误，tmp/m5-browser-r1/）
+- MCP 协议版本集补 `2025-03-26`（三版本 2024-11-05/2025-03-26/2025-06-18；集外仍回最新支持版，怪 id 拒绝等 AC-M4-14 语义零回退）+ 新版本入库两条件判据注释化
+- AV 环境隔离评估文档（docs/verification/av-isolation-assessment.md）：Windows 安全软件对 %TEMP% sqlite 锁单发的复发执行序前置落盘，与 flaky-ledger 双向互链——复发时照单执行不再临场评估
+- 规格台账 docs/specs/mloop-log.md（行 6 门 2 建议项登记处：DEBT-1..3）
+
+### Fixed
+
+- judge 快照 copytree 失败（如 %TEMP% 被安全软件锁定）映射为该任务 EVALUATOR_ERROR，不再无映射直达 main 崩溃
+- 快照清理重试耗尽时 stderr 一行留痕，不再静默弃置
+
+### Unverified
+
+- 真实模型冒烟仍仅智谱单端点一次（glm-4-flash，0.1.0 时点）；其他 provider/模型组合未实测
+- judge 沙箱网络隔离未实现（stdlib 无进程级网络隔离，需宿主防火墙或容器，列后续里程碑备忘）
+- init 四问真终端体验未实测（测试为 isatty 伪造 + monkeypatch input；非 TTY 静默形态已有冒烟实证）
+- Windows 安全软件 %TEMP% sqlite 锁残余单发：Defender 排除后未复发，复发执行序已备（av-isolation-assessment.md §3）
+
 ## 0.1.0 - 2027-01-02
 
 MLoop 首版——可测量的验证门控 agent loop 平台（M0 骨架 → M1 内核+评测门 → M2 控制面+资产 → M3 看板+宿主 → M4 硬化清偿，五里程碑同日发版倒填盘点）。
