@@ -4,7 +4,7 @@
 
 | # | 项 | 路径 / 证据 | 状态 |
 |---|---|---|---|
-| 1 | 大纲行 6：⏳+证据链接+SHA | docs/plan/ROADMAP.md 行 6（SHA=本轮收口提交；按授权 ⏳ 不翻 ✅，追认由人） | ✅ |
+| 1 | 大纲行 6：⏳+证据链接+SHA | docs/plan/ROADMAP.md 行 6（⏳，SHA=b5d0c44；按授权 ⏳ 不翻 ✅，追认由人；README 里程碑表事实回填随回写提交：M3 ⏳→✅、补 M4/M5 行、状态行更新） | ✅ |
 | 2 | 阶段笔记（八节齐全） | docs/phases/phase_06_notes.md（§1-§8+AC-M5 对账表 §9；§6 含读数链/冒烟/变异×5/独立评审记录全文；§7 踩坑 5 条+黑盒记录；§8 遗留 5 条含真机腿移交） | ✅ |
 | 3 | 三件套×2 通过输出 | 收口双门禁同轮同树（**评审修复后的树**）**GATE-X2 达成：430 passed ×2**（run1 tmp/m5-t6-gate-run1.log=594s、run2 tmp/m5-t6-gate-r3-run2.log=587s，均 ruff+mypy 全绿+exit 0；两跑间被跟踪文件零改动）；过程链 418→425→427→428→430 见笔记 §6；凭证 .harness/gate-logs/gate.json（record+verify --require GREEN fresh exit 0）；截断过程件如实留档×2：修复前叫停半截 tmp/m5-t6-gate-run1-killed-partial.log、修复后 run2 首跑被 r2 超时杀于 pytest ~66% tmp/m5-t6-gate-run2.log | ✅ |
 | 4 | 浏览器状态闭环四条 assert | N/A——library/CLI 形态无 Web 前端（同 phase_04/05 #4 口径）；AC-M5-3 执行者侧=pytest 结构契约双源断言（test_dashboard 2 条+served 逐字节）已绿；ego-browser 真机腿归交互会话（#8④） | N/A |
