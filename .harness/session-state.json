@@ -1,23 +1,41 @@
 {
- "task": "行5 M4 硬化与闭环清偿（AC-M4-1..15）——返工清偿完成待追认（run autopilot-20270102-001718 r5 rework，2027-01-02）",
- "current_phase": "行 5 r5 返工（2027-01-02）：机器初审 verdict FAIL 唯一项=AC-M4-7 第5子项「tests os.chdir 全量改 monkeypatch.chdir」（r4 版仅 test_m2_drills 单文件，6 文件 48 处存量；verdict=docs/phases/phase_05_verdict.md 已入库）→本轮全量清偿：6 文件转换（test_cli 24/test_resume 8/test_dashboard 6/test_cli_m2 4/test_lease_race 4/test_doctor 2，口径同 test_m2_drills 先例=helper 加 monkeypatch 参数+用例内裸 chdir 对改 monkeypatch.chdir）+grep tests/ 归零（tmp/m4-r5-grep-chdir-zero.log）+门禁 run2 全绿 407 passed+ruff+mypy exit 0（tmp/m4-r5-gate-run2.log；run1 漏一处 _run(argv) 调用点 TypeError 如实留档）+冒烟复跑 m3 17/17+m2 24/24（tmp/m4-r5-smoke-*-run1.log）+笔记 §6/§7（踩坑 7 条）/§9 对账行修正+验收包覆盖（r5 补录）+提交 59a9890；行 5 ⏳ 维持不翻 ✅",
- "last_updated": "2027-01-02",
- "next_3_steps": [
-  "人追认行 5（验收包 docs/phases/phase_05_package.md #8①-⑧：AC 复核自验[含 grep os.chdir 归零]/返工清偿追认[monkeypatch 注入口径 vs B5 收窄减项]/付费冒烟追认/mutation 复核/开关门追认/协议协商集+新增面评审裁定/judge 政策追认/行收口追认）",
-  "追认后行 5 翻 ✅；judge 沙箱层列后续里程碑（docs/judge-adopt-policy.md 六分项=设计输入）",
-  "M0-M4 全部 15 里程碑行实现完毕；ROADMAP 后续行（如有）按序推进"
- ],
- "blocked_on": null,
- "gate_retry": {
-  "count": 0,
-  "last_reason": "r5 返工门禁 run1 1 failed=转换漏调用点（确定性 TypeError，非环境抖动）→修复后 run2 全绿；AV 台账族判据继续有效（未触发环境性失败）"
- },
- "validation": {
-  "last_commands": [
-   "python scripts/gate.py ×2（tmp/m4-r5-gate-run1.log 1 failed→修复；tmp/m4-r5-gate-run2.log：407 passed+ruff+mypy exit 0）",
-   "python -I scripts/m3_smoke.py（tmp/m4-r5-smoke-m3-run1.log：17/17）+python -I scripts/m2_smoke.py（tmp/m4-r5-smoke-m2-run1.log：24/24）",
-   "grep -rn os.chdir tests/（tmp/m4-r5-grep-chdir-zero.log：零匹配）"
-  ]
- },
- "notes": "执行链：run 223358 r1（TASK-1..10）→run 001718 r1 超时截断于 T11 门禁→同 run r2 续做 T11..T16 全收口（8355f81）→机器初审 verdict FAIL（唯一项 AC-M4-7 第5子项，其余 14 AC+随行项 PASS）→同 run r5 rework（本轮，2027-01-02）：返工清单 2 条（①os.chdir 全量清零 ②笔记 §9 对账行修正）均完成，返工只做清单点名改动未扩范围；r4 归档证据（双门禁 407×2/mutation 双三连/付费冒烟 13 tokens）被 verdict 独立复跑采信，继续有效。范围纪律：spec 零改写、无新增依赖、src/ 零改动（纯 tests/ 机械清偿）。"
+  "task": "行7 M6 信任补强包（AC-M6-1..5）——TASK-1..6 全部收口写 ⏳ 待机器初审与人追认（run autopilot-20270102-174544 r1，2027-01-02）",
+  "current_phase": "行 7 M6 收口完成（⏳，不翻 ✅）：T1-T5（4db0d68/96ef8f2/043ef8a/f464978/f061e41）+ 本轮 TASK-6 独立评审（F-1..F-11）→ 修复 F-1..F-9/F-11（F-10 因 spec_changes 禁改留 #8 人裁）→ 独立复审零新发现 → 三组字节级变异绿/红/绿（tmp/m6_t6_mutation_fixes.py）→ 冒烟 m3 17/17 + m2 24/24 双绿 → 最终树门禁 run2 469 passed+ruff+mypy exit 0（tmp/m6-t6-gate-run2.log；同树 run1 468+1 命中既有 AV CANTOPEN 第 10 次留档 tmp/m6-t6-gate-run1.log，聚焦复跑 1 passed tmp/m6-t6-focus-av-repro-r1.log）→ 凭证双 GREEN → 阶段笔记 phase_07_notes.md + 验收包 phase_07_package.md + 收口提交 a6c87d6 → ROADMAP 行 7 回写 ⏳ + SHA a6c87d6 + 摘「←当前」",
+  "last_updated": "2027-01-02",
+  "next_3_steps": [
+    "独立机器初审（黑盒验证会话）核验行 7 AC-M6-1..5 并产出 docs/phases/phase_07_verdict.md",
+    "人按验收包 docs/phases/phase_07_package.md #8（8 件裁定项，含 AV 第 10 次/单全绿口径、F-10 规格枚举同步、评审修复追认与行翻 ✅）完成追认",
+    "行 7 追认翻 ✅ 后按需评估 docs/research/mloop-improvement-survey-r1.md 剩余未立项候选（S4/S5/S7/P2/P3/L1-L3）或按 av-isolation-assessment.md §3 落地环境隔离"
+  ],
+  "blocked_on": null,
+  "gate_retry": {
+    "count": 1,
+    "last_reason": "M6 TASK-6 gate run1 单发 AV CANTOPEN 第 10 次（未改动用例 test_cli_m2.py::test_run_patience_completion_keeps_running，storage.py:146）；聚焦复跑 1 passed（5.05s）且同树全量 run2 469 passed+ruff+mypy exit 0"
+  },
+  "validation": {
+    "last_commands": [
+      "python scripts/gate.py run1（tmp/m6-t6-gate-run1.log：468 passed, 1 failed [AV CANTOPEN #10], ruff+mypy pass, exit 1）",
+      "python -m pytest -q tests/test_cli_m2.py -k test_run_patience_completion_keeps_running（tmp/m6-t6-focus-av-repro-r1.log：1 passed in 5.05s, exit 0）",
+      "python scripts/gate.py run2（tmp/m6-t6-gate-run2.log：469 passed + ruff + mypy, exit 0）",
+      "python -I scripts/m3_smoke.py（tmp/m6-t6-smoke-m3-r2-run1.log：17/17 exit 0）+ python -I scripts/m2_smoke.py（tmp/m6-t6-smoke-m2-r2-run1.log：24/24 exit 0）",
+      "python tmp/m6_t6_mutation_fixes.py（wire-dedup/down-thresh/verdict-level 三组均 baseline=0 -> red=1 -> restored=0）",
+      "python scripts/gate_evidence.py verify --step gate --require & --step smoke --require（均 GREEN fresh）",
+      "discipline_gate.py（2xR1 M4 存量 D-13，M6 零新增）/ doc_drift_check.py（library 形态存量误配）/ preflight.py secrets（exit 0）"
+    ],
+    "unverified": [
+      {
+        "item": "最终修复树连续第 2 次全量绿门禁（run1 命中既有 AV CANTOPEN 第 10 次，聚焦复跑 1 passed + 同树 run2 469 passed，剩余会话时长不足补跑第 3 轮；已披露验收包 #3/#6/#8④）",
+        "due_by": "2027-01-09"
+      },
+      {
+        "item": "F-10 docs/specs/mloop.md §4.2/§5.2 pause_reason 枚举文本未同步增补 tool_error_fuse（授权禁改规格 spec_changes，留验收包 #8③ 人裁定）",
+        "due_by": "2027-01-09"
+      },
+      {
+        "item": "真实操作系统符号链接创建（Windows 非提权账户 WinError 1314，仅以 Path.resolve 模拟与路径逻辑验证）与真实付费远端 LLM 调用（D-6 离线范围 paid=0）",
+        "due_by": "2027-01-09"
+      }
+    ]
+  },
+  "notes": "执行链：run autopilot-20270102-154435 r1-r3（T1-T5 五提交 4db0d68..f061e41 + 交接收编 63b1319）→ run autopilot-20270102-174544 r1（TASK-6 双轮独立评审 + F-1..F-9/F-11 修复 + 变异三组 + 冒烟双绿 + 同树门禁 run1[AV#10]/聚焦复跑/run2[469 绿] + 阶段笔记/验收包提交 a6c87d6 + 台账回写提交）。"
 }
