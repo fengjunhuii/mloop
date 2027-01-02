@@ -1,0 +1,125 @@
+FF..FFFFF                                                                [100%]
+================================== FAILURES ===================================
+_____________________ test_tty_all_defaults_land_in_toml ______________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3020/test_tty_all_defaults_land_in_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000118F7EE7410>
+capsys = <_pytest.capture.CaptureFixture object at 0x00000118F7EE74A0>
+
+    def test_tty_all_defaults_land_in_toml(tmp_path, monkeypatch, capsys) -> None:
+        _tty(monkeypatch, ["", "", "", ""])
+        payload = _init_json(monkeypatch, tmp_path, ["--json", "init"])
+        toml_text = (tmp_path / ".mloop" / "mloop.toml").read_text(encoding="utf-8")
+>       assert "# ① 改进什么 artifact: 未指定" in toml_text
+E       AssertionError: assert '# ① 改进什么 artifact: 未指定' in '# MLoop defaults (spec 5.4). Goal-level flags may override these.\n[budget]\nrounds = 8\ntokens = 200000\n\n[termination]\npatience = 3\n\n[runner]\nstep_timeout_seconds = 600\ncrash_circuit = 3\nunscored_circuit = 3\n'
+
+C:\fengjunhuii\mloop\mloop\tests\test_init_wizard.py:57: AssertionError
+________________ test_tty_custom_answers_written_and_consumed _________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3020/test_tty_custom_answers_writte0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000118F8026C00>
+
+    def test_tty_custom_answers_written_and_consumed(tmp_path, monkeypatch) -> None:
+        _tty(monkeypatch, ["src/calculator.py", "metric", "", "12,300000"])
+        payload = _init_json(monkeypatch, tmp_path, ["--json", "init"])
+        toml_text = (tmp_path / ".mloop" / "mloop.toml").read_text(encoding="utf-8")
+>       assert "# ① 改进什么 artifact: src/calculator.py" in toml_text
+E       AssertionError: assert '# ① 改进什么 artifact: src/calculator.py' in '# MLoop defaults (spec 5.4). Goal-level flags may override these.\n[budget]\nrounds = 8\ntokens = 200000\n\n[termination]\npatience = 3\n\n[runner]\nstep_timeout_seconds = 600\ncrash_circuit = 3\nunscored_circuit = 3\n'
+
+C:\fengjunhuii\mloop\mloop\tests\test_init_wizard.py:71: AssertionError
+_________________ test_invalid_signal_reprompts_then_accepts __________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3020/test_invalid_signal_reprompts_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000118F80B11F0>
+
+    def test_invalid_signal_reprompts_then_accepts(tmp_path, monkeypatch) -> None:
+        _tty(monkeypatch, ["src/a.py", "bogus", "claims", "", ""])
+        _init_json(monkeypatch, tmp_path, ["--json", "init"])
+        toml_text = (tmp_path / ".mloop" / "mloop.toml").read_text(encoding="utf-8")
+>       assert "# ② 怎么算变好 signal: claims" in toml_text
+E       AssertionError: assert '# ② 怎么算变好 signal: claims' in '# MLoop defaults (spec 5.4). Goal-level flags may override these.\n[budget]\nrounds = 8\ntokens = 200000\n\n[termination]\npatience = 3\n\n[runner]\nstep_timeout_seconds = 600\ncrash_circuit = 3\nunscored_circuit = 3\n'
+
+C:\fengjunhuii\mloop\mloop\tests\test_init_wizard.py:101: AssertionError
+_________________ test_invalid_budget_reprompts_then_accepts __________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3020/test_invalid_budget_reprompts_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000118F80B1340>
+
+    def test_invalid_budget_reprompts_then_accepts(tmp_path, monkeypatch) -> None:
+        _tty(monkeypatch, ["", "", "", "abc", "12,", "0", "5"])
+        _init_json(monkeypatch, tmp_path, ["--json", "init"])
+        defaults = load_run_defaults(tmp_path / ".mloop")
+>       assert defaults.budget_rounds == 5
+E       assert 8 == 5
+E        +  where 8 = RunDefaults(budget_rounds=8, budget_tokens=200000, step_timeout_seconds=600, crash_circuit=3, unscored_circuit=3).budget_rounds
+
+C:\fengjunhuii\mloop\mloop\tests\test_init_wizard.py:108: AssertionError
+________________ test_budget_rounds_only_keeps_default_tokens _________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3020/test_budget_rounds_only_keeps_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000118F80B1430>
+
+    def test_budget_rounds_only_keeps_default_tokens(tmp_path, monkeypatch) -> None:
+        _tty(monkeypatch, ["", "", "", "30"])
+        _init_json(monkeypatch, tmp_path, ["--json", "init"])
+        defaults = load_run_defaults(tmp_path / ".mloop")
+>       assert defaults.budget_rounds == 30
+E       assert 8 == 30
+E        +  where 8 = RunDefaults(budget_rounds=8, budget_tokens=200000, step_timeout_seconds=600, crash_circuit=3, unscored_circuit=3).budget_rounds
+
+C:\fengjunhuii\mloop\mloop\tests\test_init_wizard.py:116: AssertionError
+___________________ test_eof_cancels_without_half_skeleton ____________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3020/test_eof_cancels_without_half_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000118F8024BF0>
+
+    def test_eof_cancels_without_half_skeleton(tmp_path, monkeypatch) -> None:
+        def eof(prompt: str = "") -> str:
+            raise EOFError
+    
+        monkeypatch.setattr(sys, "stdin", _Tty(""))
+        monkeypatch.setattr("builtins.input", eof)
+        monkeypatch.chdir(tmp_path)
+>       assert cli.main(["init"]) == 2
+E       AssertionError: assert 0 == 2
+E        +  where 0 = <function main at 0x00000118F7FA59E0>(['init'])
+E        +    where <function main at 0x00000118F7FA59E0> = cli.main
+
+C:\fengjunhuii\mloop\mloop\tests\test_init_wizard.py:127: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-3020\test_eof_cancels_without_half_0\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+wizard: {"asked": false, "artifact": null, "signal": null}
+__________________ test_ctrl_c_cancels_without_half_skeleton __________________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3020/test_ctrl_c_cancels_without_ha0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000118F8041820>
+
+    def test_ctrl_c_cancels_without_half_skeleton(tmp_path, monkeypatch) -> None:
+        def interrupted(prompt: str = "") -> str:
+            raise KeyboardInterrupt
+    
+        monkeypatch.setattr(sys, "stdin", _Tty(""))
+        monkeypatch.setattr("builtins.input", interrupted)
+        monkeypatch.chdir(tmp_path)
+>       assert cli.main(["init"]) == 2
+E       AssertionError: assert 0 == 2
+E        +  where 0 = <function main at 0x00000118F7FA59E0>(['init'])
+E        +    where <function main at 0x00000118F7FA59E0> = cli.main
+
+C:\fengjunhuii\mloop\mloop\tests\test_init_wizard.py:138: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-3020\test_ctrl_c_cancels_without_ha0\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+wizard: {"asked": false, "artifact": null, "signal": null}
+=========================== short test summary info ===========================
+FAILED tests/test_init_wizard.py::test_tty_all_defaults_land_in_toml - Assert...
+FAILED tests/test_init_wizard.py::test_tty_custom_answers_written_and_consumed
+FAILED tests/test_init_wizard.py::test_invalid_signal_reprompts_then_accepts
+FAILED tests/test_init_wizard.py::test_invalid_budget_reprompts_then_accepts
+FAILED tests/test_init_wizard.py::test_budget_rounds_only_keeps_default_tokens
+FAILED tests/test_init_wizard.py::test_eof_cancels_without_half_skeleton - As...
+FAILED tests/test_init_wizard.py::test_ctrl_c_cancels_without_half_skeleton
+7 failed, 2 passed in 0.41s

@@ -71,6 +71,11 @@ def _rmtree_snapshot(path: Path, attempts: int = 6, delay: float = 0.5) -> None:
             return
         except OSError:
             if attempt == attempts - 1:
+                print(
+                    f"mloop: judge snapshot cleanup exhausted retries, "
+                    f"temp dir left behind: {path}",
+                    file=sys.stderr,
+                )
                 return
             time.sleep(delay)
 
@@ -153,10 +158,20 @@ class EvalRunner:
         snapshot_root = Path(tempfile.mkdtemp(prefix="mloop-judge-snap-"))
         try:
             snapshot_ws = snapshot_root / "workspace"
-            shutil.copytree(
-                self._workspace, snapshot_ws,
-                ignore=shutil.ignore_patterns("__pycache__"),
-            )
+            try:
+                shutil.copytree(
+                    self._workspace, snapshot_ws,
+                    ignore=shutil.ignore_patterns("__pycache__"),
+                )
+            except OSError as error:
+                # a locked workspace file (AV scanner) must not crash the run
+                # above us — this task loses its score, mapped like judge fails
+                return TaskResult(
+                    task_id=task_id,
+                    outcome=TrialOutcome.EVALUATOR_ERROR,
+                    detail=f"workspace snapshot failed: {error}",
+                    latency_ms=int((time.monotonic() - started) * 1000),
+                )
             try:
                 completed = subprocess.run(
                     self._judge_argv(task_file, snapshot_ws),

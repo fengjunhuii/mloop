@@ -112,3 +112,35 @@ def test_scoring_contract_intact_under_sandbox(tmp_path) -> None:
     assert all(r.outcome == TrialOutcome.SCORED and r.score == 1.0 for r in result.results)
     assert len(result.run_digest) == 64
     assert result.aggregate_score(runner._eval.criterion) == 1.0
+
+
+def test_snapshot_copytree_failure_maps_to_evaluator_error(tmp_path, monkeypatch) -> None:
+    # an AV-locked workspace file must degrade to one task's evaluator_error,
+    # never an unhandled OSError above run() (review F-1, 2027-01-02)
+    runner, tasks = _runner(tmp_path)
+    workspace = runner._workspace
+    original = (workspace / "calculator.py").read_text(encoding="utf-8")
+
+    def locked_copytree(*args, **kwargs):
+        raise PermissionError(32, "The process cannot access the file")
+
+    monkeypatch.setattr("mloop.evals.runner.shutil.copytree", locked_copytree)
+    result = runner.run_tasks(tasks, variant="candidate")
+    assert all(r.outcome == TrialOutcome.EVALUATOR_ERROR for r in result.results)
+    assert "snapshot failed" in result.results[0].detail
+    assert (workspace / "calculator.py").read_text(encoding="utf-8") == original
+
+
+def test_snapshot_cleanup_exhaustion_warns_on_stderr(tmp_path, monkeypatch, capsys) -> None:
+    # exhausted bounded retries leave the temp dir behind WITH a stderr trace,
+    # and never crash a run whose scores are already computed (review F-2)
+    runner, tasks = _runner(tmp_path)
+
+    def locked_rmtree(path):
+        raise PermissionError(32, "delete-pending")
+
+    monkeypatch.setattr("mloop.evals.runner.shutil.rmtree", locked_rmtree)
+    result = runner.run_tasks(tasks, variant="candidate")
+    assert all(r.outcome == TrialOutcome.SCORED for r in result.results)
+    captured = capsys.readouterr()
+    assert "mloop-judge-snap-" in captured.err

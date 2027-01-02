@@ -60,6 +60,9 @@ MLoop 的 eval 判据有两类（spec F3.1/F3.4）：确定性检查（本地子
 - **文件系统边界为快照副本形态**，非设计要点第 2 项的白名单挂载严格形态：judge 的
   write 面已与原工作区隔离，read 面未收窄（eval_root 与进程可达文件仍可读）；
 - **资源门未实现**（设计要点第 4 项）：仍只有显式超时，无 CPU/内存硬限；
+- **PYTHONPATH 不在沙箱白名单**：judge 子进程拿不到宿主 PYTHONPATH——judge 脚本若
+  `import mloop`，要求本仓已安装（`pip install -e ".[dev]"` 口径），裸源码目录直跑
+  （未安装）会在 judge import 处失败；已安装形态零影响（独立评审 F-3，2027-01-02）；
 - X6a denylist 只约束 agent 工具，不约束 judge 进程（语义不变）。
 
 ## 接入评审判据（一句话）
