@@ -31,7 +31,7 @@
 - **G 验证**：新用例绿+loop 面零回退+gate 全绿+m3 冒烟不回退。
 - **H 阻塞**：无。
 
-## TASK-2: 同错误指纹 N 连击熔断【状态：待办】
+## TASK-2: 同错误指纹 N 连击熔断【状态：完成（2027-01-02，gate 443 passed+ruff+mypy exit 0=tmp/m6-t2-gate-run3.log；run1 中断截断/run2 ruff F541 如实留档；变异三连绿/红/绿=tmp/m6-t2-mutation-fuse-{baseline,red,restored}.log；m2 冒烟 24/24=tmp/m6-t2-smoke-m2-run1.log）】
 
 - **A 背景**：调研报告 S2（le loop-context README:9-13 对照）；ml loop.py:159-160 工具错误仅转信封、cli.py:911-923 熔断只数 ModelCallError crash——judge 持续返回同错会静默烧满预算。
 - **B 验收**：B1 指纹=（工具名+error_type+归一化错误文本前 200 字符），仅对 ok=false 信封计数，跨 turn 连续（异指纹或 ok=true 即重置）；B2 连续达 TOOL_ERROR_FUSE_LIMIT=3（模块常量）→当前批剩余调用照常收信封（envelope-all 不变）→循环停止发起新模型调用；B3 收尾走既有 crash 家族：predict_iteration+revert 未评分写+ledger decision=crash（change 文本含 `tool error fuse: <n> consecutive identical errors from <tool>`）+calibration realized=crash 不计分+goal 暂停 pause_reason=tool_error_fuse+run 退出码 2；B4 阈值内恢复（两连后成功）不触发且计数重置；B5 测试：三连触发全链（outcome/ledger/pause/exit）/异错重置/两连成功重置三形态+现存熔断（D-8 尾熔断与 X1 crash）零回退。

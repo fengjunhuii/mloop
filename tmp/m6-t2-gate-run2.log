@@ -1,0 +1,34 @@
+=== gate: pytest ===
+........................................................................ [ 16%]
+........................................................................ [ 32%]
+........................................................................ [ 48%]
+........................................................................ [ 65%]
+........................................................................ [ 81%]
+........................................................................ [ 97%]
+...........                                                              [100%]
+443 passed in 580.21s (0:09:40)
+=== gate: ruff ===
+F541 [*] f-string without any placeholders
+   --> tests\test_loop_fuse.py:223:12
+    |
+221 |     row = payload["ledger"][0]
+222 |     assert row["decision"] == "crash"
+223 |     assert f"tool error fuse: 3 consecutive identical errors from write_file" in row["change"]
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+224 |
+225 |     store = Store(workspace / ".mloop" / "mloop.db")
+    |
+help: Remove extraneous `f` prefix
+    |
+222 |     assert row["decision"] == "crash"
+    -     assert f"tool error fuse: 3 consecutive identical errors from write_file" in row["change"]
+223 +     assert "tool error fuse: 3 consecutive identical errors from write_file" in row["change"]
+224 |
+    |
+
+Found 1 error.
+[*] 1 fixable with `--fix`.
+=== gate: mypy ===
+Success: no issues found in 40 source files
+gate FAILED: ruff
+EXIT=1

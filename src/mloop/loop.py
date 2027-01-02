@@ -64,6 +64,29 @@ BUDGET_EXHAUSTED_INSTRUCTION = (
 RETRY_BACKOFF_BASE = 0.5
 RETRY_BACKOFF_CAP = 4.0
 
+# AC-M6-2: consecutive same-fingerprint tool errors that trip the fuse within
+# one run() call. Fingerprint = (tool name, error_type, whitespace-collapsed
+# error text[:200]); any ok envelope or a different fingerprint resets the count.
+TOOL_ERROR_FUSE_LIMIT = 3
+
+
+class FuseTrigger(RuntimeError):
+    """AC-M6-2: TOOL_ERROR_FUSE_LIMIT consecutive identical tool errors within
+    one run - raised after the current batch is fully enveloped (envelope-all
+    intact), so the caller's crash-family wrap-up takes over."""
+
+    def __init__(self, *, tool: str, consecutive: int, error_type: str) -> None:
+        super().__init__(f"tool error fuse: {consecutive} consecutive identical errors from {tool}")
+        self.tool = tool
+        self.consecutive = consecutive
+        self.error_type = error_type
+
+
+def _normalized_error_text(raw: object) -> str:
+    """Fingerprint text: whitespace-collapsed, first 200 chars (AC-M6-2)."""
+    return " ".join(str(raw if raw is not None else "").split())[:200]
+
+
 Sleeper = Callable[[float], None]
 
 
@@ -197,6 +220,13 @@ class AgentLoop:
     def _run_turns(
         self, messages: list[Message], tool_events: list[ToolEvent], usage_total: TokenUsage
     ) -> TurnResult:
+        # AC-M6-2: consecutive same-fingerprint tool-error accounting, scoped to
+        # this run() call (locals survive across turns; reset on ok / new fingerprint).
+        # The trip latches the moment the count reaches the limit - a success
+        # later in the SAME batch resets the counting but cannot un-latch it.
+        fuse_fingerprint: tuple[str, str, str] | None = None
+        fuse_count = 0
+        fuse_tripped: FuseTrigger | None = None
         while True:
             if self._check_interrupt():
                 self._emit(LOOP_INTERRUPTED)
@@ -315,6 +345,29 @@ class AgentLoop:
                     dispatched_envelopes[call.id] = envelope
                     self._emit(TOOL_COMPLETED, tool=call.name, ok=envelope.get("ok", False))
                     self._hook("on_tool_end", {"tool": call.name, "ok": envelope.get("ok", False)})
+                    # AC-M6-2: fuse accounting counts real dispatch outcomes only
+                    # (loop-generated envelopes - dedup reuse, conflict groups,
+                    # collaboration blocks - never re-count here).
+                    if envelope.get("ok", False):
+                        fuse_fingerprint = None
+                        fuse_count = 0
+                    else:
+                        fingerprint = (
+                            call.name,
+                            str(envelope.get("error_type", "")),
+                            _normalized_error_text(envelope.get("error")),
+                        )
+                        if fingerprint == fuse_fingerprint:
+                            fuse_count += 1
+                        else:
+                            fuse_fingerprint = fingerprint
+                            fuse_count = 1
+                        if fuse_count >= TOOL_ERROR_FUSE_LIMIT and fuse_tripped is None:
+                            fuse_tripped = FuseTrigger(
+                                tool=call.name,
+                                consecutive=fuse_count,
+                                error_type=fingerprint[1],
+                            )
                 tool_events.append(ToolEvent(name=call.name, arguments=call.arguments, envelope=envelope, call_id=call.id))
                 messages.append(
                     Message.tool_result(
@@ -334,6 +387,12 @@ class AgentLoop:
                     )
             self._emit(TURN_COMPLETED, round=self._budget.rounds_used)
             self._hook("on_turn_end", {"round": self._budget.rounds_used})
+            if fuse_tripped is not None:
+                # AC-M6-2: the batch above is fully enveloped (envelope-all
+                # intact); stop before spending another model call. The run
+                # wrap-up in cli turns this into the crash family with the
+                # fuse change text and pauses the goal.
+                raise fuse_tripped
             # loop continues: the model sees the tool results next round
 
     def _summary_round(

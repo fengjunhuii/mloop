@@ -1,0 +1,43 @@
+=== gate: pytest ===
+........................................................................ [ 16%]
+........................................................................ [ 33%]
+........................................................................ [ 49%]
+........................................................................ [ 66%]
+........................................................................ [ 82%]
+........................................................................ [ 99%]
+....                                                                     [100%]
+436 passed in 568.57s (0:09:28)
+=== gate: ruff ===
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_loop_dedup.py:13:1
+   |
+11 |   sys.path.insert(0, str(Path(__file__).parent / "fixtures"))
+12 |
+13 | / from fake_provider import FakeModelClient, text_response
+14 | |
+15 | | from mloop.llm.types import LLMResponse, StopReason
+16 | | from mloop.loop import AgentLoop, LoopConfig, LoopOutcome, conflicting_duplicate_calls
+17 | | from mloop.messages import Message, ToolCallPart
+18 | | from mloop.protocols import ListEventSink
+19 | | from mloop.tools import ToolRegistry
+20 | | from mloop.types import TokenUsage, ToolEffect, ToolSpec
+21 | |
+22 | | from mloop.events import TOOL_STARTED
+   | |_____________________________________^
+help: Organize imports
+   |
+14 |
+15 + from mloop.events import TOOL_STARTED
+16 | from mloop.llm.types import LLMResponse, StopReason
+--------------------------------------------------------------------------------
+21 | from mloop.types import TokenUsage, ToolEffect, ToolSpec
+   -
+   - from mloop.events import TOOL_STARTED
+22 |
+   |
+
+Found 1 error.
+[*] 1 fixable with `--fix`.
+=== gate: mypy ===
+Success: no issues found in 40 source files
+gate FAILED: ruff

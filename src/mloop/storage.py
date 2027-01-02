@@ -29,7 +29,7 @@ from mloop.evals.model import TrialOutcome, TrialRecord
 SCHEMA_VERSION = 1
 
 GOAL_STATUSES = ("draft", "running", "paused", "blocked", "report_only", "done", "archived")
-PAUSE_REASONS = ("provider_error", "kill_switch", "manual", "eval_invalid")
+PAUSE_REASONS = ("provider_error", "kill_switch", "manual", "eval_invalid", "tool_error_fuse")
 BUDGET_STATES = ("ok", "warn", "exhausted")
 TODO_STATUSES = ("open", "claimed", "done", "blocked", "skipped")
 APPROVAL_DECISIONS = ("approved", "denied", "always_deny")

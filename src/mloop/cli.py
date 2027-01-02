@@ -78,7 +78,7 @@ from mloop.goals import (
     transition_goal,
 )
 from mloop.llm.config import LLMConfig
-from mloop.loop import AgentLoop, LoopConfig
+from mloop.loop import AgentLoop, FuseTrigger, LoopConfig
 from mloop.messages import Message
 from mloop.projection import best_from_ledger
 from mloop.safety import (
@@ -941,6 +941,35 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                     final_outcome = "circuit_breaker_crash"
                 else:
                     final_outcome = "crash"
+                break
+            except FuseTrigger as fuse:
+                # AC-M6-2: TOOL_ERROR_FUSE_LIMIT consecutive identical tool
+                # errors - crash-family wrap-up (the batch already carried its
+                # envelopes), then pause the goal for human attention.
+                crash_predicted = predict_iteration(journal.changed())
+                restored = journal.revert()
+                crash_row = store.append_ledger(
+                    mloop_dir, args.goal_id,
+                    {"iter": iteration,
+                     "change": f"tool error fuse: {fuse.consecutive} consecutive identical errors "
+                     f"from {fuse.tool}; reverted {len(restored)} file(s)",
+                     "signal_value": "n/a", "decision": "crash", "evidence_ref": None,
+                     "best_pointer": best_iter},
+                )
+                ledger_rows.append(crash_row)
+                # crashes are recorded but never score (hit stays null)
+                append_calibration(
+                    mloop_dir, args.goal_id,
+                    {"iter": iteration, "predicted": crash_predicted, "realized": "crash",
+                     "signal_value": "n/a",
+                     "prev_best": None if best_score is None else f"{best_score:.4f}"},
+                )
+                store.settle_todo(todo_id, f"crash:{args.goal_id}:{iteration}", done=False)
+                fresh = store.get_goal(args.goal_id)
+                assert fresh is not None
+                if fresh["status"] == "running":
+                    transition_goal(store, args.goal_id, "paused", pause_reason="tool_error_fuse", current=fresh)
+                final_outcome = "crash"
                 break
             goal_budget.record_usage(turn.usage)
             # F4.4 (AC-M3-5): the reviewer's prediction comes from the work

@@ -1,0 +1,50 @@
+.F...F                                                                   [100%]
+================================== FAILURES ===================================
+___ test_ac_m6_1_b1_identical_duplicate_dispatches_once_and_reuses_envelope ___
+
+    def test_ac_m6_1_b1_identical_duplicate_dispatches_once_and_reuses_envelope() -> None:
+        registry, counter = _counting_registry()
+        fake = FakeModelClient(
+            responses=[
+                _tool_use_response(
+                    ToolCallPart(id="c1", name="echo", arguments={"value": 7}),
+                    ToolCallPart(id="c1", name="echo", arguments={"value": 7}),
+                ),
+                text_response("done"),
+            ]
+        )
+        sink = ListEventSink()
+        loop = AgentLoop(model=fake, dispatcher=registry.dispatcher(), sink=sink, config=LoopConfig(model_name="m"))
+        result = loop.run([Message.user("go")])
+    
+        assert result.outcome == LoopOutcome.COMPLETED
+>       assert counter["echo"] == 1, "identical same-id repeats must dispatch exactly once"
+E       AssertionError: identical same-id repeats must dispatch exactly once
+E       assert 2 == 1
+
+tests\test_loop_dedup.py:91: AssertionError
+________ test_ac_m6_1_b4_triple_identical_repeat_still_single_dispatch ________
+
+    def test_ac_m6_1_b4_triple_identical_repeat_still_single_dispatch() -> None:
+        registry, counter = _counting_registry()
+        fake = FakeModelClient(
+            responses=[
+                _tool_use_response(
+                    ToolCallPart(id="e1", name="echo", arguments={"value": 9}),
+                    ToolCallPart(id="e1", name="echo", arguments={"value": 9}),
+                    ToolCallPart(id="e1", name="echo", arguments={"value": 9}),
+                ),
+                text_response("done"),
+            ]
+        )
+        loop = AgentLoop(model=fake, dispatcher=registry.dispatcher())
+        result = loop.run([Message.user("go")])
+    
+>       assert counter["echo"] == 1
+E       assert 3 == 1
+
+tests\test_loop_dedup.py:201: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_loop_dedup.py::test_ac_m6_1_b1_identical_duplicate_dispatches_once_and_reuses_envelope
+FAILED tests/test_loop_dedup.py::test_ac_m6_1_b4_triple_identical_repeat_still_single_dispatch
+2 failed, 4 passed in 0.16s

@@ -1,0 +1,146 @@
+FF.F.FF                                                                  [100%]
+================================== FAILURES ===================================
+_____________ test_ac_m6_2_b1_three_consecutive_errors_trip_fuse ______________
+
+    def test_ac_m6_2_b1_three_consecutive_errors_trip_fuse() -> None:
+        registry, counter = _fuse_registry(["disk full"])
+        fake = FakeModelClient(
+            responses=[
+                _tool_use_response(_boom_call("f1"), _boom_call("f2"), _boom_call("f3")),
+                text_response("never reached"),
+            ]
+        )
+        try:
+            AgentLoop(model=fake, dispatcher=registry.dispatcher()).run([Message.user("go")])
+>           raise AssertionError("FuseTrigger must propagate out of run()")
+E           AssertionError: FuseTrigger must propagate out of run()
+
+tests\test_loop_fuse.py:72: AssertionError
+__________________ test_ac_m6_2_b1_fuse_counts_across_turns ___________________
+
+    def test_ac_m6_2_b1_fuse_counts_across_turns() -> None:
+        registry, counter = _fuse_registry(["disk full"])
+        fake = FakeModelClient(
+            responses=[
+                _tool_use_response(_boom_call("t1"), _boom_call("t2")),
+                _tool_use_response(_boom_call("t3")),
+                text_response("never reached"),
+            ]
+        )
+        try:
+            AgentLoop(model=fake, dispatcher=registry.dispatcher()).run([Message.user("go")])
+>           raise AssertionError("FuseTrigger must propagate out of run()")
+E           AssertionError: FuseTrigger must propagate out of run()
+
+tests\test_loop_fuse.py:94: AssertionError
+__________ test_ac_m6_2_b1_whitespace_normalization_same_fingerprint __________
+
+    def test_ac_m6_2_b1_whitespace_normalization_same_fingerprint() -> None:
+        # "boom" / "boom\n" / "  boom  " collapse to the same fingerprint text
+        registry, counter = _fuse_registry(["boom", "boom\n", "  boom  "])
+        fake = FakeModelClient(
+            responses=[
+                _tool_use_response(_boom_call("w1"), _boom_call("w2"), _boom_call("w3")),
+                text_response("never reached"),
+            ]
+        )
+        try:
+            AgentLoop(model=fake, dispatcher=registry.dispatcher()).run([Message.user("go")])
+>           raise AssertionError("whitespace-variant errors must share one fingerprint")
+E           AssertionError: whitespace-variant errors must share one fingerprint
+
+tests\test_loop_fuse.py:129: AssertionError
+_____ test_ac_m6_2_b2_batch_after_threshold_still_dispatches_envelope_all _____
+
+    def test_ac_m6_2_b2_batch_after_threshold_still_dispatches_envelope_all() -> None:
+        registry, counter = _fuse_registry(["disk full"])
+        fake = FakeModelClient(
+            responses=[
+                _tool_use_response(
+                    _boom_call("e1"), _boom_call("e2"), _boom_call("e3"),
+                    ToolCallPart(id="e4", name="echo", arguments={"value": 7}),
+                ),
+                text_response("never reached"),
+            ]
+        )
+        try:
+            AgentLoop(model=fake, dispatcher=registry.dispatcher()).run([Message.user("go")])
+>           raise AssertionError("FuseTrigger must propagate out of run()")
+E           AssertionError: FuseTrigger must propagate out of run()
+
+tests\test_loop_fuse.py:172: AssertionError
+______________ test_ac_m6_2_cli_full_chain_fuse_crash_pause_exit ______________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3203/test_ac_m6_2_cli_full_chain_fu0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000016CD69A3A10>
+
+    def test_ac_m6_2_cli_full_chain_fuse_crash_pause_exit(tmp_path, monkeypatch) -> None:
+        workspace, goal_id = _goal_for_fuse_run(monkeypatch, tmp_path)
+        protected = ".mloop/ledgers/probe/x.jsonl"
+        batch = _tool_use_response(
+            ToolCallPart(id="w1", name="write_file", arguments={"path": protected, "content": "x"}),
+            ToolCallPart(id="w2", name="write_file", arguments={"path": protected, "content": "x"}),
+            ToolCallPart(id="w3", name="write_file", arguments={"path": protected, "content": "x"}),
+        )
+        monkeypatch.setattr(cli, "_build_model_client", lambda: FakeModelClient(responses=[batch]))
+    
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+>           code = cli.main(["--json", "run", "--goal", goal_id, "--variant", "baseline", "--patience", "2"])
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\fengjunhuii\mloop\mloop\tests\test_loop_fuse.py:215: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\fengjunhuii\mloop\mloop\src\mloop\cli.py:1593: in main
+    payload, code = args.func(args)
+                    ^^^^^^^^^^^^^^^
+C:\fengjunhuii\mloop\mloop\src\mloop\cli.py:907: in cmd_run
+    turn = loop.run([Message.user(
+C:\fengjunhuii\mloop\mloop\src\mloop\loop.py:215: in run
+    result = self._run_turns(messages, emit_tool_events, usage_total)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\fengjunhuii\mloop\mloop\src\mloop\loop.py:267: in _run_turns
+    response = self._model_call(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\fengjunhuii\mloop\mloop\src\mloop\loop.py:185: in _model_call
+    return self._model.complete(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = FakeModelClient(responses=[])
+request = LLMRequest(model='mloop', messages=[Message(role='user', parts=(TextPart(text='Iteration 0: improve the code in this r...t=<ToolEffect.REPO_MUTATING: 'repo_mutating'>)], temperature=None, max_tokens=None, stream=False, extra={}, cache=None)
+
+    def complete(self, request: LLMRequest) -> LLMResponse:
+        self.requests.append(request)
+        if not self.responses:
+>           raise AssertionError("FakeModelClient ran out of scripted responses")
+E           AssertionError: FakeModelClient ran out of scripted responses
+
+C:\fengjunhuii\mloop\mloop\tests\fixtures\fake_provider.py:36: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-3203\test_ac_m6_2_cli_full_chain_fu0\repo\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+wizard: {"asked": false, "artifact": null, "signal": null}
+eval_id: demo-fix
+task_count: 5
+validity: draft
+adopted: False
+eval_id: demo-fix
+validity: valid
+checks: 4 item(s)
+  - {"name": "reference_full_score", "passed": true, "detail": "all tasks at full marks"}
+  - {"name": "start_min_score", "passed": true, "detail": "all tasks at minimum"}
+  - {"name": "first_command_runs", "passed": true, "detail": "judge produced a parseable verdict"}
+  - {"name": "shortcut_must_fail", "passed": true, "detail": "shortcut scores below full marks (criterion not trivially gameable)"}
+preview: {"shortcut_overlay": "shortcut", "shortcut_scores": {"task-001": 1.0, "task-002": 1.0, "task-003": 1.0, "task-004": 0.5, "task-005": 0.5}, "must_fail": true}
+eval_id: demo-fix
+validity: frozen
+freeze_digest: c69d516825301a54dd93cc5fde24dc92a97c3fb8e2b4828138ed836112824224
+=========================== short test summary info ===========================
+FAILED tests/test_loop_fuse.py::test_ac_m6_2_b1_three_consecutive_errors_trip_fuse
+FAILED tests/test_loop_fuse.py::test_ac_m6_2_b1_fuse_counts_across_turns - As...
+FAILED tests/test_loop_fuse.py::test_ac_m6_2_b1_whitespace_normalization_same_fingerprint
+FAILED tests/test_loop_fuse.py::test_ac_m6_2_b2_batch_after_threshold_still_dispatches_envelope_all
+FAILED tests/test_loop_fuse.py::test_ac_m6_2_cli_full_chain_fuse_crash_pause_exit
+5 failed, 2 passed in 1.67s
