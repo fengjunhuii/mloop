@@ -121,6 +121,8 @@ denylist: []
 max_files: 200
 """
 
+SIGNAL_CHOICES = ("tests", "metric", "scalar", "rubric", "claims")
+
 
 class UsageError(Exception):
     """Exit-2 condition: bad usage or a refused environment state."""
@@ -161,21 +163,107 @@ def _run_defaults(mloop_dir: Path) -> RunDefaults:
 # ---------------------------------------------------------------- init
 
 
+def _parse_budget(raw: str) -> tuple[int, int] | None:
+    """Question ④ answer: ``rounds`` or ``rounds,tokens``; both positive ints."""
+    parts = [p.strip() for p in raw.split(",")]
+    if not 1 <= len(parts) <= 2:
+        return None
+    values: list[int] = []
+    for part in parts:
+        try:
+            value = int(part)
+        except ValueError:
+            return None
+        if value <= 0:
+            return None
+        values.append(value)
+    return values[0], values[1] if len(values) == 2 else 200000
+
+
+def _ask_four_questions() -> dict[str, str | int]:
+    """AC-M5-1 TTY wizard (F-15): four questions, empty answer = recommended
+    default so 一路回车 completes init. Prompts go to stderr so a ``--json``
+    consumer's stdout stays payload-only. EOFError/KeyboardInterrupt propagate:
+    cmd_init maps them to a cancel that has written nothing yet."""
+    print("[1/4] ① 改进什么（artifact 绑定，如 calculator.py）[回车=未指定]", file=sys.stderr)
+    artifact = input().strip() or "未指定"
+    print("[2/4] ② 怎么算变好（信号类型: tests/metric/scalar/rubric/claims）[回车=tests]", file=sys.stderr)
+    signal = ""
+    while not signal:
+        raw = input().strip()
+        if not raw:
+            signal = "tests"
+        elif raw in SIGNAL_CHOICES:
+            signal = raw
+        else:
+            print(f"  无效信号类型 {raw!r}；可选: {'/'.join(SIGNAL_CHOICES)}（回车=tests）", file=sys.stderr)
+    print("[3/4] ③ 跑在哪：本地命令（MLoop 在本机当前目录直接执行；声明项，回车继续）", file=sys.stderr)
+    input()
+    print("[4/4] ④ 预算上限（轮数[,token 数]，如 8 或 12,300000）[回车=8,200000]", file=sys.stderr)
+    rounds, tokens = 8, 200000
+    while True:
+        raw = input().strip()
+        if not raw:
+            break
+        parsed = _parse_budget(raw)
+        if parsed is None:
+            print("  格式：轮数[,token 数]，两值均须为正整数，如 8 或 12,300000", file=sys.stderr)
+            continue
+        rounds, tokens = parsed
+        break
+    return {"artifact": artifact, "signal": signal, "budget_rounds": rounds, "budget_tokens": tokens}
+
+
+def _render_init_toml(answers: dict[str, str | int]) -> str:
+    header = (
+        "# init 四问（AC-M5-1 TTY 引导；答案留档，预算键为实际消费键）:\n"
+        f"# ① 改进什么 artifact: {answers['artifact']}\n"
+        f"# ② 怎么算变好 signal: {answers['signal']}\n"
+        "# ③ 跑在哪: 本地命令（MLoop 在本机当前目录直接执行）\n"
+    )
+    # non-TTY init writes MLOOP_TOML_TEMPLATE verbatim (B2 zero drift), so the
+    # budget values are substituted against the template's exact literal lines
+    body = MLOOP_TOML_TEMPLATE.replace("rounds = 8", f"rounds = {answers['budget_rounds']}")
+    body = body.replace("tokens = 200000", f"tokens = {answers['budget_tokens']}")
+    return header + body
+
+
 def cmd_init(args: argparse.Namespace) -> tuple[dict, int]:
     root = Path.cwd()
     mloop_dir = root / ".mloop"
     if mloop_dir.exists():
         raise UsageError(".mloop/ already exists; init refuses to overwrite")
+    wizard = not getattr(args, "yes", False) and sys.stdin.isatty()
+    answers: dict[str, str | int] | None = None
+    if wizard:
+        try:
+            answers = _ask_four_questions()
+        except (EOFError, KeyboardInterrupt) as error:
+            # B4 选型: questions run before any file exists, so a cancel never
+            # leaves a half skeleton (exit 2 = refused environment state)
+            raise UsageError("init 已取消（Ctrl+C/EOF）：未写入任何文件") from error
     mloop_dir.mkdir()
     (mloop_dir / "ledgers").mkdir()
     (mloop_dir / "evals").mkdir()
     (mloop_dir / "runs").mkdir()
     (mloop_dir / "reports").mkdir()
-    (mloop_dir / "mloop.toml").write_text(MLOOP_TOML_TEMPLATE, encoding="utf-8")
+    toml_text = MLOOP_TOML_TEMPLATE if answers is None else _render_init_toml(answers)
+    (mloop_dir / "mloop.toml").write_text(toml_text, encoding="utf-8")
     (mloop_dir / "safety.yaml").write_text(SAFETY_YAML_TEMPLATE, encoding="utf-8")
     store = Store(mloop_dir / "mloop.db")
     store.close()
-    payload = {"initialized": True, "root": str(mloop_dir), "defaults": {"budget_rounds": 8, "budget_tokens": 200000}}
+    rounds = answers["budget_rounds"] if answers else 8
+    tokens = answers["budget_tokens"] if answers else 200000
+    payload = {
+        "initialized": True,
+        "root": str(mloop_dir),
+        "defaults": {"budget_rounds": rounds, "budget_tokens": tokens},
+        "wizard": {
+            "asked": answers is not None,
+            "artifact": answers["artifact"] if answers else None,
+            "signal": answers["signal"] if answers else None,
+        },
+    }
     return payload, EXIT_OK
 
 
@@ -1337,14 +1425,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--json", action="store_true", help="render the same payload as JSON")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("init").set_defaults(func=cmd_init)
+    p_init = sub.add_parser("init")
+    p_init.add_argument("--yes", action="store_true", help="skip the TTY four-question wizard")
+    p_init.set_defaults(func=cmd_init)
 
     eval_parser = sub.add_parser("eval")
     eval_sub = eval_parser.add_subparsers(dest="eval_command", required=True)
     p_new = eval_sub.add_parser("new")
     p_new.add_argument("eval_id")
     p_new.add_argument("--tasks-dir", required=True)
-    p_new.add_argument("--signal", default="tests", choices=("tests", "metric", "scalar", "rubric", "claims"))
+    p_new.add_argument("--signal", default="tests", choices=SIGNAL_CHOICES)
     p_new.set_defaults(func=cmd_eval_new, adopt=False)
     p_adopt = eval_sub.add_parser("adopt")
     p_adopt.add_argument("eval_id")

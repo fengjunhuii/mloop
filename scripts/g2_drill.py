@@ -79,7 +79,7 @@ def _prepare(workspace: Path, budget_rounds: int) -> str:
     (workspace / "calculator.py").write_text(
         "def add(a, b):\n    raise NotImplementedError\n", encoding="utf-8")
     source = make_eval_dir(workspace.parent / f"evalsrc-{workspace.name}")
-    _cli(workspace, ["init"])
+    _cli(workspace, ["init", "--yes"])
     _cli(workspace, ["eval", "new", "demo-fix", "--tasks-dir", str(source)])
     _cli(workspace, ["eval", "check", "demo-fix"])
     _cli(workspace, ["eval", "freeze", "demo-fix", "--yes"])

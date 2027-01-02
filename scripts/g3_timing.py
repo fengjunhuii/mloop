@@ -79,7 +79,7 @@ shutil.copytree(DEMO, workspace, ignore=shutil.ignore_patterns("snapshot", "__py
 import os
 os.chdir(workspace)
 
-step("init", ["init"])
+step("init", ["init", "--yes"])
 step("eval-new", ["eval", "new", "demo-fix", "--tasks-dir", str(workspace / "eval-source")])
 step("eval-check", ["eval", "check", "demo-fix"])
 step("eval-freeze", ["eval", "freeze", "demo-fix", "--yes"])

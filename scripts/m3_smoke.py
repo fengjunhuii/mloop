@@ -78,7 +78,7 @@ def _build_workspace() -> tuple[Path, str]:
         assert code == 0
         return json.loads(buffer.getvalue())
 
-    run(["init"])
+    run(["init", "--yes"])
     run(["eval", "new", "demo-fix", "--tasks-dir", str(workspace / "eval-source")])
     run(["eval", "check", "demo-fix"])
     run(["eval", "freeze", "demo-fix", "--yes"])

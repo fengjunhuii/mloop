@@ -50,7 +50,7 @@ def main() -> int:
     os.chdir(workspace)
     print(f"workspace: {workspace}")
 
-    invoke("init (safety.yaml template lands)", ["init"], EXIT_OK)
+    invoke("init (safety.yaml template lands)", ["init", "--yes"], EXIT_OK)
     assert (workspace / ".mloop" / "safety.yaml").is_file(), "init must create safety.yaml"
     invoke("eval new", ["eval", "new", "demo-fix", "--tasks-dir", str(workspace / "eval-source")], EXIT_OK)
     invoke("eval check", ["eval", "check", "demo-fix"], EXIT_OK)
