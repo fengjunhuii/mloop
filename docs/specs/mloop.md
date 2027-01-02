@@ -102,13 +102,13 @@ MLoop 是面向开发者与小团队的开源 agent loop 平台（Python 3.12、
 3. `mloop goal new`（绑定模板与 eval_id；draft 态）；
 4. `mloop run`（显式启动）→ 确定性门检查序列：kill_flag → lease → eval 绑定（keep 前硬门）→ quota（budget_state）→ 审批队列清空；
 5. 单轮迭代（P4）：提议（LLM）→ 执行（工具分发+副作用分级）→ 打分（runner 跑冻结 eval，产出 trial）→ 门控判定（改进 keep/持平退化 revert/异常 crash）→ 台账追加（变更/信号值/裁决/证据引用）→ settlement 回写（幂等）；
-6. 终止检查：budget 耗尽 / patience 到顶 / threshold 达成 / dry / 连续 crash 熔断（3 次，Goal 生命周期累计）/ unscored 熔断（3 次）→ 触发则收尾；
+6. 终止检查：budget 耗尽 / patience 到顶 / threshold 达成 / dry / 连续 crash 熔断（3 次，Goal 生命周期累计）/ unscored 熔断（3 次）/ 同指纹工具错误熔断（3 次，单 run 内，M6 AC-M6-2）→ 触发则收尾；
 7. 收尾报告：best 迭代 + 完整台账 + 复现命令 → `mloop compare` 出对比报告 → 用户裁决（采纳/丢弃/继续）；
 8. `mloop goal archive` 归档。
 
 ### 4.2 状态机（合法流转全集）
 
-- Goal：draft→running（run：eval 已绑定+quota ok）；draft→paused（eval 未绑定引导）；running→paused（provider_error/kill_switch/manual）；running→blocked（连续 crash 熔断/unscored 熔断/eval invalid）；running→report_only（预算 warn 降级；模式性 report-only 常驻）；running→done（终止+收尾）；report_only→running（budget raise）；report_only→done（人裁定收尾）；report_only→paused（人工暂停）；paused→running（resume）；blocked→running（unblock）；blocked→archived（人裁定放弃）；done→archived；paused→archived。pause_reason 枚举：provider_error/kill_switch/manual/eval_invalid。
+- Goal：draft→running（run：eval 已绑定+quota ok）；draft→paused（eval 未绑定引导）；running→paused（provider_error/kill_switch/manual）；running→blocked（连续 crash 熔断/unscored 熔断/eval invalid）；running→report_only（预算 warn 降级；模式性 report-only 常驻）；running→done（终止+收尾）；report_only→running（budget raise）；report_only→done（人裁定收尾）；report_only→paused（人工暂停）；paused→running（resume）；blocked→running（unblock）；blocked→archived（人裁定放弃）；done→archived；paused→archived。pause_reason 枚举：provider_error/kill_switch/manual/eval_invalid/tool_error_fuse（M6 新增，D-19/AC-M6-2）。
 - Eval：draft→valid（三检查过）→frozen（sign-off+摘要）；frozen→invalid（内容改动检测）；invalid→valid→frozen（受控修复后）。
 - Todo：open→claimed→done；分支 blocked/skipped。
 
@@ -128,7 +128,7 @@ MLoop 是面向开发者与小团队的开源 agent loop 平台（Python 3.12、
 
 ### 5.2 实体与字段（SQLite；类型为 Python/SQL 对应口径）
 
-**goals**：goal_id(TEXT UUIDv7, PK)、title(TEXT 1-200)、template_id(TEXT 已加载模板)、eval_id(TEXT NULL=未绑定)、status(TEXT 七态，默认 draft)、budget_rounds(INT 默认 8)、budget_tokens(INT 默认 200000)、budget_state(TEXT ok/warn/exhausted)、lease_owner(TEXT NULL)、lease_until(INT unix NULL)、kill_flag(INT 0/1)、pause_reason(TEXT 四值 NULL)、paused_at(INT NULL)、created_at/updated_at(INT unix)。
+**goals**：goal_id(TEXT UUIDv7, PK)、title(TEXT 1-200)、template_id(TEXT 已加载模板)、eval_id(TEXT NULL=未绑定)、status(TEXT 七态，默认 draft)、budget_rounds(INT 默认 8)、budget_tokens(INT 默认 200000)、budget_state(TEXT ok/warn/exhausted)、lease_owner(TEXT NULL)、lease_until(INT unix NULL)、kill_flag(INT 0/1)、pause_reason(TEXT 五值 NULL)、paused_at(INT NULL)、created_at/updated_at(INT unix)。
 
 **todos**：todo_id(TEXT UUIDv7, PK)、goal_id(FK)、kind(TEXT iterate/verify/report/approve；approve 类与 approvals 一一对应)、title(TEXT 1-200)、status(TEXT 五态默认 open)、claimed_by(TEXT NULL)、settlement_id(TEXT NULL 幂等键)。
 

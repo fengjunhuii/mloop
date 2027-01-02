@@ -72,9 +72,9 @@
 **分层与 Oracle**：
 - 离线单测 + CLI 端到端集成测试（全部离线 FakeProvider，无网络、无付费调用）：
   - `tests/test_loop_dedup.py`（9 用例）：分组单测含 `bool` vs `int`、B1 单次 dispatch + 复用信封 + wire 1:1 配对、B2 参数/名字冲突零 dispatch + 自愈、B3 异 id 各自执行、B4 三连重放确定性、F-1 Anthropic + OpenAI 双 wire 序列化验证与中断去重验证。
-  - `tests/test_loop_fuse.py`（8 用例）：三连同批/跨 turn 熔断、异错重置、空白归一化、200 字符截断与异工具名重置、两连后成功重置、熔断后批内 envelope-all、CLI 全链 crash/pause/exit 2，以及评审回归 F-5/F-11（真实工作区文件 `calculator.py` 写入回滚、`calibration.hit is None` & `scoreable == 0`、`budget_state == "exhausted"`、`audit.jsonl` `tool_error_fuse` 记录）。
+  - `tests/test_loop_fuse.py`（9 用例）：三连同批/跨 turn 熔断、异错重置、空白归一化、200 字符截断与异工具名重置、两连后成功重置、熔断后批内 envelope-all、CLI 全链 crash/pause/exit 2，以及评审回归 F-5/F-11（真实工作区文件 `calculator.py` 写入回滚、`calibration.hit is None` & `scoreable == 0`、`budget_state == "exhausted"`、`audit.jsonl` `tool_error_fuse` 记录）。
   - `tests/test_judge_parse_first.py`（8 用例）：非零退出下 `SCORED`/`RUNTIME_FAILURE`/`UNSCORED` 合法 verdict 生效、无 verdict/垃圾 stdout 回退 `judge exit <code>` + stderr、越界防植入含空 stderr 保留诊断（F-8）、布尔分数与未知/`evaluator_error` outcome 拒载（F-4）。
-  - `tests/test_evals_stats.py`（16 用例，含 M6 新增 3 条）：四级离线构造（含左右空集与全非分态）、常量表互异、`unclear` 派生一致性、`render_report` / `cli.render_human` 含级别、CLI compare 退出码 0/2 回归。
+  - `tests/test_evals_stats.py`（14 用例，含 M6 新增 3 条）：四级离线构造（含左右空集与全非分态）、常量表互异、`unclear` 派生一致性、`render_report` / `cli.render_human` 含级别、CLI compare 退出码 0/2 回归。
   - `tests/test_templates_workspace.py`（10 用例）：工作区显式与 cwd-only 自动发现、祖先目录不泄露（F-3）、无 templates 目录回退包内、同名覆盖与非法失败关闭、两源合并与 `.py` 零代码执行、五要素缺项/永不停/非法信号/语法错/类型错/路径穿越拒载含文件路径、大小写覆盖去重/`v1..2` 词干/目录陷阱/符号链接逃逸一致性（F-6）、`direction=down` 阈值单测与 CLI 端到端 90ms 不停→40ms 停（F-2）、包内六模板零回退、`goal new`/`run --dry`/`projection` 端到端。
 - **测试纪律检查**：`discipline_gate.py --paths tests src` 报告 2 处 `R1 skipif`（`tests/test_safety.py:60,74`，M4 TASK-3 D-13 存量留痕，M6 零新增违规，日志 `tmp/discipline-gate-m6-t6-r2.log`）。
 
@@ -126,7 +126,7 @@
 5. **同树双门禁受 Windows AV `CANTOPEN` 第 10 次复发打断**（`tmp/m6-t6-gate-run1.log`）：未改动的 `test_run_patience_completion_keeps_running` 在 `PRAGMA journal_mode=WAL` 持锁失败，聚焦复跑 5.05s 绿、同树 run2 469 全绿。已登记 `.harness/flaky-ledger.md` 第 6 行，运维隔离执行按 `docs/verification/av-isolation-assessment.md` §3 留人裁定。
 
 **静态门与流程门读数（TASK-6 最终树）**：
-- **测试纪律门**（`tmp/discipline-gate-m6-t6-r2.log`）：`EXIT=1`，仅 2 处 M4 TASK-3 存量 `tests/test_safety.py:60,74` `R1 skipif`（内嵌 D-13 引用，M6 零新增违规），显式声明缓办并留验收包 #8⑦。
+- **测试纪律门**（`tmp/discipline-gate-m6-t6-r2.log`）：`EXIT=1`，仅 2 处 M4 TASK-3 存量 `tests/test_safety.py:60,74` `R1 skipif`（内嵌 D-13 引用，M6 零新增违规），显式声明缓办并留验收包 #8⑥。
 - **架构文档漂移门**（`tmp/doc-drift-m6-t6-r2.log`）：`EXIT=1`，仅 FastAPI 默认路径 `backend/app/{api,services}` 不存在（library 形态存量误配，同 M3/M4/M5 缓办先例），显式声明缓办。
 - **密钥全量审计**（`tmp/secrets-audit-m6-t6-r2.log`）：`[secrets] OK 未发现疑似密钥`（`EXIT=0`）。
 - **流程门 start 相**（briefing-r1 实测）：`session-state` 新鲜 PASS；缺仓根 `CLAUDE.md` FAIL（M0–M5 存量结构，按前例不越权创建，显式披露）；MANUAL 2 项已在本阶段闭合（现状勘察=通读 T1–T5 全量 diff 与调用链；调研拆分=`docs/research/mloop-improvement-survey-r1.md` + `docs/tasks/M6-hardening-tasks.md`）。

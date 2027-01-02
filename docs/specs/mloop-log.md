@@ -23,3 +23,24 @@
 - 现象：M5 五三连变异 15 件日志齐全，但复现脚本仅 t1/t6 在库（tmp/m5_t6_mutation_t1.py、tmp/m5_t6_mutation_snapmap.py）；验收包 #8⑤ 复现指引恰只覆盖有脚本两件。
 - 期望：补 t2（judge env 恒真）/t3（dashboard 结构断言）/t4（mcp 版本集）三脚本或指引说明，复现面 5/5 闭合。
 - 级别：建议（日志读档已可核验，脚本缺失仅碍复跑）。
+
+## DEBT-4 运行期模板重载失败静默降级（人裁定件 #8⑦）
+
+- 日期：2027-01-02；来源：行 7 门 2 R-A-1（应修，与 verdict 盲区/验收包 #8⑦ 同点）
+- 现象：cli.py:795-810（except TemplateError: template=None）、cli.py:678-691、projection.py:97-105 的 M3 既有静默回退，被 M6 工作区模板首次激活：goal new 已校验、运行中模板被删/打坏 → resume 以默认 direction="up" 比对 down 指标，best 指针与 keep 判定反向，projection 同源翻转，零警告。
+- 期望（裁定选项）：A=收紧为硬拒（resume 遇 TemplateError 即停）；B=direction/patience 落库（budget_rounds 先例 cli.py:464），运行期不依赖模板文件重读。选择归人（验收包 #8⑦）。
+- 级别：应修（下一行立项清偿；未裁定前 avoid 编辑运行中 goal 的模板文件）。
+
+## DEBT-5 深嵌套 JSON 递归护栏
+
+- 日期：2027-01-02；来源：行 7 门 2 R-A-2（建议）
+- 现象：loop.py:110-122 深等值 ~500 层即 RecursionError 逃逸 main() 类型化兜底（裸栈 exit 1）；assets/__init__.py:341-344 load_template 仅捕 JSONDecodeError。provider json.loads 2000 层可过，两侧深度不齐。
+- 期望：deep_equal 迭代化或深度上限（超限判冲突失败关闭）；load_template 捕 RecursionError。
+- 级别：建议（触发需恶意模型+深嵌套参数，现实面窄）。
+
+## DEBT-6 熔断闩锁被批内 waiting/interrupt 短路
+
+- 日期：2027-01-02；来源：行 7 门 2 R-A-3（建议）
+- 现象：loop.py:352-358,416-424 在 raise FuseTrigger（:427-432）前若遇 WaitingForUserInput/interrupt 即先行返回，已闩FuseTrigger 丢失（三连同错后接 waiting → 无 crash ledger/calibration 行）。
+- 期望：返回前检查闩锁或 waiting/interrupt 收尾时补 crash 家族行；规格明文该交叉语义。
+- 级别：建议（人为盯防仍在 waiting 场景在场，安全面无损）。
