@@ -9,6 +9,7 @@
 | `research/profiles/` | 六份候选画像（329 条证据，E-xxx 登记） | 调研证据登记表 |
 | `research/report-review.md` | 调研报告独立事实核查登记（1 Major+6 Minor 已修） | 已闭环 |
 | `adr/` | 架构决策记录（0001 路线/0002 技术栈/0003 License） | 随实现增长 |
+| `loop-authoring.md` | Loop 模板编写指南（authoring rubric：工作区装载顺序与同名覆盖/五要素 X13/用户向反模式/上线 checklist，M6） | 在档（2027-01-02） |
 | `judge-adopt-policy.md` | 第三方判据接入执行语义声明+沙箱化设计要点（M4） | 在档 |
 | `tasks/` | 里程碑任务包（M1 内核评测门/M2 控制面资产/M3 看板宿主，含承接清单） | 每里程碑一份（含 M4 硬化清偿包） |
 | `plan/ROADMAP.md` | 开发大纲（程序级进度总账，标准 6 列含备注格） | 每阶段收口回填 |

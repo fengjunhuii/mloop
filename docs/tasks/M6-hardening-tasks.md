@@ -64,7 +64,7 @@
 - **G 验证**：新用例绿+compare 面零回退+gate 全绿。
 - **H 阻塞**：无。
 
-## TASK-5: 工作区自定义模板装载面+authoring rubric【状态：待办】
+## TASK-5: 工作区自定义模板装载面+authoring rubric【状态：完成（2027-01-02，gate 459 passed+ruff+mypy exit 0=tmp/m6-t5-gate-run1.log；变异三连绿/红/绿=tmp/m6-t5-mutation-template-{baseline,red,restored}.log；新增 docs/loop-authoring.md + README/docs/README 索引行）】
 
 - **A 背景**：调研报告 P1（als skill-authoring-rules.md:213-220 对照）；ml assets/__init__.py:138-146 load_template 只读包内目录——用户无法装自己的模板；M11 用户向反模式文档半吸收。
 - **B 验收**：B1 用户模板目录=`<mloop_dir>/templates/*.json`（mloop_dir=工作区 .mloop 根）；解析顺序=工作区优先→包内兜底；B2 用户模板过与包内同一 validate_template 五要素机检（X13 家族），非法拒绝且 TemplateError 信息含具体文件路径与原因；B3 同名模板工作区覆盖包内（行为写进 rubric 文档）；B4 `available_templates` 合并两源并标注来源（workspace/package）；纯 json.loads 零代码执行；B5 docs/loop-authoring.md：五要素+反模式（用户向，含「信号不可抄输入」「termination 必填」等机检背后的为什么）+checklist+同名覆盖/装载顺序说明；README 文档地图补行；B6 测试：工作区装载+覆盖包内+非法拒绝（含路径断言）+包内六模板零回退+goal new 端到端用工作区模板。

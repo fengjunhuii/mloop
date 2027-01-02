@@ -9,6 +9,7 @@ and every decision is reproducible.
 - Status: **M0-M4 complete and ratified; M5 final package machine-reviewed PASS + delegated gate-2 review passed 2027-01-02** (docs/phases/phase_06_gate_review.md; ratification and v0.2.0 release this commit chain; ego-browser board leg closed, see docs/phases/phase_06_browser-checklist.md 执行记录)
 - Spec: `docs/specs/mloop.md` (confirmed 2027-01-01)
 - Docs map: `docs/README.md`
+- Loop authoring rubric & custom templates: `docs/loop-authoring.md`
 - License: Apache-2.0
 
 ## Development

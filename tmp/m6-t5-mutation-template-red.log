@@ -1,0 +1,149 @@
+F.F.F.F                                                                  [100%]
+================================== FAILURES ===================================
+________ test_b1_workspace_template_loads_explicit_and_auto_discovered ________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3256/test_b1_workspace_template_loa0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001CA30A5F7A0>
+
+    def test_b1_workspace_template_loads_explicit_and_auto_discovered(tmp_path: Path, monkeypatch) -> None:
+        mloop_dir = tmp_path / ".mloop"
+        _write_json(mloop_dir / "templates" / "latency-tune.json", _valid_template_dict("latency-tune", budget_rounds=6))
+    
+>       spec_explicit = load_template("latency-tune", mloop_dir=mloop_dir)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_templates_workspace.py:71: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\mloop\assets\__init__.py:300: in load_template
+    template_file, _source = resolve_template_path(template_id, mloop_dir=mloop_dir)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+template_id = 'latency-tune'
+mloop_dir = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3256/test_b1_workspace_template_loa0/.mloop')
+
+    def resolve_template_path(template_id: str, mloop_dir: Path | None = None) -> tuple[Path, str]:
+        """Resolve template JSON path with workspace-first, package-fallback precedence."""
+        _validate_template_id(template_id)
+        ws_dir = workspace_templates_dir(mloop_dir)
+        if False:
+            candidate = ws_dir / f"{template_id}.json"
+            if candidate.exists() or candidate.is_symlink():
+                resolved_base = ws_dir.resolve()
+                resolved_file = candidate.resolve()
+                if resolved_file.parent != resolved_base:
+                    raise TemplateError(
+                        f"workspace template escapes templates directory: {candidate}"
+                    )
+                if not candidate.is_file():
+                    raise TemplateError(
+                        f"invalid template file {candidate}: expected a regular file"
+                    )
+                return candidate, TEMPLATE_SOURCE_WORKSPACE
+        if TEMPLATES_DIR.is_dir():
+            candidate = TEMPLATES_DIR / f"{template_id}.json"
+            if candidate.is_file():
+                resolved_base = TEMPLATES_DIR.resolve()
+                resolved_file = candidate.resolve()
+                if resolved_file.parent != resolved_base:
+                    raise TemplateError(
+                        f"package template escapes templates directory: {candidate}"
+                    )
+                return candidate, TEMPLATE_SOURCE_PACKAGE
+        entries = available_templates(mloop_dir)
+        names = ", ".join(entry["template_id"] for entry in entries)
+>       raise TemplateError(f"unknown template: {template_id!r} (available: {names})")
+E       mloop.assets.TemplateError: unknown template: 'latency-tune' (available: auto-experiment, claim-verify, daily-triage, data-analysis, latency-tune, optimize-loop, pr-babysitter)
+
+src\mloop\assets\__init__.py:277: TemplateError
+______ test_b3_workspace_overrides_builtin_and_fails_closed_when_invalid ______
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3256/test_b3_workspace_overrides_bu0')
+
+    def test_b3_workspace_overrides_builtin_and_fails_closed_when_invalid(tmp_path: Path) -> None:
+        mloop_dir = tmp_path / ".mloop"
+        override_path = _write_json(
+            mloop_dir / "templates" / "optimize-loop.json",
+            _valid_template_dict("optimize-loop", budget_rounds=12, patience=5),
+        )
+    
+        resolved_path, source = resolve_template_path("optimize-loop", mloop_dir=mloop_dir)
+>       assert resolved_path == override_path
+E       AssertionError: assert WindowsPath('C:/fengjunhuii/mloop/mloop/src/mloop/assets/templates/optimize-loop.json') == WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3256/test_b3_workspace_overrides_bu0/.mloop/templates/optimize-loop.json')
+
+tests\test_templates_workspace.py:116: AssertionError
+____ test_b2_invalid_workspace_templates_refused_with_file_path_and_reason ____
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3256/test_b2_invalid_workspace_temp0')
+
+    def test_b2_invalid_workspace_templates_refused_with_file_path_and_reason(tmp_path: Path) -> None:
+        mloop_dir = tmp_path / ".mloop"
+        tpl_dir = mloop_dir / "templates"
+        tpl_dir.mkdir(parents=True)
+    
+        # 1. Each of the five required elements missing -> X13 + element label + file path
+        missing_cases = [
+            ("program", "program"),
+            ("artifact_slot", "artifact slot"),
+            ("signals", "feedback signal"),
+            ("ledger", "run ledger"),
+            ("termination", "termination"),
+        ]
+        for key, expected_label in missing_cases:
+            data = _valid_template_dict(f"miss-{key}")
+            data.pop(key)
+            bad_file = _write_json(tpl_dir / f"miss-{key}.json", data)
+            with pytest.raises(TemplateError) as exc_info:
+                load_template(f"miss-{key}", mloop_dir=mloop_dir)
+            msg = str(exc_info.value)
+>           assert str(bad_file) in msg
+E           assert 'C:\\Users\\27833\\AppData\\Local\\Temp\\pytest-of-27833\\pytest-3256\\test_b2_invalid_workspace_temp0\\.mloop\\templates\\miss-program.json' in "unknown template: 'miss-program' (available: auto-experiment, claim-verify, daily-triage, data-analysis, miss-program, optimize-loop, pr-babysitter)"
+E            +  where 'C:\\Users\\27833\\AppData\\Local\\Temp\\pytest-of-27833\\pytest-3256\\test_b2_invalid_workspace_temp0\\.mloop\\templates\\miss-program.json' = str(WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3256/test_b2_invalid_workspace_temp0/.mloop/templates/miss-program.json'))
+
+tests\test_templates_workspace.py:186: AssertionError
+______ test_b6_goal_new_run_and_projection_e2e_with_workspace_templates _______
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3256/test_b6_goal_new_run_and_proje0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001CA30AC6570>
+
+    def test_b6_goal_new_run_and_projection_e2e_with_workspace_templates(
+        tmp_path: Path, monkeypatch
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+        assert cli.main(["init"]) == 0
+        mloop_dir = tmp_path / ".mloop"
+        tpl_dir = mloop_dir / "templates"
+    
+        # 1. Custom workspace template with budget_rounds=2 and dry=False
+        _write_json(tpl_dir / "ws-fast.json", _valid_template_dict("ws-fast", budget_rounds=2, patience=1))
+        # 2. Same-name workspace override of built-in optimize-loop with budget_rounds=4
+        _write_json(tpl_dir / "optimize-loop.json", _valid_template_dict("optimize-loop", budget_rounds=4, patience=2))
+        # 3. Dry workspace template with direction=down
+        _write_json(tpl_dir / "ws-dry.json", _valid_template_dict("ws-dry", budget_rounds=3, direction="down", dry=True))
+        # 4. Invalid workspace template (missing termination)
+        bad_data = _valid_template_dict("ws-broken")
+        bad_data.pop("termination")
+        bad_file = _write_json(tpl_dir / "ws-broken.json", bad_data)
+    
+        # goal new consumes workspace template budget_rounds without --budget-rounds
+        buf_fast = io.StringIO()
+        with redirect_stdout(buf_fast):
+            rc_fast = cli.main(["--json", "goal", "new", "--title", "custom fast", "--template", "ws-fast"])
+>       assert rc_fast == 0
+E       assert 2 == 0
+
+C:\fengjunhuii\mloop\mloop\tests\test_templates_workspace.py:290: AssertionError
+---------------------------- Captured stdout call -----------------------------
+initialized: True
+root: C:\Users\27833\AppData\Local\Temp\pytest-of-27833\pytest-3256\test_b6_goal_new_run_and_proje0\.mloop
+defaults: {"budget_rounds": 8, "budget_tokens": 200000}
+wizard: {"asked": false, "artifact": null, "signal": null}
+---------------------------- Captured stderr call -----------------------------
+error: unknown template: 'ws-fast' (available: auto-experiment, claim-verify, daily-triage, data-analysis, optimize-loop, pr-babysitter, ws-broken, ws-dry, ws-fast)
+=========================== short test summary info ===========================
+FAILED tests/test_templates_workspace.py::test_b1_workspace_template_loads_explicit_and_auto_discovered
+FAILED tests/test_templates_workspace.py::test_b3_workspace_overrides_builtin_and_fails_closed_when_invalid
+FAILED tests/test_templates_workspace.py::test_b2_invalid_workspace_templates_refused_with_file_path_and_reason
+FAILED tests/test_templates_workspace.py::test_b6_goal_new_run_and_projection_e2e_with_workspace_templates
+4 failed, 3 passed in 0.45s
+EXIT=1

@@ -94,9 +94,9 @@ def _read_jsonl(path: Path) -> list[dict]:
     return rows
 
 
-def _metric_direction(template_id: str) -> str:
+def _metric_direction(template_id: str, mloop_dir: Path | None = None) -> str:
     try:
-        template = load_template(template_id)
+        template = load_template(template_id, mloop_dir=mloop_dir)
     except TemplateError:
         return "up"
     for signal in template.signals:
@@ -148,7 +148,9 @@ def goals_payload(mloop_dir: Path) -> dict:
         goal_id = goal["goal_id"]
         ledger_rows = _read_jsonl(mloop_dir / "ledgers" / goal_id / LEDGER_FILENAME)
         goal["ledger_rows"] = len(ledger_rows)
-        goal["best"] = best_from_ledger(ledger_rows, _metric_direction(goal["template_id"]))
+        goal["best"] = best_from_ledger(
+            ledger_rows, _metric_direction(goal["template_id"], mloop_dir=mloop_dir)
+        )
         goal["calibration"] = calibration_summary(read_calibration(mloop_dir, goal_id))
     return {"root": str(mloop_dir), "goals": goals}
 
@@ -178,7 +180,9 @@ def goal_detail_payload(mloop_dir: Path, goal_id: str) -> dict | None:
     ledger_rows = _read_jsonl(mloop_dir / "ledgers" / goal_id / LEDGER_FILENAME)
     goal["ledger"] = ledger_rows
     goal["calibration"] = calibration_summary(read_calibration(mloop_dir, goal_id))
-    goal["best"] = best_from_ledger(ledger_rows, _metric_direction(goal["template_id"]))
+    goal["best"] = best_from_ledger(
+        ledger_rows, _metric_direction(goal["template_id"], mloop_dir=mloop_dir)
+    )
     return goal
 
 
@@ -268,7 +272,9 @@ def goal_status_payload(mloop_dir: Path, goal_id: str) -> dict | None:
         return None
     ledger_rows = _read_jsonl(mloop_dir / "ledgers" / goal_id / LEDGER_FILENAME)
     goal["iterations"] = len(ledger_rows)
-    goal["best"] = best_from_ledger(ledger_rows, _metric_direction(goal["template_id"]))
+    goal["best"] = best_from_ledger(
+        ledger_rows, _metric_direction(goal["template_id"], mloop_dir=mloop_dir)
+    )
     goal["calibration"] = calibration_summary(read_calibration(mloop_dir, goal_id))
     return goal
 

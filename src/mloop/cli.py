@@ -30,7 +30,9 @@ from mloop.approvals import (
 from mloop.approvals import (
     decide as decide_approval,
 )
-from mloop.assets import TemplateError, load_template
+from mloop.assets import TemplateError, TemplateSpec, load_template
+
+_DEFAULT_LOAD_TEMPLATE = load_template
 from mloop.budget import IterationBudget, TerminationChecker, TerminationPolicy
 from mloop.calibration import (
     append_calibration,
@@ -422,6 +424,12 @@ def cmd_eval_repair(args: argparse.Namespace) -> tuple[dict, int]:
 # ---------------------------------------------------------------- goal
 
 
+def _load_workspace_template(template_id: str, mloop_dir: Path) -> TemplateSpec:
+    if load_template is _DEFAULT_LOAD_TEMPLATE:
+        return load_template(template_id, mloop_dir=mloop_dir)
+    return load_template(template_id)
+
+
 def cmd_goal_new(args: argparse.Namespace) -> tuple[dict, int]:
     mloop_dir = find_mloop_dir()
     store = Store(mloop_dir / "mloop.db")
@@ -432,7 +440,7 @@ def cmd_goal_new(args: argparse.Namespace) -> tuple[dict, int]:
             if not eval_root.is_dir():
                 raise UsageError(f"eval {args.eval_id} does not exist under .mloop/evals/")
         try:
-            template = load_template(args.template)
+            template = _load_workspace_template(args.template, mloop_dir)
         except TemplateError as error:
             raise UsageError(str(error)) from error
         # D-15: an unflagged goal seeds its budget from the template's declared
@@ -667,10 +675,14 @@ def _run_tool_registry(
     return registry
 
 
-def _metric_direction(goal: dict) -> str:
+def _metric_direction(goal: dict, mloop_dir: Path | None = None) -> str:
     """Keep-comparison direction from the bound template's metric signal (up default)."""
     try:
-        template = load_template(goal["template_id"])
+        template = (
+            _load_workspace_template(goal["template_id"], mloop_dir)
+            if mloop_dir is not None
+            else load_template(goal["template_id"])
+        )
     except TemplateError:
         return "up"
     for signal in template.signals:
@@ -781,7 +793,7 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
         # source when no explicit CLI flag is passed (CLI flag > template > spec
         # 5.4 defaults). A dry template runs a validation pass by default.
         try:
-            template = load_template(goal["template_id"])
+            template = _load_workspace_template(goal["template_id"], mloop_dir)
         except TemplateError:
             template = None
         template_term = template.termination if template is not None else None
@@ -811,7 +823,7 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
             transition_goal(store, args.goal_id, "running", current=goal)
 
         resume_from = 0
-        direction = _metric_direction(goal)  # F-11: resume best comparison shares this
+        direction = _metric_direction(goal, mloop_dir)  # F-11: resume best comparison shares this
         if args.resume:
             (resume_from, consumed_tokens, next_iter, best_score, best_iter, no_improvement) = _resume_state(
                 store, mloop_dir, goal, eval_obj, args.variant, direction=direction
@@ -1242,7 +1254,7 @@ def cmd_status(args: argparse.Namespace) -> tuple[dict, int]:
             # same enrichment as projection.goals_payload (review F3): the
             # same-shape invariant /api/goals == status --json must keep both
             # sides carrying best + calibration
-            goal["best"] = best_from_ledger(rows, _metric_direction(goal))
+            goal["best"] = best_from_ledger(rows, _metric_direction(goal, mloop_dir))
             goal["calibration"] = calibration_summary(read_calibration(mloop_dir, goal["goal_id"]))
         payload = {"root": str(mloop_dir), "goals": goals}
         return payload, EXIT_OK
