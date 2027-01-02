@@ -193,6 +193,14 @@ class EvalRunner:
             _rmtree_snapshot(snapshot_root)
         latency = int((time.monotonic() - started) * 1000)
         if completed.returncode != 0:
+            # AC-M6-3 parse-first: the verdict JSON on stdout is the single
+            # source of truth - a legal verdict keeps its semantics even when
+            # the judge process exits non-zero (e.g. shell wrapper cleanup
+            # failures). Anything _parse_output rejects folds back into the
+            # exit-code detail (previous behavior, stderr summary preserved).
+            declared = self._parse_output(task_id, completed.stdout, latency)
+            if declared.outcome != TrialOutcome.EVALUATOR_ERROR:
+                return declared
             return TaskResult(
                 task_id=task_id,
                 outcome=TrialOutcome.EVALUATOR_ERROR,

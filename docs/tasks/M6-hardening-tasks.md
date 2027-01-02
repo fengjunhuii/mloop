@@ -42,7 +42,7 @@
 - **G 验证**：新用例绿+loop/cli 面零回退+gate 全绿+m2 冒烟不回退。
 - **H 阻塞**：无。
 
-## TASK-3: judge parse-first【状态：待办】
+## TASK-3: judge parse-first【状态：完成（2027-01-02，gate 449 passed+ruff+mypy exit 0=tmp/m6-t3-gate-run1.log；变异三连绿/红/绿=tmp/m6-t3-mutation-parsefirst-{baseline,red,restored}.log）】
 
 - **A 背景**：调研报告 S3（rel native.md:40-41「文件说了算，不信退出码」对照）；ml runner.py:195-203 退出码非零即 EVALUATOR_ERROR 并丢弃 stdout——判据「写了合法 verdict 但 exit 非零」（如 shell 包装层的清理函数返回非零）被误判丢评分。
 - **B 验收**：B1 退出码非零→先 `_parse_output(stdout)`：合法 verdict 按其 outcome 处置（SCORED/RUNTIME_FAILURE/UNSCORED 语义全部不变）；B2 非零且 stdout 非合法 verdict→EVALUATOR_ERROR 且 detail 含 `judge exit <code>` 与 stderr 摘要（现形态保留）；B3 退出码 0 路径逐字节不变；B4 测试三形态+既有 judge 面（check/freeze/compare/沙箱）零回退。

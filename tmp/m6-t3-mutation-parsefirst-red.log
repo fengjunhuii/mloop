@@ -1,0 +1,56 @@
+FFF...                                                                   [100%]
+================================== FAILURES ===================================
+____________ test_ac_m6_3_b1_scored_verdict_survives_nonzero_exit _____________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3210/test_ac_m6_3_b1_scored_verdict0')
+
+    def test_ac_m6_3_b1_scored_verdict_survives_nonzero_exit(tmp_path) -> None:
+        judge = (
+            "import json, sys\n"
+            "print(json.dumps({'score': 1.0}))\n"
+            "print('wrapper cleanup failed', file=sys.stderr)\n"
+            "raise SystemExit(3)\n"
+        )
+        results = _run(tmp_path, judge)
+>       assert all(r.outcome == TrialOutcome.SCORED for r in results)
+E       assert False
+E        +  where False = all(<generator object test_ac_m6_3_b1_scored_verdict_survives_nonzero_exit.<locals>.<genexpr> at 0x000002194576C930>)
+
+tests\test_judge_parse_first.py:35: AssertionError
+________ test_ac_m6_3_b1_runtime_failure_verdict_survives_nonzero_exit ________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3210/test_ac_m6_3_b1_runtime_failur0')
+
+    def test_ac_m6_3_b1_runtime_failure_verdict_survives_nonzero_exit(tmp_path) -> None:
+        judge = (
+            "import json\n"
+            "print(json.dumps({'outcome': 'runtime_failure', 'reason': 'solution segfault'}))\n"
+            "raise SystemExit(1)\n"
+        )
+        results = _run(tmp_path, judge)
+>       assert all(r.outcome == TrialOutcome.RUNTIME_FAILURE for r in results)
+E       assert False
+E        +  where False = all(<generator object test_ac_m6_3_b1_runtime_failure_verdict_survives_nonzero_exit.<locals>.<genexpr> at 0x000002194576E260>)
+
+tests\test_judge_parse_first.py:46: AssertionError
+___________ test_ac_m6_3_b1_unscored_verdict_survives_nonzero_exit ____________
+
+tmp_path = WindowsPath('C:/Users/27833/AppData/Local/Temp/pytest-of-27833/pytest-3210/test_ac_m6_3_b1_unscored_verdi0')
+
+    def test_ac_m6_3_b1_unscored_verdict_survives_nonzero_exit(tmp_path) -> None:
+        judge = (
+            "import json\n"
+            "print(json.dumps({'outcome': 'unscored', 'reason': 'no readable signal'}))\n"
+            "raise SystemExit(2)\n"
+        )
+        results = _run(tmp_path, judge)
+>       assert all(r.outcome == TrialOutcome.UNSCORED for r in results)
+E       assert False
+E        +  where False = all(<generator object test_ac_m6_3_b1_unscored_verdict_survives_nonzero_exit.<locals>.<genexpr> at 0x000002194576E9B0>)
+
+tests\test_judge_parse_first.py:57: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_judge_parse_first.py::test_ac_m6_3_b1_scored_verdict_survives_nonzero_exit
+FAILED tests/test_judge_parse_first.py::test_ac_m6_3_b1_runtime_failure_verdict_survives_nonzero_exit
+FAILED tests/test_judge_parse_first.py::test_ac_m6_3_b1_unscored_verdict_survives_nonzero_exit
+3 failed, 3 passed in 3.22s
