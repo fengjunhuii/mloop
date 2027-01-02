@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mloop"
-version = "0.0.1"
+version = "0.1.0"
 description = "MLoop - a measurable, verification-gated agent loop platform"
 readme = "README.md"
 requires-python = ">=3.12"
