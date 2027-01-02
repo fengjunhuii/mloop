@@ -12,3 +12,4 @@ dist/
 .harness/autopilot/
 .harness/auto-run.json
 .venv-mcp/
+tmp/m5-browser-leg/ws/
