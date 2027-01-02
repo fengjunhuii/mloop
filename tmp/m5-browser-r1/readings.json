@@ -1,0 +1,86 @@
+{
+  "cdpState": "enabled",
+  "h1": "MLoop Board read-only · loopback",
+  "badge": true,
+  "lang": "zh",
+  "sections": {
+    "goals": true,
+    "ledger": true,
+    "approvals": true
+  },
+  "goals": {
+    "heads": [
+      "title",
+      "status",
+      "budget",
+      "eval",
+      "ledger",
+      "best",
+      "hit-rate",
+      "pause_reason"
+    ],
+    "rowCount": 1,
+    "firstRow": "m3 board fixturerunningokdemo-fix91.00000.6667-"
+  },
+  "ledger": {
+    "polyCount": 1,
+    "noCurveText": false,
+    "ledgerRows": 9,
+    "ledgerHeads": [
+      "iter",
+      "signal",
+      "decision",
+      "best_ptr"
+    ],
+    "rowSelected": true
+  },
+  "approvals": {
+    "queueEmptyText": "queue empty",
+    "rows": 0
+  },
+  "healthz": "{\"ok\": true, \"root\": \"C:\\\\fengjunhuii\\\\mloop\\\\mloop\\\\tmp\\\\m5-browser-leg\\\\ws\\\\.mloop\"}",
+  "api": {
+    "root": "C:\\fengjunhuii\\mloop\\mloop\\tmp\\m5-browser-leg\\ws\\.mloop",
+    "goals": [
+      {
+        "goal_id": "01a2d4ce-7672-7d82-a992-456e2fe68997",
+        "title": "m3 board fixture",
+        "template_id": "optimize-loop",
+        "eval_id": "demo-fix",
+        "status": "running",
+        "budget_rounds": 8,
+        "budget_tokens": 200000,
+        "budget_state": "ok",
+        "lease_owner": null,
+        "lease_until": null,
+        "kill_flag": 0,
+        "pause_reason": null,
+        "paused_at": null,
+        "created_at": 1798866630,
+        "updated_at": 1798866636,
+        "ledger_rows": 9,
+        "best": {
+          "iter": 5,
+          "best_pointer": 5,
+          "signal_value": "1.0000"
+        },
+        "calibration": {
+          "iterations_recorded": 9,
+          "scoreable": 9,
+          "hits": 6,
+          "rate": 0.6667,
+          "computable_at": 5,
+          "computable": true
+        }
+      }
+    ]
+  },
+  "step7": {
+    "cdpEvents": 35,
+    "collectorErrors": []
+  },
+  "refresh": {
+    "rows": 1,
+    "selReset": true
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "requests": [
+    "http://127.0.0.1:7737/",
+    "http://127.0.0.1:7737/api/goals",
+    "http://127.0.0.1:7737/api/approvals"
+  ],
+  "consoleEvents": [],
+  "exceptions": []
+}

@@ -41,3 +41,25 @@
 - 看板零写路径（AC-M3-1）：本清单任何操作不应改变 mloop.db；可顺手复核 `GET 前 mtime == GET 后 mtime`；
 - 端口冲突：7737 被占则换 `--port`（读数记入执行记录），绑定面恒回环；
 - 真机腿不可自动化执行（无人值守轮不跑浏览器），执行记录缺失时 AC-M5-3 在验收包按「结构断言已绿；真机腿留交互会话」如实登记。
+
+## 执行记录（r1；2027-01-02，交互会话 ego-browser 真机执行）
+
+- **环境**：工作区 `tmp/m5-browser-leg/ws`（build_ws.py 造数：init→eval demo-fix 冻结→goal `01a2d4ce-7672-7d82-a992-456e2fe68997`，9 iter 校准）；看板 `python -m mloop.cli board`（默认 7737，healthz 预检 `{"ok": true}`）；浏览器 ego lite 0.6.6.28（ego-browser nodejs v2.3.1，任务空间 `m5 board probe`）。
+- **逐步读数**（scripts：tmp/m5-browser-leg/round2.mjs 全八步 + round3.mjs 网络面/console 明细补查；r1 首轮步 2 选择器笔误 `#goals table`→实为 `<table id="goals">`，round2 修正后全过）：
+
+| # | 读数 | 判定 |
+|---|------|------|
+| 1 | h1=`MLoop Board read-only · loopback`；badge=true；lang=`zh`；三节 Goals/Ledger/Approval queue (pending) 齐 | 过 |
+| 2 | 列头恰 8：title/status/budget/eval/ledger/best/hit-rate/pause_reason；1 行（m3 board fixture，status=`running` badge 形态）；无 fetch 4xx/5xx | 过 |
+| 3 | 行点击后 tr.sel 高亮；Ledger 表 iter/signal/decision/best_ptr 4 列 9 行；SVG polyline 恰 1（9 scoreable ≥ 阈值）；无 `no curve` 空态 | 过 |
+| 4 | `queue empty` 空态；与 `mloop approve list`（0 item(s)）一致 | 过 |
+| 5 | `/healthz` → `{"ok": true, "root": "...ws\\.mloop"}`，HTTP 200 | 过 |
+| 6 | `/api/goals` goals 数组 1 行==步 2 行数；字段含 goal_id/status/budget_state/best/calibration（全 18 字段见 readings.json） | 过 |
+| 7 | console 全程无 error：页内收集器（console.error/warn/onerror/unhandledrejection）零条目 + CDP Runtime/Network 事件明细零 error 级、零 JS 异常（r3 全量落 network-console-r3.json）；ego lite 无 DevTools 面板，07-console.png 为标注后的读数快照（非 DevTools 截图，如实注记） | 过 |
+| 8 | 刷新后 .sel 复位（预期，无持久化）；数据行仍在（1 行） | 过 |
+
+- **网络面**（r3 CDP Network.requestWillBeSent 全量）：恰 `/`（文档）+ `/api/goals` + `/api/approvals` 三请求，无清单外请求；步 3 交互期另 hitting `/api/goals/<id>/ledger`（白名单第三端点）。fetch 面与 pytest 结构断言一致。
+- **零写路径复核**：GET 前 mtime==GET 后 mtime==1798866636（`ws/.mloop/mloop.db`）；`approve list` 0 条不变。
+- **截图归档**：tmp/m5-browser-r1/01..08.png（8 张齐全，13:13 落盘）+ readings.json + network-console-r3.json；03/07 已人工目检（选中态高亮、折线、ledger 表、queue empty 可见）。
+- **收尾**：验证服已杀（TaskStop），端口 7737 已释放（curl exit 7 连接拒绝）；浏览器任务空间 finish({keep:[]}) 关闭。
+- **结论**：AC-M5-3 真机腿八步全过，console 无错误断言成立；与 pytest 层结构断言（test_dashboard.py）合并构成 AC-M5-3 完整验收。
