@@ -53,7 +53,7 @@
 - **G 验证**：新用例绿+eval 面零回退+gate 全绿。
 - **H 阻塞**：无。
 
-## TASK-4: compare 四级判定【状态：待办】
+## TASK-4: compare 四级判定【状态：完成（2027-01-02，gate 452 passed+ruff+mypy exit 0=tmp/m6-t4-gate-run2.log；run1 r2 超时截断留档 tmp/m6-t4-gate-run1.log；变异双三连绿/红/绿=tmp/m6-t4-mutation-verdict-{baseline,red,restored}.log + tmp/m6-t4-mutation-verdict-r2-{baseline,red,restored}.log）】
 
 - **A 背景**：调研报告 S6（rel verdict.py:25-40 对照）；ml stats.py:117-128 CI 重叠→unclear 二值+单一 UNCLEAR_RECOMMENDATION——小样本边界结论被过度简化。
 - **B 验收**：B1 CompareReport 增 verdict_level 字段：clear（双侧 CI 完全分离）/leaning（分离但 warning_small_sample=true）/too_close（CI 重叠）/no_evidence（任一侧 scoreable=0）；B2 `unclear` 字段保留为派生布尔（=verdict_level ∈ {too_close, no_evidence}），既有消费面（cli --json/看板/现存测试）零回退；B3 四级各有独立 recommendation 文案（常量清单化）；B4 compare 退出码语义不变（0/1/2 族）；B5 测试：四级逐一离线构造+unclear 派生一致性断言+报告渲染含级别词。

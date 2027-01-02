@@ -15,6 +15,30 @@ Z_95 = 1.959963984540054
 SMALL_SAMPLE_TASKS = 10
 UNCLEAR_RECOMMENDATION = "结果不清晰:双侧各加 4 reps 后重新比较"
 
+# AC-M6-4: four-level compare verdict with per-level recommendation catalog.
+# "unclear" stays derived (= verdict_level in {too_close, no_evidence}) and the
+# legacy "recommendation" field keeps None for clear/leaning so M1 snapshots
+# stay unchanged while "verdict_recommendation" carries every level's text.
+VERDICT_CLEAR = "clear"
+VERDICT_LEANING = "leaning"
+VERDICT_TOO_CLOSE = "too_close"
+VERDICT_NO_EVIDENCE = "no_evidence"
+VERDICT_LEVELS = (
+    VERDICT_CLEAR,
+    VERDICT_LEANING,
+    VERDICT_TOO_CLOSE,
+    VERDICT_NO_EVIDENCE,
+)
+CLEAR_RECOMMENDATION = "明确结论:双侧 CI 分离且样本充足"
+LEANING_RECOMMENDATION = "倾向性结论:双侧 CI 分离但样本偏小,建议各加 4 reps 复核"
+NO_EVIDENCE_RECOMMENDATION = "无证据可比:至少一侧没有可评分任务,先补跑再比较"
+VERDICT_RECOMMENDATIONS: dict[str, str] = {
+    VERDICT_CLEAR: CLEAR_RECOMMENDATION,
+    VERDICT_LEANING: LEANING_RECOMMENDATION,
+    VERDICT_TOO_CLOSE: UNCLEAR_RECOMMENDATION,
+    VERDICT_NO_EVIDENCE: NO_EVIDENCE_RECOMMENDATION,
+}
+
 
 def wilson_interval(successes: int, total: int, z: float = Z_95) -> tuple[float, float]:
     """Wilson score interval at the given z (hand-computed oracle in tests)."""
@@ -87,6 +111,8 @@ class CompareReport:
     warning_small_sample: bool = False
     unclear: bool = False
     recommendation: str | None = None
+    verdict_level: str = VERDICT_NO_EVIDENCE
+    verdict_recommendation: str = NO_EVIDENCE_RECOMMENDATION
 
 
 def compare_variants(
@@ -114,10 +140,26 @@ def compare_variants(
             drift.append({"task_id": task_id, name_a: sa, name_b: sb})
     task_total = total_tasks if total_tasks is not None else max(len(tasks_a), len(tasks_b))
     warning = task_total < SMALL_SAMPLE_TASKS
+    scored_a = sum(
+        1 for t in tasks_a.values() if t.outcome == TrialOutcome.SCORED and t.score is not None
+    )
+    scored_b = sum(
+        1 for t in tasks_b.values() if t.outcome == TrialOutcome.SCORED and t.score is not None
+    )
     overlap = stat_a.total > 0 and stat_b.total > 0 and (
         stat_a.ci_low <= stat_b.ci_high and stat_b.ci_low <= stat_a.ci_high
     )
-    unclear = overlap
+    if scored_a == 0 or scored_b == 0:
+        verdict_level = VERDICT_NO_EVIDENCE
+    elif overlap:
+        verdict_level = VERDICT_TOO_CLOSE
+    elif warning:
+        verdict_level = VERDICT_LEANING
+    else:
+        verdict_level = VERDICT_CLEAR
+    unclear = verdict_level in (VERDICT_TOO_CLOSE, VERDICT_NO_EVIDENCE)
+    verdict_recommendation = VERDICT_RECOMMENDATIONS[verdict_level]
+    legacy_recommendation = verdict_recommendation if unclear else None
     return CompareReport(
         eval_id=eval_id,
         variant_a=stat_a,
@@ -125,7 +167,9 @@ def compare_variants(
         drift=drift,
         warning_small_sample=warning,
         unclear=unclear,
-        recommendation=UNCLEAR_RECOMMENDATION if unclear else None,
+        recommendation=legacy_recommendation,
+        verdict_level=verdict_level,
+        verdict_recommendation=verdict_recommendation,
     )
 
 
@@ -164,8 +208,7 @@ def render_report(report: CompareReport) -> str:
         lines.append("route drift: none")
     if report.warning_small_sample:
         lines.append(f"warning: fewer than {SMALL_SAMPLE_TASKS} tasks; treat with care")
-    if report.unclear and report.recommendation:
-        lines.append(report.recommendation)
+    lines.append(f"verdict: {report.verdict_level} — {report.verdict_recommendation}")
     return "\n".join(lines)
 
 
@@ -188,4 +231,6 @@ def report_to_json(report: CompareReport) -> dict:
         "warning_small_sample": report.warning_small_sample,
         "unclear": report.unclear,
         "recommendation": report.recommendation,
+        "verdict_level": report.verdict_level,
+        "verdict_recommendation": report.verdict_recommendation,
     }

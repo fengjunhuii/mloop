@@ -1,0 +1,60 @@
+...........F.F                                                           [100%]
+================================== FAILURES ===================================
+________________ test_ac_m6_4_four_levels_constructed_offline _________________
+
+    def test_ac_m6_4_four_levels_constructed_offline() -> None:
+        # 1. clear: disjoint CIs + >= SMALL_SAMPLE_TASKS
+        a_clear = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 0.0) for i in range(1, 12)]
+        b_clear = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 1.0, variant="b") for i in range(1, 12)]
+        r_clear = compare_variants("demo-fix", a_clear, b_clear, name_a="a", name_b="b", total_tasks=11)
+        assert r_clear.verdict_level == VERDICT_CLEAR
+        assert r_clear.warning_small_sample is False
+        assert r_clear.unclear is False
+        assert r_clear.verdict_recommendation == CLEAR_RECOMMENDATION
+    
+        # 2. leaning: disjoint CIs + warning_small_sample=True (5 < 10)
+        a_lean = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 0.0) for i in range(1, 6)]
+        b_lean = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 1.0, variant="b") for i in range(1, 6)]
+        r_lean = compare_variants("demo-fix", a_lean, b_lean, name_a="a", name_b="b", total_tasks=5)
+        assert r_lean.verdict_level == VERDICT_LEANING
+        assert r_lean.warning_small_sample is True
+        assert r_lean.unclear is False
+        assert r_lean.verdict_recommendation == LEANING_RECOMMENDATION
+    
+        # 3. too_close: overlapping CIs (even with plenty of tasks)
+        a_close = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 1.0) for i in range(1, 12)]
+        b_close = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 1.0, variant="b") for i in range(1, 12)]
+        r_close = compare_variants("demo-fix", a_close, b_close, name_a="a", name_b="b", total_tasks=11)
+        assert r_close.verdict_level == VERDICT_TOO_CLOSE
+        assert r_close.unclear is True
+        assert r_close.verdict_recommendation == UNCLEAR_RECOMMENDATION
+    
+        # 4a. no_evidence: one side empty
+        r_empty = compare_variants("demo-fix", [], b_clear, name_a="a", name_b="b", total_tasks=11)
+>       assert r_empty.verdict_level == VERDICT_NO_EVIDENCE
+E       AssertionError: assert 'clear' == 'no_evidence'
+E         
+E         - no_evidence
+E         + clear
+
+tests\test_evals_stats.py:197: AssertionError
+___________ test_ac_m6_4_render_report_and_cli_human_include_level ____________
+
+    def test_ac_m6_4_render_report_and_cli_human_include_level() -> None:
+        a_lean = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 0.0) for i in range(1, 6)]
+        b_lean = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 1.0, variant="b") for i in range(1, 6)]
+        r_lean = compare_variants("demo-fix", a_lean, b_lean, name_a="a", name_b="b", total_tasks=5)
+        rendered = render_report(r_lean)
+        assert VERDICT_LEANING in rendered
+        assert LEANING_RECOMMENDATION in rendered
+    
+        r_empty = compare_variants("demo-fix", [], b_lean, name_a="a", name_b="b", total_tasks=5)
+        rendered_empty = render_report(r_empty)
+>       assert VERDICT_NO_EVIDENCE in rendered_empty
+E       AssertionError: assert 'no_evidence' in 'compare demo-fix: a vs b\na: completed 0/0, Wilson 95% CI [0.000, 0.000], mean n/a; judge_pending=0 evaluator_error=0...sk-003\n  - task-004\n  - task-005\nwarning: fewer than 10 tasks; treat with care\nverdict: clear — 明确结论:双侧 CI 分离且样本充足'
+
+tests\test_evals_stats.py:226: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_evals_stats.py::test_ac_m6_4_four_levels_constructed_offline
+FAILED tests/test_evals_stats.py::test_ac_m6_4_render_report_and_cli_human_include_level
+2 failed, 12 passed in 1.19s

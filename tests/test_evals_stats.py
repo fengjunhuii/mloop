@@ -1,8 +1,23 @@
 """TASK-9 B3-B5: Wilson oracle, five-state reporting, drift, unclear protocol."""
 
+import io
+import json
+import sys
+from contextlib import redirect_stdout
+
+from mloop import cli
 from mloop.evals.model import Criterion, TrialOutcome, TrialRecord
 from mloop.evals.stats import (
+    CLEAR_RECOMMENDATION,
+    LEANING_RECOMMENDATION,
+    NO_EVIDENCE_RECOMMENDATION,
     UNCLEAR_RECOMMENDATION,
+    VERDICT_CLEAR,
+    VERDICT_LEANING,
+    VERDICT_LEVELS,
+    VERDICT_NO_EVIDENCE,
+    VERDICT_RECOMMENDATIONS,
+    VERDICT_TOO_CLOSE,
     compare_variants,
     escape_report_value,
     latest_trials,
@@ -148,3 +163,157 @@ def test_b5_json_report_shape() -> None:
     assert payload["variant_b"]["completed"] == 0
     assert len(payload["variant_a"]["ci"]) == 2
     assert isinstance(payload["drift"], list)
+    assert payload["verdict_level"] == VERDICT_TOO_CLOSE
+    assert payload["verdict_recommendation"] == UNCLEAR_RECOMMENDATION
+
+
+# ------------------------------------------------ AC-M6-4 four-level verdict
+
+
+def test_ac_m6_4_four_levels_constructed_offline() -> None:
+    # 1. clear: disjoint CIs + >= SMALL_SAMPLE_TASKS
+    a_clear = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 0.0) for i in range(1, 12)]
+    b_clear = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 1.0, variant="b") for i in range(1, 12)]
+    r_clear = compare_variants("demo-fix", a_clear, b_clear, name_a="a", name_b="b", total_tasks=11)
+    assert r_clear.verdict_level == VERDICT_CLEAR
+    assert r_clear.warning_small_sample is False
+    assert r_clear.unclear is False
+    assert r_clear.verdict_recommendation == CLEAR_RECOMMENDATION
+
+    # 2. leaning: disjoint CIs + warning_small_sample=True (5 < 10)
+    a_lean = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 0.0) for i in range(1, 6)]
+    b_lean = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 1.0, variant="b") for i in range(1, 6)]
+    r_lean = compare_variants("demo-fix", a_lean, b_lean, name_a="a", name_b="b", total_tasks=5)
+    assert r_lean.verdict_level == VERDICT_LEANING
+    assert r_lean.warning_small_sample is True
+    assert r_lean.unclear is False
+    assert r_lean.verdict_recommendation == LEANING_RECOMMENDATION
+
+    # 3. too_close: overlapping CIs (even with plenty of tasks)
+    a_close = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 1.0) for i in range(1, 12)]
+    b_close = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 1.0, variant="b") for i in range(1, 12)]
+    r_close = compare_variants("demo-fix", a_close, b_close, name_a="a", name_b="b", total_tasks=11)
+    assert r_close.verdict_level == VERDICT_TOO_CLOSE
+    assert r_close.unclear is True
+    assert r_close.verdict_recommendation == UNCLEAR_RECOMMENDATION
+
+    # 4a. no_evidence: one side empty
+    r_empty = compare_variants("demo-fix", [], b_clear, name_a="a", name_b="b", total_tasks=11)
+    assert r_empty.verdict_level == VERDICT_NO_EVIDENCE
+    assert r_empty.unclear is True
+    assert r_empty.verdict_recommendation == NO_EVIDENCE_RECOMMENDATION
+
+    # 4b. no_evidence: one side has trials but zero scoreable (all EVALUATOR_ERROR)
+    a_err = [_trial(f"task-{i:03d}", TrialOutcome.EVALUATOR_ERROR) for i in range(1, 12)]
+    r_err = compare_variants("demo-fix", a_err, b_clear, name_a="a", name_b="b", total_tasks=11)
+    assert r_err.verdict_level == VERDICT_NO_EVIDENCE
+    assert r_err.unclear is True
+    assert r_err.verdict_recommendation == NO_EVIDENCE_RECOMMENDATION
+
+    # 4c. no_evidence: right side empty
+    r_right_empty = compare_variants("demo-fix", a_clear, [], name_a="a", name_b="b", total_tasks=11)
+    assert r_right_empty.verdict_level == VERDICT_NO_EVIDENCE
+    assert r_right_empty.unclear is True
+    assert r_right_empty.verdict_recommendation == NO_EVIDENCE_RECOMMENDATION
+
+    # 4d. no_evidence: right side has only non-scored trials
+    b_nonscored = [
+        _trial("task-001", TrialOutcome.RUNTIME_FAILURE, variant="b"),
+        _trial("task-002", TrialOutcome.JUDGE_PENDING, variant="b"),
+        _trial("task-003", TrialOutcome.UNSCORED, variant="b"),
+    ]
+    r_right_err = compare_variants("demo-fix", a_clear, b_nonscored, name_a="a", name_b="b", total_tasks=11)
+    assert r_right_err.verdict_level == VERDICT_NO_EVIDENCE
+    assert r_right_err.unclear is True
+    assert r_right_err.verdict_recommendation == NO_EVIDENCE_RECOMMENDATION
+
+
+def test_ac_m6_4_recommendations_catalog_and_unclear_derivation() -> None:
+    assert set(VERDICT_RECOMMENDATIONS.keys()) == set(VERDICT_LEVELS)
+    texts = list(VERDICT_RECOMMENDATIONS.values())
+    assert all(isinstance(t, str) and t.strip() for t in texts)
+    assert len(set(texts)) == len(VERDICT_LEVELS), "all four levels must carry distinct recommendations"
+
+    a_clear = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 0.0) for i in range(1, 12)]
+    b_clear = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 1.0, variant="b") for i in range(1, 12)]
+    a_lean = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 0.0) for i in range(1, 6)]
+    b_lean = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 1.0, variant="b") for i in range(1, 6)]
+    a_close = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 1.0) for i in range(1, 12)]
+    b_close = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 1.0, variant="b") for i in range(1, 12)]
+
+    cases = [
+        compare_variants("demo-fix", a_clear, b_clear, name_a="a", name_b="b", total_tasks=11),
+        compare_variants("demo-fix", a_lean, b_lean, name_a="a", name_b="b", total_tasks=5),
+        compare_variants("demo-fix", a_close, b_close, name_a="a", name_b="b", total_tasks=11),
+        compare_variants("demo-fix", [], b_clear, name_a="a", name_b="b", total_tasks=11),
+    ]
+    assert [c.verdict_level for c in cases] == list(VERDICT_LEVELS)
+    for report in cases:
+        expected_unclear = report.verdict_level in (VERDICT_TOO_CLOSE, VERDICT_NO_EVIDENCE)
+        assert report.unclear is expected_unclear
+        assert report.verdict_recommendation == VERDICT_RECOMMENDATIONS[report.verdict_level]
+        if expected_unclear:
+            assert report.recommendation == report.verdict_recommendation
+        else:
+            assert report.recommendation is None
+
+
+def test_ac_m6_4_render_report_and_cli_human_include_level(tmp_path, monkeypatch) -> None:
+    a_clear = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 0.0) for i in range(1, 12)]
+    b_clear = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 1.0, variant="b") for i in range(1, 12)]
+    a_lean = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 0.0) for i in range(1, 6)]
+    b_lean = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 1.0, variant="b") for i in range(1, 6)]
+    a_close = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 1.0) for i in range(1, 12)]
+    b_close = [_trial(f"task-{i:03d}", TrialOutcome.SCORED, 1.0, variant="b") for i in range(1, 12)]
+
+    samples = [
+        (compare_variants("demo-fix", a_clear, b_clear, name_a="a", name_b="b", total_tasks=11), CLEAR_RECOMMENDATION),
+        (compare_variants("demo-fix", a_lean, b_lean, name_a="a", name_b="b", total_tasks=5), LEANING_RECOMMENDATION),
+        (compare_variants("demo-fix", a_close, b_close, name_a="a", name_b="b", total_tasks=11), UNCLEAR_RECOMMENDATION),
+        (compare_variants("demo-fix", [], b_lean, name_a="a", name_b="b", total_tasks=5), NO_EVIDENCE_RECOMMENDATION),
+    ]
+    for report, expected_rec in samples:
+        rendered = render_report(report)
+        assert report.verdict_level in rendered
+        assert expected_rec in rendered
+        human = cli.render_human(report_to_json(report))
+        assert report.verdict_level in human
+        assert expected_rec in human
+
+    # B4: CLI compare exit-code family unchanged (0 on normal/no_evidence, 2 on unknown goal)
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["init"]) == 0
+    tasks_src = tmp_path / "eval-src"
+    (tasks_src / "tasks").mkdir(parents=True)
+    (tasks_src / "eval.json").write_text(
+        json.dumps({"eval_id": "demo-fix", "signal_type": "tests", "criterion": {"pass_score": 1.0}}),
+        encoding="utf-8",
+    )
+    for i in range(1, 6):
+        tid = f"task-{i:03d}"
+        (tasks_src / "tasks" / f"{tid}.json").write_text(
+            json.dumps({"task_id": tid, "command": [sys.executable, "-c", "pass"]}),
+            encoding="utf-8",
+        )
+    (tasks_src / "judge.py").write_text(
+        "import json; print(json.dumps({'outcome': 'scored', 'score': 1.0}))\n",
+        encoding="utf-8",
+    )
+    assert cli.main(["eval", "new", "demo-fix", "--tasks-dir", str(tasks_src)]) == 0
+    buf_goal = io.StringIO()
+    with redirect_stdout(buf_goal):
+        assert cli.main(["--json", "goal", "new", "--title", "t4", "--eval", "demo-fix"]) == 0
+    goal_id = json.loads(buf_goal.getvalue())["goal_id"]
+    buf_cmp = io.StringIO()
+    with redirect_stdout(buf_cmp):
+        code = cli.main(["--json", "compare", f"goal:{goal_id}", "baseline", "candidate"])
+    assert code == 0
+    cmp_payload = json.loads(buf_cmp.getvalue())
+    assert cmp_payload["verdict_level"] == VERDICT_NO_EVIDENCE
+    assert cmp_payload["unclear"] is True
+    buf_human = io.StringIO()
+    with redirect_stdout(buf_human):
+        assert cli.main(["compare", f"goal:{goal_id}", "baseline", "candidate"]) == 0
+    assert VERDICT_NO_EVIDENCE in buf_human.getvalue()
+    assert cli.main(["compare", "no-such-goal", "baseline", "candidate"]) == 2
+

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "step": "gate",
+  "cmd": "python scripts/gate.py",
+  "exit": 0,
+  "summary": "",
+  "ts": "2027-01-02T17:22:14",
+  "ts_unix": 1798881734,
+  "platform": "win32",
+  "cwd": "C:\\fengjunhuii\\mloop\\mloop",
+  "git_head": "043ef8a"
+}

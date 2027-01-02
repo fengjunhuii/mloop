@@ -1570,6 +1570,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def render_human(payload: dict) -> str:
     lines: list[str] = []
+    if "verdict_level" in payload and "verdict_recommendation" in payload:
+        # AC-M6-4: surface the four-level verdict and its catalog recommendation
+        # at the top of human compare output (same source as --json).
+        lines.append(f"verdict: {payload['verdict_level']} — {payload['verdict_recommendation']}")
     for key, value in payload.items():
         if isinstance(value, list):
             lines.append(f"{key}: {len(value)} item(s)")
