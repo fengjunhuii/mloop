@@ -57,9 +57,13 @@ SUPPORTED_TOOLS: list[dict] = [
     },
 ]
 
-# MCP protocol revisions this server speaks (AC-M4-14): a client asking for a
-# version outside the set gets the server's latest, never an echo of garbage.
-_SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-06-18")
+# MCP protocol revisions this server speaks (AC-M4-14; AC-M5-4 adds 2025-03-26):
+# a client asking for a version outside the set gets the server's latest,
+# never an echo of garbage. New-version admission bar (AC-M5-4演进判据): a
+# revision joins this set only when host ecosystems have adopted it AND its
+# behavior deltas are non-breaking for our three read-only tools (no new
+# required handshake semantics) — otherwise it stays out and negotiates to latest.
+_SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
 _PROTOCOL_VERSION_LATEST = "2025-06-18"
 
 

@@ -56,6 +56,22 @@ def test_ac_m4_14_unknown_version_gets_server_latest_not_echo() -> None:
         assert response["result"]["protocolVersion"] == "2025-06-18", f"bogus={bogus!r}"
 
 
+def test_ac_m5_4_three_supported_versions_each_echoed() -> None:
+    # AC-M5-4: the support set grew to three revisions; each legal version is
+    # echoed back exactly, out-of-set still negotiates to latest (AC-M4-14
+    # behavior must not regress).
+    from mloop.mcp import _SUPPORTED_PROTOCOL_VERSIONS
+
+    assert _SUPPORTED_PROTOCOL_VERSIONS == ("2024-11-05", "2025-03-26", "2025-06-18")
+    for version in _SUPPORTED_PROTOCOL_VERSIONS:
+        response = handle_message(
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+             "params": {"protocolVersion": version}},
+            Path("."),
+        )
+        assert response["result"]["protocolVersion"] == version, f"version={version!r}"
+
+
 def test_ac_m4_14_invalid_id_types_get_32600() -> None:
     for bad_id in (["list"], {"dict": 1}, True):
         response = handle_message(

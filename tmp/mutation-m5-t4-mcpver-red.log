@@ -1,0 +1,5 @@
+== red ==
+F                                                                        [100%]
+=========================== short test summary info ===========================
+FAILED tests/test_mcp.py::test_ac_m5_4_three_supported_versions_each_echoed
+1 failed in 0.14s
