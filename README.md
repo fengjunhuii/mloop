@@ -6,7 +6,7 @@ A measurable, verification-gated agent loop platform.
 evidence, unattended runs are bounded (budget / termination / kill switch),
 and every decision is reproducible.
 
-- Status: **M0-M4 complete and ratified; M5 final package executor-side closed 2027-01-02** (machine review + ratification pending; ego-browser board leg deferred to an interactive session per docs/phases/phase_06_browser-checklist.md)
+- Status: **M0-M4 complete and ratified; M5 final package machine-reviewed PASS + delegated gate-2 review passed 2027-01-02** (docs/phases/phase_06_gate_review.md; ratification and v0.2.0 release this commit chain; ego-browser board leg closed, see docs/phases/phase_06_browser-checklist.md 执行记录)
 - Spec: `docs/specs/mloop.md` (confirmed 2027-01-01)
 - Docs map: `docs/README.md`
 - License: Apache-2.0
@@ -29,4 +29,4 @@ Runtime third-party dependencies: **zero** (machine-enforced).
 | M2 control plane + assets | goal FSM, denylist, approvals, lease+heartbeat, kill switch, six templates, doctor | 3aad60d (✅ ratified 2027-01-01, delegated review: docs/phases/phase_03_gate_review.md; code milestone 04432c4) |
 | M3 board + host integration | loopback read-only board, MCP server (3 read-only tools), calibration ledger, Claude Code plugin + Codex config | c97745f (✅ ratified 2027-01-01, delegated review: docs/phases/phase_04_gate_review.md; host legs closed, see tmp/m3-host-leg/run-summary.md) |
 | M4 hardening + closure | budget/termination hardening, os.chdir clearance, judge sandbox groundwork, flaky ledger | 59a9890 (✅ ratified 2027-01-02, delegated review: docs/phases/phase_05_gate_review.md) |
-| M5 final package | init four-question wizard, judge sandbox subset, board structure contract, MCP 2025-03-26 version set, AV isolation assessment | b5d0c44 (⏳ executor-side closed 2027-01-02, machine review + ratification pending) |
+| M5 final package | init four-question wizard, judge sandbox subset, board structure contract, MCP 2025-03-26 version set, AV isolation assessment | b5d0c44 (⏳ machine PASS + delegated gate-2 review 2027-01-02, docs/phases/phase_06_gate_review.md; ratification pending) |
