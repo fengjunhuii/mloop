@@ -241,6 +241,14 @@ budget_rounds=8；budget_tokens=200000；crash 熔断=3（Goal 生命周期累�
 - AC-M5-4 mcp 协议版本集演进：支持集补 2025-03-26（三版本），演进判据文档化（新版本入库条件：宿主生态采用+行为无 breaking）；测试伪版本仍回最新、三合法版本逐一回显。
 - AC-M5-5 AV 环境隔离评估文档（升级判据点名的处置前置完成）：现排障层盘点（排除/重试/卫生三件）+隔离选项评估+复发时的执行序；flaky 台账互链。
 
+### 里程碑 M6（信任补强包；2027-01-02 用户指令新增「可以」（批准实现后调研报告建议落点），见 D-19）
+
+- AC-M6-1 同 id 重复工具调用归一：单个 assistant 响应内出现重复 tool_use id 时，同 id 同名同参（JSON 深等值）只执行一次、信封复用给全部重复项（每个 id 仍有配对 tool_result）；同 id 但名/参不一致→该组全部不 dispatch、统一收 error 信封（error_type=duplicate_tool_call_conflict），循环继续（模型可见错误可自愈）；零 LLM 判定、确定性；测试两形态（执行计数=1+双 result；零 dispatch+双 error 信封）。
+- AC-M6-2 同错误 N 连击熔断：同一 run 调用内，连续同指纹工具错误（指纹=工具名+error_type+归一化错误文本前 200 字符；非同错即重置计数）达阈值（常量 TOOL_ERROR_FUSE_LIMIT=3）时：当前批剩余调用照常收信封（envelope-all 语义不变）、循环停止发起新 dispatch，按既有 crash 家族收尾（predict+revert 未评分写、ledger 行 decision=crash 且 change 文本注明 tool error fuse、calibration realized=crash 不计分、goal 置 pause_reason=tool_error_fuse、run 退出码 2）；阈值内恢复正常则计数重置不触发；测试：三连触发/异错重置/两连后成功重置三形态。
+- AC-M6-3 judge「文件说了算，不信退出码」：judge 子进程退出码非零时先尝试解析 stdout verdict JSON——解析出合法 verdict 按其语义处置（SCORED/RUNTIME_FAILURE/UNSCORED 不变）；stdout 非合法 verdict 才判 EVALUATOR_ERROR 且 detail 含退出码；退出码 0 路径行为不变；测试三形态（非零+合法 verdict→评分；非零+垃圾→evaluator_error 含 exit 码；零+垃圾不变）。
+- AC-M6-4 对比四级判定：compare 结论由 unclear 二值升级为四级 verdict_level——clear（CI 完全分离）/leaning（分离但含小样本警告）/too_close（CI 重叠）/no_evidence（任一侧零可评分）；`unclear` 字段保留为派生布尔（=too_close 或 no_evidence）不破坏既有消费面；四级各有独立 recommendation 文案；compare 退出码语义不变（0/1/2）；测试四级逐一可离线构造+unclear 派生一致性+报告文本含级别。
+- AC-M6-5 用户自定义模板装载面：工作区 `<mloop_dir>/templates/*.json` 为用户模板目录，`goal new --template X` 解析顺序=工作区优先→包内兜底；用户模板过与包内同一的五要素机检（X13 家族），非法模板拒绝且报错含文件路径；同名时工作区覆盖包内（文档写明）；纯 json.loads 零代码执行（零依赖纪律不变）；配套 docs/loop-authoring.md（authoring rubric：五要素+反模式+checklist，als rubric 理念移植+用户向反模式节=补 M11 半吸收）；测试：工作区装载+覆盖包内+非法拒绝+包内模板不回退。
+
 **全局红线验收**
 - AC-G-1 运行时 import 面为零第三方（与 AC-M0-4 同源，每个里程碑 CI 复跑）。
 - AC-G-2 全 CLI 命令 --json 输出与人类输出同源（同一数据两种渲染，快照测试）。
@@ -287,6 +295,7 @@ budget_rounds=8；budget_tokens=200000；crash 熔断=3（Goal 生命周期累�
 | D-16 | M1 遗留功能项去向 | F-15（init 四问引导）、F-16（compare --last）列 **M3 候选**，不承诺必做；M3 任务包落盘时逐项判定收编或再延 | 用户（AskUserQuestion 按推荐收编），2027-01-01 |
 | D-17 | M4 硬化与闭环清偿范围 | 用户 2027-01-01 指令「全流程的对 A/B/C 进行开发，直到完全闭环」：A=行 4 门 2 返工清单 5 条、B=行 3 移交 11 条登记项、C=可选/待人裁项（TTY n 腿与 CI g3 归档由交互会话先行闭合；真模型冒烟=AC-M4-11/12 智谱优先）。新增里程碑切片 §7 M4（AC-M4-1..15）并建行 5；F-16 compare --last 已于 M3 实装（cli.py:972-999） | 用户（本轮指令），2027-01-01 |
 | D-18 | M5 收尾包范围 | 用户 2027-01-02 指令「将这剩下的五个考虑也做了」：F-15 init 四问（AC-M5-1）、judge 沙箱可行子集（AC-M5-2）、看板浏览器级验证（AC-M5-3，ego-browser 真机由交互会话执行）、mcp 版本集演进（AC-M5-4）、AV 隔离评估文档（AC-M5-5）。新增里程碑切片 §7 M5 并建行 6 | 用户（本轮指令），2027-01-02 |
+| D-19 | M6 信任补强包范围 | 用户 2027-01-02「可以」批准 docs/research/mloop-improvement-survey-r1.md §3 建议落点：S1 同 id 重复工具调用归一（AC-M6-1）、S2 同错 N 连击熔断（AC-M6-2）、S3 judge parse-first（AC-M6-3）、S6 对比四级判定（AC-M6-4）、P1 自定义模板装载面+authoring rubric（AC-M6-5）；S4/S5/S7/P2/P3/L1-L3 留调研报告不立项。新增里程碑切片 §7 M6 并建行 7 | 用户（本轮指令），2027-01-02 |
 
 ## 9. 遗留与承接
 
