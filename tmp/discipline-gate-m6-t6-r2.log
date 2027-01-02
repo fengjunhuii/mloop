@@ -1,0 +1,5 @@
+[discipline] FAIL 2 处测试纪律违规(R1×2):
+  tests\test_safety.py:60 [R1 skip/xfail] @pytest.mark.skipif(os.name != "nt", reason="normcase case-folding is Windows semantics (D-13)")
+  tests\test_safety.py:74 [R1 skip/xfail] @pytest.mark.skipif(os.name != "nt", reason="normcase case-folding is Windows semantics (D-13)")
+  处置:删掉弱化(修真问题),或带工单号留痕后由人裁定;不开全局豁免。
+EXIT=1

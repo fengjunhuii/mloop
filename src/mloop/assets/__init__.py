@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -212,12 +213,9 @@ def template_from_json(
 
 
 def _discover_mloop_dir(start: Path | None = None) -> Path | None:
-    current = (start or Path.cwd()).resolve()
-    for parent in (current, *current.parents):
-        candidate = parent / ".mloop"
-        if candidate.is_dir():
-            return candidate
-    return None
+    """Check cwd only for .mloop/ (matches cli.find_mloop_dir and api_contract)."""
+    candidate = (start or Path.cwd()).resolve() / ".mloop"
+    return candidate if candidate.is_dir() else None
 
 
 def workspace_templates_dir(mloop_dir: Path | None = None) -> Path | None:
@@ -229,49 +227,84 @@ def workspace_templates_dir(mloop_dir: Path | None = None) -> Path | None:
 
 
 def _validate_template_id(template_id: str) -> None:
-    if (
-        not isinstance(template_id, str)
-        or not template_id
-        or template_id != template_id.strip()
-        or "/" in template_id
-        or "\\" in template_id
-        or ".." in template_id
-        or Path(template_id).name != template_id
-        or template_id in (".", "..")
-    ):
+    if not _is_valid_template_id(template_id):
         raise TemplateError(
             f"invalid template id {template_id!r}: must be a single filename stem without path separators"
         )
 
 
+def _is_valid_template_id(template_id: object) -> bool:
+    return (
+        isinstance(template_id, str)
+        and bool(template_id)
+        and template_id == template_id.strip()
+        and "/" not in template_id
+        and "\\" not in template_id
+        and Path(template_id).name == template_id
+        and template_id not in (".", "..")
+    )
+
+
+def _scan_template_dir(directory: Path) -> tuple[dict[str, Path], dict[str, tuple[Path, str]]]:
+    """Scan one templates dir into normcase-keyed valid files and invalid entries.
+
+    Returns ``(valid, invalid)`` where ``invalid`` maps normcase(stem) to
+    ``(path, reason)`` for escaping symlinks or non-regular entries so both
+    ``available_templates`` and ``resolve_template_path`` share one view.
+    """
+    valid: dict[str, Path] = {}
+    invalid: dict[str, tuple[Path, str]] = {}
+    if not directory.is_dir():
+        return valid, invalid
+    resolved_base = directory.resolve()
+    for path in sorted(directory.glob("*.json")):
+        if not _is_valid_template_id(path.stem):
+            continue
+        key = os.path.normcase(path.stem)
+        if not (path.exists() or path.is_symlink()):
+            continue
+        resolved_file = path.resolve()
+        if resolved_file.parent != resolved_base:
+            invalid[key] = (path, "escape")
+            continue
+        if not path.is_file():
+            invalid[key] = (path, "not_file")
+            continue
+        valid[key] = path
+    return valid, invalid
+
+
 def resolve_template_path(template_id: str, mloop_dir: Path | None = None) -> tuple[Path, str]:
     """Resolve template JSON path with workspace-first, package-fallback precedence."""
     _validate_template_id(template_id)
+    want_key = os.path.normcase(template_id)
     ws_dir = workspace_templates_dir(mloop_dir)
     if ws_dir is not None and ws_dir.is_dir():
-        candidate = ws_dir / f"{template_id}.json"
-        if candidate.exists() or candidate.is_symlink():
-            resolved_base = ws_dir.resolve()
-            resolved_file = candidate.resolve()
-            if resolved_file.parent != resolved_base:
+        ws_valid, ws_invalid = _scan_template_dir(ws_dir)
+        if want_key in ws_invalid:
+            bad_path, reason = ws_invalid[want_key]
+            if reason == "escape":
                 raise TemplateError(
-                    f"workspace template escapes templates directory: {candidate}"
+                    f"workspace template escapes templates directory: {bad_path}"
                 )
-            if not candidate.is_file():
-                raise TemplateError(
-                    f"invalid template file {candidate}: expected a regular file"
-                )
-            return candidate, TEMPLATE_SOURCE_WORKSPACE
+            raise TemplateError(
+                f"invalid template file {bad_path}: expected a regular file"
+            )
+        if want_key in ws_valid:
+            return ws_valid[want_key], TEMPLATE_SOURCE_WORKSPACE
     if TEMPLATES_DIR.is_dir():
-        candidate = TEMPLATES_DIR / f"{template_id}.json"
-        if candidate.is_file():
-            resolved_base = TEMPLATES_DIR.resolve()
-            resolved_file = candidate.resolve()
-            if resolved_file.parent != resolved_base:
+        pkg_valid, pkg_invalid = _scan_template_dir(TEMPLATES_DIR)
+        if want_key in pkg_invalid:
+            bad_path, reason = pkg_invalid[want_key]
+            if reason == "escape":
                 raise TemplateError(
-                    f"package template escapes templates directory: {candidate}"
+                    f"package template escapes templates directory: {bad_path}"
                 )
-            return candidate, TEMPLATE_SOURCE_PACKAGE
+            raise TemplateError(
+                f"invalid template file {bad_path}: expected a regular file"
+            )
+        if want_key in pkg_valid:
+            return pkg_valid[want_key], TEMPLATE_SOURCE_PACKAGE
     entries = available_templates(mloop_dir)
     names = ", ".join(entry["template_id"] for entry in entries)
     raise TemplateError(f"unknown template: {template_id!r} (available: {names})")
@@ -279,19 +312,22 @@ def resolve_template_path(template_id: str, mloop_dir: Path | None = None) -> tu
 
 def available_templates(mloop_dir: Path | None = None) -> list[dict[str, str]]:
     """Merge workspace and package template ids, tagging source (workspace wins on tie)."""
-    merged: dict[str, str] = {}
-    if TEMPLATES_DIR.is_dir():
-        for path in sorted(TEMPLATES_DIR.glob("*.json")):
-            if path.is_file():
-                merged[path.stem] = TEMPLATE_SOURCE_PACKAGE
+    merged: dict[str, tuple[str, str]] = {}
+    pkg_valid, _pkg_invalid = _scan_template_dir(TEMPLATES_DIR)
+    for key, path in pkg_valid.items():
+        merged[key] = (path.stem, TEMPLATE_SOURCE_PACKAGE)
     ws_dir = workspace_templates_dir(mloop_dir)
     if ws_dir is not None and ws_dir.is_dir():
-        for path in sorted(ws_dir.glob("*.json")):
-            if path.is_file():
-                merged[path.stem] = TEMPLATE_SOURCE_WORKSPACE
+        ws_valid, ws_invalid = _scan_template_dir(ws_dir)
+        # An invalid workspace entry (directory trap or escaping symlink) shadows
+        # any same-named package template so listing matches load_template fail-closed.
+        for key in ws_invalid:
+            merged.pop(key, None)
+        for key, path in ws_valid.items():
+            merged[key] = (path.stem, TEMPLATE_SOURCE_WORKSPACE)
     return [
-        {"template_id": template_id, "source": merged[template_id]}
-        for template_id in sorted(merged)
+        {"template_id": template_id, "source": source}
+        for template_id, source in sorted(merged.values(), key=lambda item: item[0])
     ]
 
 

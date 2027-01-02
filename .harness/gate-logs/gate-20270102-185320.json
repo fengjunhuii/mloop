@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "step": "gate",
+  "cmd": "python scripts/gate.py",
+  "exit": 0,
+  "summary": "M6 TASK-6 same-tree gate run2",
+  "ts": "2027-01-02T18:53:20",
+  "ts_unix": 1798887200,
+  "platform": "win32",
+  "cwd": "C:\\fengjunhuii\\mloop\\mloop",
+  "git_head": "63b1319"
+}

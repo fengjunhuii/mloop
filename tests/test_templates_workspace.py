@@ -19,6 +19,8 @@ from mloop.assets import (
     load_template,
     resolve_template_path,
 )
+from mloop.budget import StopDecision, TerminationChecker, TerminationPolicy
+from mloop.cli import UsageError
 from mloop.projection import goals_payload
 from mloop.storage import Store
 
@@ -75,14 +77,19 @@ def test_b1_workspace_template_loads_explicit_and_auto_discovered(tmp_path: Path
     assert spec_explicit.termination is not None
     assert spec_explicit.termination.budget_rounds == 6
 
-    # Auto-discovery from workspace root and nested subdirectory
+    # Auto-discovery from workspace root (cwd-only, matching cli.find_mloop_dir)
     monkeypatch.chdir(tmp_path)
     assert load_template("latency-tune") == spec_explicit
 
+    # Review F-3: a nested subdirectory without its own .mloop/ must NOT leak ancestor templates
     nested = tmp_path / "src" / "deep"
     nested.mkdir(parents=True)
     monkeypatch.chdir(nested)
-    assert load_template("latency-tune") == spec_explicit
+    with pytest.raises(UsageError):
+        cli.find_mloop_dir()
+    with pytest.raises(TemplateError):
+        load_template("latency-tune")
+    assert all(e["template_id"] != "latency-tune" for e in available_templates())
 
     # Omitting template_id in JSON falls back to filename stem
     no_id = _valid_template_dict("ignored")
@@ -371,3 +378,208 @@ def test_b6_goal_new_run_and_projection_e2e_with_workspace_templates(
     assert fast_proj["best"] is not None
     assert fast_proj["best"]["iter"] == 1
     assert fast_proj["best"]["signal_value"] == "45.0"
+
+
+def test_review_f2_down_metric_threshold_terminates_when_at_or_below(tmp_path: Path) -> None:
+    """Review F-2: docs/loop-authoring.md latency-tune.json (direction=down, threshold=50.0)
+    must NOT stop at 90.0ms and MUST stop at <=50.0ms."""
+    mloop_dir = tmp_path / ".mloop"
+    tpl_file = _write_json(
+        mloop_dir / "templates" / "latency-tune.json",
+        {
+            "template_id": "latency-tune",
+            "program": "Optimize p95 latency",
+            "artifact_slot": "src/handlers/",
+            "signals": [
+                {"name": "unit_tests", "role": "gate", "direction": "up"},
+                {"name": "p95_latency_ms", "role": "metric", "direction": "down"},
+            ],
+            "ledger": ".mloop/ledgers/<goal_id>/ledger.jsonl",
+            "termination": {"budget_rounds": 6, "patience": 2, "threshold": 50.0, "dry": False},
+        },
+    )
+    spec = load_template("latency-tune", mloop_dir=mloop_dir)
+    assert spec.termination is not None and spec.termination.threshold == 50.0
+    metric = next(s for s in spec.signals if s.role == "metric")
+    checker = TerminationChecker(
+        TerminationPolicy(
+            patience=spec.termination.patience or 3,
+            threshold=spec.termination.threshold,
+            dry=spec.termination.dry,
+            direction=metric.direction,
+        )
+    )
+    assert checker.evaluate(best_score=90.0) == StopDecision(stop=False, reason=None)
+    assert checker.evaluate(best_score=50.0) == StopDecision(stop=True, reason="threshold")
+    assert checker.evaluate(best_score=40.0) == StopDecision(stop=True, reason="threshold")
+    assert tpl_file.is_file()
+
+
+def test_review_f6_listing_and_loader_consistency_case_dir_trap_and_double_dot(tmp_path: Path) -> None:
+    """Review F-6: available_templates and load_template agree on case-folding,
+    directory traps, escaping symlinks, and stems containing '..'."""
+    mloop_dir = tmp_path / ".mloop"
+    tpl_dir = mloop_dir / "templates"
+    tpl_dir.mkdir(parents=True)
+
+    # 1. Case-insensitive workspace override must collapse to one workspace entry (no duplicate package entry)
+    _write_json(tpl_dir / "Optimize-Loop.json", _valid_template_dict("Optimize-Loop", budget_rounds=11))
+    entries = available_templates(mloop_dir=mloop_dir)
+    opt_entries = [e for e in entries if e["template_id"].lower() == "optimize-loop"]
+    assert len(opt_entries) == 1, f"case override must not duplicate package entry: {opt_entries}"
+    assert opt_entries[0]["source"] == TEMPLATE_SOURCE_WORKSPACE
+    assert load_template("optimize-loop", mloop_dir=mloop_dir).termination is not None
+    assert load_template("optimize-loop", mloop_dir=mloop_dir).termination.budget_rounds == 11
+    assert load_template("Optimize-Loop", mloop_dir=mloop_dir).termination.budget_rounds == 11
+
+    # 2. Legitimate stem containing '..' (not a path traversal segment) works in both listing and loading
+    _write_json(tpl_dir / "v1..2.json", _valid_template_dict("v1..2", budget_rounds=3))
+    assert any(e["template_id"] == "v1..2" and e["source"] == TEMPLATE_SOURCE_WORKSPACE for e in available_templates(mloop_dir))
+    assert load_template("v1..2", mloop_dir=mloop_dir).termination.budget_rounds == 3
+
+    # 3. Directory trap named optimize-loop.json shadows package (listing omits it; loader fails closed)
+    (tpl_dir / "Optimize-Loop.json").unlink()
+    (tpl_dir / "optimize-loop.json").mkdir()
+    entries_after_trap = available_templates(mloop_dir=mloop_dir)
+    assert all(e["template_id"].lower() != "optimize-loop" for e in entries_after_trap)
+    with pytest.raises(TemplateError, match="expected a regular file"):
+        load_template("optimize-loop", mloop_dir=mloop_dir)
+
+    # 4. Escaping symlink (simulated via resolve() when OS denies unprivileged symlinks)
+    outside = _write_json(tmp_path / "outside.json", _valid_template_dict("escape-tpl"))
+    link_path = tpl_dir / "escape-tpl.json"
+    try:
+        link_path.symlink_to(outside)
+    except OSError:
+        # Unprivileged Windows: materialize a directory entry so glob("*.json")
+        # yields link_path, then redirect its resolve() target outside tpl_dir.
+        link_path.write_text("{}", encoding="utf-8")
+        from pathlib import Path as _Path
+
+        real_resolve = _Path.resolve
+
+        def _fake_resolve(self: Path, strict: bool = False) -> Path:
+            if self == link_path:
+                return outside.resolve()
+            return real_resolve(self, strict=strict)
+
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(_Path, "resolve", _fake_resolve)
+            assert all(e["template_id"] != "escape-tpl" for e in available_templates(mloop_dir))
+            with pytest.raises(TemplateError, match="escapes templates directory"):
+                resolve_template_path("escape-tpl", mloop_dir=mloop_dir)
+    else:
+        assert all(e["template_id"] != "escape-tpl" for e in available_templates(mloop_dir))
+        with pytest.raises(TemplateError, match="escapes templates directory"):
+            resolve_template_path("escape-tpl", mloop_dir=mloop_dir)
+
+
+def test_review_f2_cli_run_down_metric_threshold_does_not_stop_at_worse_score(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Review F-2 e2e: CLI run with direction=down and threshold=50 continues at 90ms and stops at 40ms."""
+    sys.path.insert(0, str(Path(__file__).parent / "fixtures"))
+    from fake_provider import FakeModelClient, text_response
+
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["init"]) == 0
+    mloop_dir = tmp_path / ".mloop"
+    _write_json(
+        mloop_dir / "templates" / "latency-tune.json",
+        {
+            "template_id": "latency-tune",
+            "program": "Optimize latency",
+            "artifact_slot": "calculator.py",
+            "signals": [
+                {"name": "unit_tests", "role": "gate", "direction": "up"},
+                {"name": "p95_latency_ms", "role": "metric", "direction": "down"},
+            ],
+            "ledger": ".mloop/ledgers/<goal_id>/ledger.jsonl",
+            "termination": {"budget_rounds": 4, "patience": 3, "threshold": 50.0, "dry": False},
+        },
+    )
+    eval_src = tmp_path / "eval-src"
+    (eval_src / "tasks").mkdir(parents=True)
+    (eval_src / "reference").mkdir()
+    (eval_src / "start").mkdir()
+    (eval_src / "shortcut").mkdir()
+    (eval_src / "reference" / "calculator.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+    (eval_src / "start" / "calculator.py").write_text("def add(a, b):\n    raise NotImplementedError\n", encoding="utf-8")
+    (eval_src / "shortcut" / "calculator.py").write_text("def add(a, b):\n    return 0\n", encoding="utf-8")
+    _write_json(
+        eval_src / "eval.json",
+        {
+            "eval_id": "lat-eval",
+            "signal_type": "metric",
+            "criterion": {"min_score": 0.0, "pass_score": 200.0},
+            "shortcut_overlay": "shortcut",
+        },
+    )
+    for idx in range(1, 6):
+        tid = f"task-{idx:03d}"
+        _write_json(eval_src / "tasks" / f"{tid}.json", {"task_id": tid, "command": [sys.executable, "-c", "pass"]})
+    (tmp_path / "calculator.py").write_text("def add(a, b):\n    raise NotImplementedError\n", encoding="utf-8")
+    (eval_src / "judge.py").write_text(
+        "import json, pathlib, sys\n"
+        "ws = pathlib.Path(sys.argv[sys.argv.index('--workspace') + 1])\n"
+        "lat = ws / 'latency.txt'\n"
+        "if lat.is_file():\n"
+        "    val = float(lat.read_text(encoding='utf-8').strip())\n"
+        "elif 'return a + b' in (ws / 'calculator.py').read_text(encoding='utf-8'):\n"
+        "    val = 200.0\n"
+        "else:\n"
+        "    val = 0.0\n"
+        "print(json.dumps({'outcome': 'scored', 'score': val}))\n",
+        encoding="utf-8",
+    )
+    assert cli.main(["eval", "new", "lat-eval", "--tasks-dir", str(eval_src)]) == 0
+    eval_dir = mloop_dir / "evals" / "lat-eval"
+    for sub in ("eval.json", "judge.py", "reference", "start", "shortcut"):
+        src_item = eval_src / sub
+        dst_item = eval_dir / sub
+        if src_item.is_dir():
+            (dst_item / "calculator.py").write_text(
+                (src_item / "calculator.py").read_text(encoding="utf-8"), encoding="utf-8"
+            )
+        else:
+            dst_item.write_text(src_item.read_text(encoding="utf-8"), encoding="utf-8")
+    assert cli.main(["eval", "check", "lat-eval"]) == 0
+    assert cli.main(["eval", "freeze", "lat-eval", "--yes"]) == 0
+
+    buf_g = io.StringIO()
+    with redirect_stdout(buf_g):
+        assert cli.main(["--json", "goal", "new", "--title", "lat", "--template", "latency-tune", "--eval", "lat-eval"]) == 0
+    goal_id = json.loads(buf_g.getvalue())["goal_id"]
+
+    from mloop.llm.types import LLMResponse, StopReason
+    from mloop.messages import ToolCallPart
+    from mloop.types import TokenUsage
+
+    def _write_resp(cid: str, val: str) -> LLMResponse:
+        return LLMResponse(
+            parts=(ToolCallPart(id=cid, name="write_file", arguments={"path": "latency.txt", "content": val}),),
+            stop_reason=StopReason.TOOL_USE,
+            usage=TokenUsage(input_tokens=10, output_tokens=5),
+        )
+
+    # Iter 0 writes 90.0 (> 50.0 -> keep, must NOT stop); Iter 1 writes 40.0 (<= 50.0 -> keep, stops via threshold!)
+    # If threshold wrongly used >=, iter 0 (90.0 >= 50.0) would stop after 1 iteration instead of 2.
+    responses = [
+        _write_resp("c0", "90.0\n"),
+        text_response("iter 0 done"),
+        _write_resp("c1", "40.0\n"),
+        text_response("iter 1 done"),
+        text_response("unused"),
+    ]
+    monkeypatch.setattr(cli, "_build_model_client", lambda: FakeModelClient(responses=list(responses)))
+
+    buf_r = io.StringIO()
+    with redirect_stdout(buf_r):
+        rc = cli.main(["--json", "run", "--goal", goal_id, "--variant", "v1"])
+    assert rc == 0
+    out = json.loads(buf_r.getvalue())
+    assert out["iterations"] == 2, f"90ms must not trigger threshold stop when direction=down: {out}"
+    assert out["best_score"] == 40.0
+    assert [row["decision"] for row in out["ledger"]] == ["keep", "keep"]
+
+

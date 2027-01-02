@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -197,14 +198,19 @@ class EvalRunner:
             # source of truth - a legal verdict keeps its semantics even when
             # the judge process exits non-zero (e.g. shell wrapper cleanup
             # failures). Anything _parse_output rejects folds back into the
-            # exit-code detail (previous behavior, stderr summary preserved).
+            # exit-code detail while preserving both stderr and parser diagnostics.
             declared = self._parse_output(task_id, completed.stdout, latency)
             if declared.outcome != TrialOutcome.EVALUATOR_ERROR:
                 return declared
+            stderr_summary = completed.stderr.strip()[:200]
+            head = f"judge exit {completed.returncode}"
+            if stderr_summary:
+                head = f"{head}: {stderr_summary}"
+            detail = f"{head} ({declared.detail})" if declared.detail else head
             return TaskResult(
                 task_id=task_id,
                 outcome=TrialOutcome.EVALUATOR_ERROR,
-                detail=f"judge exit {completed.returncode}: {completed.stderr.strip()[:200]}",
+                detail=detail,
                 latency_ms=latency,
                 stdout=completed.stdout,
             )
@@ -221,6 +227,27 @@ class EvalRunner:
                 stdout=stdout,
             )
         outcome = declared.get("outcome")
+        if outcome is not None and outcome not in (
+            TrialOutcome.SCORED,
+            TrialOutcome.RUNTIME_FAILURE,
+            TrialOutcome.UNSCORED,
+            TrialOutcome.EVALUATOR_ERROR,
+        ):
+            return TaskResult(
+                task_id=task_id,
+                outcome=TrialOutcome.EVALUATOR_ERROR,
+                detail=f"unknown judge outcome: {outcome!r}",
+                latency_ms=latency_ms,
+                stdout=stdout,
+            )
+        if outcome == TrialOutcome.EVALUATOR_ERROR:
+            return TaskResult(
+                task_id=task_id,
+                outcome=TrialOutcome.EVALUATOR_ERROR,
+                detail=str(declared.get("reason") or declared.get("detail") or "judge declared evaluator_error"),
+                latency_ms=latency_ms,
+                stdout=stdout,
+            )
         if outcome == TrialOutcome.RUNTIME_FAILURE:
             return TaskResult(
                 task_id=task_id,
@@ -238,11 +265,11 @@ class EvalRunner:
                 stdout=stdout,
             )
         score = declared.get("score")
-        if not isinstance(score, (int, float)):
+        if isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(float(score)):
             return TaskResult(
                 task_id=task_id,
                 outcome=TrialOutcome.EVALUATOR_ERROR,
-                detail="judge output has no numeric score",
+                detail="judge output has no finite numeric score",
                 latency_ms=latency_ms,
                 stdout=stdout,
             )

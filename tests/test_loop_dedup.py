@@ -13,12 +13,30 @@ sys.path.insert(0, str(Path(__file__).parent / "fixtures"))
 from fake_provider import FakeModelClient, text_response
 
 from mloop.events import TOOL_STARTED
-from mloop.llm.types import LLMResponse, StopReason
+from mloop.llm.anthropic import request_to_wire as anthropic_request_to_wire
+from mloop.llm.openai import request_to_wire as openai_request_to_wire
+from mloop.llm.types import LLMRequest, LLMResponse, StopReason
 from mloop.loop import AgentLoop, LoopConfig, LoopOutcome, conflicting_duplicate_calls
 from mloop.messages import Message, ToolCallPart
 from mloop.protocols import ListEventSink
 from mloop.tools import ToolRegistry
 from mloop.types import TokenUsage, ToolEffect, ToolSpec
+
+
+class _WireValidatingModelClient:
+    """FakeModelClient wrapper enforcing both Anthropic and OpenAI wire invariants."""
+
+    def __init__(self, inner: FakeModelClient) -> None:
+        self._inner = inner
+        self.requests: list[LLMRequest] = []
+        self.anthropic_payloads: list[dict] = []
+        self.openai_payloads: list[dict] = []
+
+    def complete(self, request: LLMRequest) -> LLMResponse:
+        self.requests.append(request)
+        self.anthropic_payloads.append(anthropic_request_to_wire(request))
+        self.openai_payloads.append(openai_request_to_wire(request))
+        return self._inner.complete(request)
 
 
 def _tool_use_response(*calls: ToolCallPart) -> LLMResponse:
@@ -63,9 +81,15 @@ def test_conflicting_duplicate_calls_unit() -> None:
             ToolCallPart(id="c", name="echo", arguments={"v": 1}),
             ToolCallPart(id="c", name="broken", arguments={"v": 1}),
             ToolCallPart(id="d", name="echo", arguments={"v": 1}),
+            ToolCallPart(id="e", name="echo", arguments={"flag": True}),
+            ToolCallPart(id="e", name="echo", arguments={"flag": 1}),
+            ToolCallPart(id="f", name="echo", arguments={"nested": [False, {"x": 0}]}),
+            ToolCallPart(id="f", name="echo", arguments={"nested": [0, {"x": False}]}),
         ]
     )
-    assert conflicts == {"b", "c"}, "identical repeat (a) and unique id (d) are not conflicts"
+    assert conflicts == {"b", "c", "e", "f"}, (
+        "identical repeat (a) and unique id (d) are not conflicts; bool vs int (e, f) are JSON conflicts"
+    )
 
 
 # ------------------------------------------------- B1: identical -> dispatch once
@@ -82,23 +106,23 @@ def test_ac_m6_1_b1_identical_duplicate_dispatches_once_and_reuses_envelope() ->
             text_response("done"),
         ]
     )
+    client = _WireValidatingModelClient(fake)
     sink = ListEventSink()
-    loop = AgentLoop(model=fake, dispatcher=registry.dispatcher(), sink=sink, config=LoopConfig(model_name="m"))
+    loop = AgentLoop(model=client, dispatcher=registry.dispatcher(), sink=sink, config=LoopConfig(model_name="m"))
     result = loop.run([Message.user("go")])
 
     assert result.outcome == LoopOutcome.COMPLETED
     assert counter["echo"] == 1, "identical same-id repeats must dispatch exactly once"
-    assert len(fake.requests) == 2, "no extra model call may be spent on dedup decisions"
+    assert len(client.requests) == 2, "no extra model call may be spent on dedup decisions"
 
-    # both duplicate members recorded the shared envelope
+    # both duplicate members recorded the shared envelope in TurnResult.tool_events
     assert [e.call_id for e in result.tool_events] == ["c1", "c1"]
     assert result.tool_events[0].envelope == result.tool_events[1].envelope
     assert result.tool_events[0].envelope == {"ok": True, "result": {"echo": 7}, "tool": "echo"}
 
-    # wire pairing: each tool_use id keeps a tool_result, same envelope content
-    tool_messages = _tool_results(fake.requests[1])
-    assert [m.parts[0].call_id for m in tool_messages] == ["c1", "c1"]
-    assert tool_messages[0].parts[0].content == tool_messages[1].parts[0].content
+    # wire-valid 1:1 pairing in conversation history (passes Anthropic + OpenAI wire)
+    tool_messages = _tool_results(client.requests[1])
+    assert [m.parts[0].call_id for m in tool_messages] == ["c1"]
     assert json.loads(tool_messages[0].parts[0].content) == {"ok": True, "result": {"echo": 7}, "tool": "echo"}
     assert all(m.parts[0].is_error is False for m in tool_messages)
 
@@ -120,21 +144,99 @@ def test_ac_m6_1_b2_conflicting_arguments_never_dispatch_and_loop_continues() ->
             text_response("self-healed"),
         ]
     )
-    loop = AgentLoop(model=fake, dispatcher=registry.dispatcher())
+    client = _WireValidatingModelClient(fake)
+    loop = AgentLoop(model=client, dispatcher=registry.dispatcher())
     result = loop.run([Message.user("go")])
 
     assert result.outcome == LoopOutcome.COMPLETED, "loop continues after the conflict"
-    assert len(fake.requests) == 2, "model sees the error envelopes next round"
+    assert len(client.requests) == 2, "model sees the error envelopes next round"
     assert counter["echo"] == 0, "the whole conflict group dispatches nothing"
 
+    assert len(result.tool_events) == 2
     for event in result.tool_events:
         assert event.envelope["ok"] is False
         assert event.envelope["error_type"] == "duplicate_tool_call_conflict"
         assert "c2" in event.envelope["error"]
 
-    tool_messages = _tool_results(fake.requests[1])
-    assert [m.parts[0].call_id for m in tool_messages] == ["c2", "c2"]
-    assert all(m.parts[0].is_error is True for m in tool_messages)
+    # wire-valid 1:1 pairing in conversation history so Anthropic/OpenAI turn 2 succeeds
+    tool_messages = _tool_results(client.requests[1])
+    assert [m.parts[0].call_id for m in tool_messages] == ["c2"]
+    assert tool_messages[0].parts[0].is_error is True
+    assert json.loads(tool_messages[0].parts[0].content)["error_type"] == "duplicate_tool_call_conflict"
+
+
+def test_ac_m6_1_f9_bool_vs_int_conflict_never_dispatches_and_self_heals() -> None:
+    """Review F-9: JSON bool != int (True vs 1) must conflict, not deduplicate."""
+    registry, counter = _counting_registry()
+    fake = FakeModelClient(
+        responses=[
+            _tool_use_response(
+                ToolCallPart(id="b1", name="echo", arguments={"flag": True}),
+                ToolCallPart(id="b1", name="echo", arguments={"flag": 1}),
+            ),
+            text_response("healed"),
+        ]
+    )
+    client = _WireValidatingModelClient(fake)
+    loop = AgentLoop(model=client, dispatcher=registry.dispatcher())
+    result = loop.run([Message.user("go")])
+
+    assert result.outcome == LoopOutcome.COMPLETED
+    assert counter["echo"] == 0
+    assert len(result.tool_events) == 2
+    assert all(e.envelope["error_type"] == "duplicate_tool_call_conflict" for e in result.tool_events)
+
+
+def test_ac_m6_1_f1_wire_validators_accept_both_identical_and_conflict_turn2() -> None:
+    """Review F-1: explicit check that Anthropic & OpenAI wire payloads have unique tool ids."""
+    registry, _counter = _counting_registry()
+    fake = FakeModelClient(
+        responses=[
+            _tool_use_response(
+                ToolCallPart(id="c1", name="echo", arguments={"value": 1}),
+                ToolCallPart(id="c1", name="echo", arguments={"value": 1}),
+                ToolCallPart(id="c2", name="echo", arguments={"value": 2}),
+                ToolCallPart(id="c2", name="echo", arguments={"value": 3}),
+            ),
+            text_response("all good"),
+        ]
+    )
+    client = _WireValidatingModelClient(fake)
+    result = AgentLoop(model=client, dispatcher=registry.dispatcher()).run([Message.user("go")])
+    assert result.outcome == LoopOutcome.COMPLETED
+    # Turn 2 wire payloads must carry each id exactly once
+    turn2_anth = client.anthropic_payloads[1]["messages"]
+    tool_use_ids = [b["id"] for b in turn2_anth[1]["content"] if b["type"] == "tool_use"]
+    tool_res_ids = [b["tool_use_id"] for b in turn2_anth[2]["content"] if b["type"] == "tool_result"]
+    assert tool_use_ids == ["c1", "c2"]
+    assert tool_res_ids == ["c1", "c2"]
+
+    turn2_oai = client.openai_payloads[1]["messages"]
+    oai_call_ids = [c["id"] for c in turn2_oai[1]["tool_calls"]]
+    oai_res_ids = [m["tool_call_id"] for m in turn2_oai if m["role"] == "tool"]
+    assert oai_call_ids == ["c1", "c2"]
+    assert oai_res_ids == ["c1", "c2"]
+
+
+def test_ac_m6_1_f1_interrupt_mid_batch_with_duplicates_keeps_unique_tool_events() -> None:
+    """Review F-1: mid-batch interrupt with duplicate ids records all remaining calls in tool_events."""
+    registry, _counter = _counting_registry()
+    fake = FakeModelClient(
+        responses=[
+            _tool_use_response(
+                ToolCallPart(id="c1", name="echo", arguments={"value": 1}),
+                ToolCallPart(id="c2", name="echo", arguments={"value": 2}),
+                ToolCallPart(id="c2", name="echo", arguments={"value": 2}),
+            ),
+        ]
+    )
+    checks = iter([False, False, True])
+    loop = AgentLoop(model=fake, dispatcher=registry.dispatcher(), interrupt_check=lambda: next(checks))
+    result = loop.run([Message.user("go")])
+    assert result.outcome == LoopOutcome.INTERRUPTED
+    assert [e.call_id for e in result.tool_events] == ["c1", "c2", "c2"]
+    assert result.tool_events[1].envelope["error_type"] == "interrupted"
+    assert result.tool_events[2].envelope["error_type"] == "interrupted"
 
 
 def test_ac_m6_1_b2_conflicting_names_never_dispatch() -> None:
@@ -148,7 +250,7 @@ def test_ac_m6_1_b2_conflicting_names_never_dispatch() -> None:
             text_response("recovered"),
         ]
     )
-    loop = AgentLoop(model=fake, dispatcher=registry.dispatcher())
+    loop = AgentLoop(model=_WireValidatingModelClient(fake), dispatcher=registry.dispatcher())
     result = loop.run([Message.user("go")])
 
     assert result.outcome == LoopOutcome.COMPLETED

@@ -75,11 +75,19 @@ class FuseTrigger(RuntimeError):
     one run - raised after the current batch is fully enveloped (envelope-all
     intact), so the caller's crash-family wrap-up takes over."""
 
-    def __init__(self, *, tool: str, consecutive: int, error_type: str) -> None:
+    def __init__(
+        self,
+        *,
+        tool: str,
+        consecutive: int,
+        error_type: str,
+        usage: TokenUsage | None = None,
+    ) -> None:
         super().__init__(f"tool error fuse: {consecutive} consecutive identical errors from {tool}")
         self.tool = tool
         self.consecutive = consecutive
         self.error_type = error_type
+        self.usage = usage if usage is not None else TokenUsage()
 
 
 def _normalized_error_text(raw: object) -> str:
@@ -99,12 +107,27 @@ def retry_backoff_delay(attempt: int, cap: float = RETRY_BACKOFF_CAP) -> float:
     return min(2 ** (attempt - 1) * RETRY_BACKOFF_BASE, cap)
 
 
+def _json_deep_equal(left: object, right: object) -> bool:
+    """JSON-type-strict deep equality (bool != int, unlike Python's True == 1)."""
+    if isinstance(left, bool) or isinstance(right, bool):
+        return type(left) is type(right) and left == right
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(
+            _json_deep_equal(left[k], right[k]) for k in left
+        )
+    if isinstance(left, list) and isinstance(right, list):
+        return len(left) == len(right) and all(
+            _json_deep_equal(a, b) for a, b in zip(left, right)
+        )
+    return left == right
+
+
 def conflicting_duplicate_calls(calls: list[ToolCallPart]) -> set[str]:
     """AC-M6-1: find tool_use ids repeated with CONFLICTING content in one batch.
 
     Deterministic grouping only (zero LLM judgment). An id whose repeats carry
-    a differing name or non-deep-equal arguments is a conflict: the whole group
-    dispatches nothing and every member gets a duplicate_tool_call_conflict
+    a differing name or non-deep-equal JSON arguments is a conflict: the whole
+    group dispatches nothing and every member gets a duplicate_tool_call_conflict
     error envelope (model-visible, so the loop can self-heal next round).
     Identical repeats are NOT reported here - envelope reuse for them is the
     dispatch loop's first-occurrence mechanism. Distinct ids are never grouped.
@@ -115,7 +138,7 @@ def conflicting_duplicate_calls(calls: list[ToolCallPart]) -> set[str]:
         first = groups.get(call.id)
         if first is None:
             groups[call.id] = call
-        elif call.name != first.name or call.arguments != first.arguments:
+        elif call.name != first.name or not _json_deep_equal(call.arguments, first.arguments):
             conflict_ids.add(call.id)
     return conflict_ids
 
@@ -283,38 +306,49 @@ class AgentLoop:
                     stop_reason=response.stop_reason.value,
                 )
 
+            # AC-M6-1: resolve repeated tool_use ids for this batch up front.
+            # Wire protocols (Anthropic Messages / OpenAI) require unique tool_use
+            # and tool_result ids in conversation history, so assistant parts and
+            # appended tool_result messages keep one canonical entry per id while
+            # TurnResult.tool_events records every item with its reused/conflict
+            # envelope. Reused / conflict-group members do not dispatch and emit
+            # no TOOL_STARTED/completed events (same as AC-M4-7 interrupted path).
+            conflict_ids = conflicting_duplicate_calls(calls)
+            dispatched_envelopes: dict[str, dict] = {}
+            resolved_ids: set[str] = set()
+            assistant_parts = []
+            seen_call_ids: set[str] = set()
+            for part in response.parts:
+                if isinstance(part, ToolCallPart):
+                    if part.id in seen_call_ids:
+                        continue
+                    seen_call_ids.add(part.id)
+                assistant_parts.append(part)
             assistant = Message(
                 role="assistant",
-                parts=response.parts,
+                parts=tuple(assistant_parts),
                 metadata={"reasoning_blocks": response.reasoning_blocks} if response.reasoning_blocks else {},
             )
             messages.append(assistant)
             waiting_prompt: str | None = None
-            # AC-M6-1: resolve repeated tool_use ids for this batch up front.
-            # Reused / conflict-group members write their tool_results without
-            # a dispatch, so no TOOL_STARTED/completed events fire for them
-            # (same convention as the AC-M4-7 interrupted path below).
-            conflict_ids = conflicting_duplicate_calls(calls)
-            dispatched_envelopes: dict[str, dict] = {}
             for call_index, call in enumerate(calls):
                 if self._check_interrupt():
                     self._emit(LOOP_INTERRUPTED)
-                    # AC-M4-7: the assistant message already carries N tool_use
-                    # blocks - returning here would leave the calls from the
-                    # interrupted one onward unpaired, and a replayed message
-                    # list would be wire-invalid. Resolve them ALL with an
-                    # "interrupted" envelope (never dispatched) so every
-                    # tool_use keeps its tool_result.
+                    # AC-M4-7: resolve all remaining tool_use blocks with an
+                    # "interrupted" envelope (never dispatched); keep wire ids
+                    # unique in messages while recording every call in tool_events.
                     envelope = {"ok": False, "error": "interrupted", "error_type": "interrupted"}
                     for remaining in calls[call_index:]:
-                        messages.append(
-                            Message.tool_result(
-                                remaining.id,
-                                json.dumps(envelope, ensure_ascii=False),
-                                is_error=True,
-                            )
-                        )
                         tool_events.append(ToolEvent(name=remaining.name, arguments=remaining.arguments, envelope=envelope, call_id=remaining.id))
+                        if remaining.id not in resolved_ids:
+                            resolved_ids.add(remaining.id)
+                            messages.append(
+                                Message.tool_result(
+                                    remaining.id,
+                                    json.dumps(envelope, ensure_ascii=False),
+                                    is_error=True,
+                                )
+                            )
                     return TurnResult(
                         outcome=LoopOutcome.INTERRUPTED,
                         text=text,
@@ -345,9 +379,9 @@ class AgentLoop:
                     dispatched_envelopes[call.id] = envelope
                     self._emit(TOOL_COMPLETED, tool=call.name, ok=envelope.get("ok", False))
                     self._hook("on_tool_end", {"tool": call.name, "ok": envelope.get("ok", False)})
-                    # AC-M6-2: fuse accounting counts real dispatch outcomes only
-                    # (loop-generated envelopes - dedup reuse, conflict groups,
-                    # collaboration blocks - never re-count here).
+                    # AC-M6-2: fuse accounting counts dispatch outcomes (including
+                    # collaboration tool_blocked envelopes returned by _dispatch);
+                    # dedup reuse and conflict groups never dispatch or re-count.
                     if envelope.get("ok", False):
                         fuse_fingerprint = None
                         fuse_count = 0
@@ -367,15 +401,18 @@ class AgentLoop:
                                 tool=call.name,
                                 consecutive=fuse_count,
                                 error_type=fingerprint[1],
+                                usage=usage_total,
                             )
                 tool_events.append(ToolEvent(name=call.name, arguments=call.arguments, envelope=envelope, call_id=call.id))
-                messages.append(
-                    Message.tool_result(
-                        call.id,
-                        json.dumps(envelope, ensure_ascii=False),
-                        is_error=not envelope.get("ok", False),
+                if call.id not in resolved_ids:
+                    resolved_ids.add(call.id)
+                    messages.append(
+                        Message.tool_result(
+                            call.id,
+                            json.dumps(envelope, ensure_ascii=False),
+                            is_error=not envelope.get("ok", False),
+                        )
                     )
-                )
                 if waiting_prompt is not None:
                     self._emit(LOOP_WAITING)
                     return TurnResult(

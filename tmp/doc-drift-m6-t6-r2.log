@@ -1,0 +1,10 @@
+[doc-drift] 端点: error
+  - api 目录不存在：C:\fengjunhuii\mloop\mloop\backend\app\api
+[doc-drift] 模块: error
+  - services 目录不存在：C:\fengjunhuii\mloop\mloop\backend\app\services
+[doc-drift] AI能力: skipped
+  - 无 AI 能力面（注册表/代码均缺）——非 AI 化仓，跳过
+[doc-drift] 册子: skipped
+  - 册子目录不存在：C:\fengjunhuii\mloop\mloop\config\workflows（非编排仓，跳过）
+[doc-drift] 结论：漂移未清——收口前必须补文档或在阶段笔记显式声明缓办
+EXIT=1

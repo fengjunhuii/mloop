@@ -88,3 +88,28 @@ def test_ac_m6_3_b2_implant_score_with_nonzero_exit_still_rejected(tmp_path) -> 
     results = _run(tmp_path, judge)
     assert all(r.outcome == TrialOutcome.EVALUATOR_ERROR for r in results)
     assert all(r.detail.startswith("judge exit 3") for r in results)
+    assert all("implant" in r.detail for r in results)
+
+
+def test_ac_m6_3_f8_implant_diagnostic_preserved_when_stderr_empty(tmp_path) -> None:
+    """Review F-8: non-zero exit + out-of-bounds score + empty stderr keeps implant detail."""
+    judge = "import json\nprint(json.dumps({'score': 5.0}))\nraise SystemExit(3)\n"
+    results = _run(tmp_path, judge)
+    assert all(r.outcome == TrialOutcome.EVALUATOR_ERROR for r in results)
+    assert all(r.detail.startswith("judge exit 3") for r in results)
+    assert all("implant" in r.detail for r in results)
+
+
+def test_ac_m6_3_f4_bool_score_and_invalid_outcome_rejected(tmp_path) -> None:
+    """Review F-4: JSON booleans are not numeric scores; unknown/evaluator_error outcomes never score."""
+    cases = [
+        ("import json\nprint(json.dumps({'outcome': 'scored', 'score': True}))\nraise SystemExit(2)\n", "judge exit 2"),
+        ("import json\nprint(json.dumps({'score': False}))\n", "finite numeric score"),
+        ("import json\nprint(json.dumps({'outcome': 'evaluator_error', 'score': 1.0, 'reason': 'bad'}))\nraise SystemExit(1)\n", "bad"),
+        ("import json\nprint(json.dumps({'outcome': 'bogus', 'score': 1.0}))\nraise SystemExit(4)\n", "unknown judge outcome"),
+    ]
+    for judge, expected_fragment in cases:
+        results = _run(tmp_path, judge)
+        assert all(r.outcome == TrialOutcome.EVALUATOR_ERROR for r in results), expected_fragment
+        assert all(expected_fragment in r.detail for r in results), (expected_fragment, results[0].detail)
+

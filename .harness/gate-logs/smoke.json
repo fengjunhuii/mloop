@@ -2,7 +2,7 @@
   "step": "smoke",
   "cmd": "python -I scripts/m3_smoke.py && python -I scripts/m2_smoke.py",
   "exit": 0,
-  "ts": 1798868837.865923,
-  "ts_iso": "2027-01-02T13:47:17+0800",
+  "ts": 1798885814.306779,
+  "ts_iso": "2027-01-02T18:30:14+0800",
   "host": "admin"
 }

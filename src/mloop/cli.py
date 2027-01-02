@@ -866,7 +866,9 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
             rounds_used=resume_from,
             tokens_used=consumed_tokens,
         )
-        checker = TerminationChecker(TerminationPolicy(patience=patience, threshold=threshold))
+        checker = TerminationChecker(
+            TerminationPolicy(patience=patience, threshold=threshold, direction=direction)
+        )
         ledger_rows: list[dict] = []
         trial_digests: set[str] = store.trial_digests()
         summary_text = ""
@@ -958,6 +960,18 @@ def cmd_run(args: argparse.Namespace) -> tuple[dict, int]:
                 # AC-M6-2: TOOL_ERROR_FUSE_LIMIT consecutive identical tool
                 # errors - crash-family wrap-up (the batch already carried its
                 # envelopes), then pause the goal for human attention.
+                goal_budget.record_usage(fuse.usage)
+                _audit(
+                    mloop_dir,
+                    {
+                        "action": "tool_error_fuse",
+                        "goal_id": args.goal_id,
+                        "iter": iteration,
+                        "tool": fuse.tool,
+                        "error_type": fuse.error_type,
+                        "consecutive": fuse.consecutive,
+                    },
+                )
                 crash_predicted = predict_iteration(journal.changed())
                 restored = journal.revert()
                 crash_row = store.append_ledger(

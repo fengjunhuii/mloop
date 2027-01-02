@@ -34,7 +34,7 @@ MLoop 从两处发现 JSON 模板文件（仅识别 `*.json`）：
 `goal new` 与 `run` 会消费模板中的 `termination` 与 `signals`（如 `metric` 的 `direction: "down"` 用于判定越小越好的 keep 指针）：
 
 - 预算轮数：`CLI --budget-rounds` > `模板 termination.budget_rounds` > `.mloop/mloop.toml [budget]` > 规格默认 `8`
-- 终止条件：`CLI --termination/--patience/--threshold` > `模板 termination` > 默认按 `budget` 收尾、`patience=3`
+- 终止条件：`CLI --termination/--patience/--threshold` > `模板 termination` > 默认按 `budget` 收尾、`patience=3`；其中 `threshold` 自动遵循模板 `metric` 信号的 `direction`（`"up"` 判定 `best_score >= threshold`，`"down"` 判定 `best_score <= threshold`）
 - 演练模板：若模板声明 `termination.dry = true` 且 CLI 未显式传 `--termination`，`mloop run` 默认以演练模式执行（跑确定性门但不落盘、不推进生命周期）
 
 ---

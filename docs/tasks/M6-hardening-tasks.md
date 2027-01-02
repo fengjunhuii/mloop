@@ -75,7 +75,7 @@
 - **G 验证**：新用例绿+模板面零回退+gate 全绿。
 - **H 阻塞**：无。
 
-## TASK-6: 阶段收口【状态：待办】
+## TASK-6: 阶段收口【状态：完成（2027-01-02，run autopilot-20270102-174544 r1：独立评审 F-1..F-11+复审零新发现+F-1..F-9/F-11 修复落地[F-10 因 spec_changes 禁改留 #8 人裁]+字节级变异三组绿/红/绿 tmp/m6-t6-mutation-{wire-dedup,down-thresh,verdict-level}-*+冒烟 m3 17/17 & m2 24/24+凭证 GREEN+门禁 run1 468+1 AV CANTOPEN 留档 tmp/m6-t6-gate-run1.log/聚焦复跑 1 passed/同树 run2 469 passed+ruff+mypy exit 0 tmp/m6-t6-gate-run2.log[未补跑第 3 轮达成 2×全绿已如实披露验收包 #3/#6/#8]+阶段笔记 phase_07_notes+验收包 phase_07_package+ROADMAP ⏳ 不翻 ✅）】
 
 - 门禁×2 同轮同树+冒烟（profile 现值）+mutation ≥2（重复调用去重恒假变异/四级判定恒真变异）三连读数落 tmp/；阶段笔记 docs/phases/phase_07_notes.md（八节+AC-M6 对账）；验收包 docs/phases/phase_07_package.md；ROADMAP 行 7 回写 ⏳+SHA+摘「←当前」（不翻 ✅）；白名单提交。
 

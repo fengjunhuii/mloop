@@ -233,3 +233,129 @@ def test_ac_m6_2_cli_full_chain_fuse_crash_pause_exit(tmp_path, monkeypatch) -> 
 
     calibration = read_calibration(workspace / ".mloop", goal_id)
     assert calibration[-1]["realized"] == "crash", "fused iteration never scores"
+    assert calibration[-1]["hit"] is None, "crash rows must not score calibration hit-rate"
+
+
+def test_ac_m6_2_f1_to_f11_real_revert_calibration_and_token_accounting(tmp_path, monkeypatch) -> None:
+    """Review regressions: real workspace file revert (F-11), calibration scoreable==0,
+    and FuseTrigger token usage accounting driving budget_state=exhausted (F-5)."""
+    workspace, goal_id = _goal_for_fuse_run(monkeypatch, tmp_path)
+    original_src = (workspace / "calculator.py").read_text(encoding="utf-8")
+    # Lower budget_tokens below the 2 turns' total usage (2*(20+10)=60 > 30)
+    store = Store(workspace / ".mloop" / "mloop.db")
+    try:
+        store.update_goal(goal_id, budget_tokens=30)
+    finally:
+        store.close()
+
+    heavy_usage = TokenUsage(input_tokens=20, output_tokens=10)
+    turn1 = LLMResponse(
+        parts=(
+            ToolCallPart(id="w0", name="write_file", arguments={"path": "calculator.py", "content": "CORRUPTED\n"}),
+            ToolCallPart(id="w1", name="write_file", arguments={"path": ".mloop/ledgers/probe/x.jsonl", "content": "x"}),
+            ToolCallPart(id="w2", name="write_file", arguments={"path": ".mloop/ledgers/probe/x.jsonl", "content": "x"}),
+        ),
+        stop_reason=StopReason.TOOL_USE,
+        usage=heavy_usage,
+    )
+    turn2 = LLMResponse(
+        parts=(
+            ToolCallPart(id="w3", name="write_file", arguments={"path": ".mloop/ledgers/probe/x.jsonl", "content": "x"}),
+        ),
+        stop_reason=StopReason.TOOL_USE,
+        usage=heavy_usage,
+    )
+    monkeypatch.setattr(cli, "_build_model_client", lambda: FakeModelClient(responses=[turn1, turn2]))
+
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        code = cli.main(["--json", "run", "--goal", goal_id, "--variant", "baseline", "--patience", "2"])
+
+    assert code == 2
+    payload = json.loads(buffer.getvalue())
+    assert payload["outcome"] == "crash"
+    # F-5: real tokens spent before fuse tripped must be accounted into budget_state
+    assert payload["budget_state"] == "exhausted"
+    # F-11: real workspace write before fuse tripped must be reverted by FileJournal
+    assert (workspace / "calculator.py").read_text(encoding="utf-8") == original_src
+    assert "reverted 1 file(s)" in payload["ledger"][0]["change"]
+
+    # Calibration: crash row has hit=None and scoreable==0
+    assert payload["calibration"]["scoreable"] == 0
+    cal_rows = read_calibration(workspace / ".mloop", goal_id)
+    assert cal_rows[-1]["realized"] == "crash"
+    assert cal_rows[-1]["hit"] is None
+
+    # Audit log records tool_error_fuse with error_type consumed (anti-pattern #8)
+    audit_rows = [
+        json.loads(line)
+        for line in (workspace / ".mloop" / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    fuse_audits = [r for r in audit_rows if r.get("action") == "tool_error_fuse"]
+    assert len(fuse_audits) == 1
+    assert fuse_audits[0]["tool"] == "write_file"
+    assert fuse_audits[0]["error_type"] == "GuardViolation"
+    assert fuse_audits[0]["consecutive"] == 3
+
+    store = Store(workspace / ".mloop" / "mloop.db")
+    try:
+        goal = store.get_goal(goal_id)
+        assert goal is not None
+        assert goal["budget_state"] == "exhausted"
+        assert goal["status"] == "paused"
+        assert goal["pause_reason"] == "tool_error_fuse"
+    finally:
+        store.close()
+
+
+def test_ac_m6_2_fingerprint_200_char_truncation_and_tool_name_distinction() -> None:
+    """Fingerprint collapses whitespace and truncates at 200 chars; distinct tool names reset."""
+    prefix = "x" * 200
+    counter = {"a": 0, "b": 0}
+    registry = ToolRegistry()
+
+    @registry.tool(ToolSpec(name="tool_a", effect=ToolEffect.READ_ONLY))
+    def tool_a(arguments: dict) -> dict:
+        counter["a"] += 1
+        suffix = f" diff-{counter['a']}"
+        raise RuntimeError(prefix + suffix)
+
+    @registry.tool(ToolSpec(name="tool_b", effect=ToolEffect.READ_ONLY))
+    def tool_b(arguments: dict) -> dict:
+        counter["b"] += 1
+        raise RuntimeError(prefix)
+
+    # Same first 200 chars -> trips on 3rd call even when tails differ
+    fake_trip = FakeModelClient(
+        responses=[
+            _tool_use_response(
+                ToolCallPart(id="t1", name="tool_a", arguments={}),
+                ToolCallPart(id="t2", name="tool_a", arguments={}),
+                ToolCallPart(id="t3", name="tool_a", arguments={}),
+            ),
+            text_response("never"),
+        ]
+    )
+    try:
+        AgentLoop(model=fake_trip, dispatcher=registry.dispatcher()).run([Message.user("go")])
+        raise AssertionError("expected FuseTrigger when first 200 chars match")
+    except FuseTrigger as fuse:
+        assert fuse.tool == "tool_a"
+        assert fuse.consecutive == 3
+        assert fuse.usage.input_tokens == 6
+
+    # Different tool name with identical error text resets the count
+    fake_diff_tool = FakeModelClient(
+        responses=[
+            _tool_use_response(
+                ToolCallPart(id="n1", name="tool_a", arguments={}),
+                ToolCallPart(id="n2", name="tool_b", arguments={}),
+                ToolCallPart(id="n3", name="tool_a", arguments={}),
+            ),
+            text_response("survived"),
+        ]
+    )
+    res = AgentLoop(model=fake_diff_tool, dispatcher=registry.dispatcher()).run([Message.user("go")])
+    assert res.outcome == LoopOutcome.COMPLETED
+

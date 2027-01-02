@@ -1,0 +1,299 @@
+.FFFF.F..                                                                [100%]
+================================== FAILURES ===================================
+___ test_ac_m6_1_b1_identical_duplicate_dispatches_once_and_reuses_envelope ___
+
+    def test_ac_m6_1_b1_identical_duplicate_dispatches_once_and_reuses_envelope() -> None:
+        registry, counter = _counting_registry()
+        fake = FakeModelClient(
+            responses=[
+                _tool_use_response(
+                    ToolCallPart(id="c1", name="echo", arguments={"value": 7}),
+                    ToolCallPart(id="c1", name="echo", arguments={"value": 7}),
+                ),
+                text_response("done"),
+            ]
+        )
+        client = _WireValidatingModelClient(fake)
+        sink = ListEventSink()
+        loop = AgentLoop(model=client, dispatcher=registry.dispatcher(), sink=sink, config=LoopConfig(model_name="m"))
+>       result = loop.run([Message.user("go")])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_loop_dedup.py:112: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\mloop\loop.py:238: in run
+    result = self._run_turns(messages, emit_tool_events, usage_total)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\mloop\loop.py:290: in _run_turns
+    response = self._model_call(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+src\mloop\loop.py:216: in _model_call
+    raise last_error
+src\mloop\loop.py:208: in _model_call
+    return self._model.complete(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_loop_dedup.py:37: in complete
+    self.anthropic_payloads.append(anthropic_request_to_wire(request))
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\mloop\llm\anthropic.py:153: in request_to_wire
+    _validate_tool_ids(visible)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+messages = [Message(role='user', parts=(TextPart(text='go'),), hidden=False, metadata={}), Message(role='assistant', parts=(ToolC..._id='c1', content='{"ok": true, "tool": "echo", "result": {"echo": 7}}', is_error=False),), hidden=False, metadata={})]
+
+    def _validate_tool_ids(messages: list[Message]) -> None:
+        call_ids: list[str] = []
+        result_ids: list[str] = []
+        for message in messages:
+            for part in message.parts:
+                if isinstance(part, ToolCallPart):
+                    call_ids.append(part.id)
+                elif isinstance(part, ToolResultPart):
+                    result_ids.append(part.call_id)
+        for kind, ids in (("tool_use", call_ids), ("tool_result", result_ids)):
+            seen: set[str] = set()
+            for id_ in ids:
+                if id_ in seen:
+>                   raise ModelCallError(f"duplicate {kind} id before send: {id_}")
+E                   mloop.errors.ModelCallError: duplicate tool_use id before send: c1
+
+src\mloop\llm\anthropic.py:62: ModelCallError
+___ test_ac_m6_1_b2_conflicting_arguments_never_dispatch_and_loop_continues ___
+
+    def test_ac_m6_1_b2_conflicting_arguments_never_dispatch_and_loop_continues() -> None:
+        registry, counter = _counting_registry()
+        fake = FakeModelClient(
+            responses=[
+                _tool_use_response(
+                    ToolCallPart(id="c2", name="echo", arguments={"value": 1}),
+                    ToolCallPart(id="c2", name="echo", arguments={"value": 2}),
+                ),
+                text_response("self-healed"),
+            ]
+        )
+        client = _WireValidatingModelClient(fake)
+        loop = AgentLoop(model=client, dispatcher=registry.dispatcher())
+>       result = loop.run([Message.user("go")])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_loop_dedup.py:149: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\mloop\loop.py:238: in run
+    result = self._run_turns(messages, emit_tool_events, usage_total)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\mloop\loop.py:290: in _run_turns
+    response = self._model_call(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+src\mloop\loop.py:216: in _model_call
+    raise last_error
+src\mloop\loop.py:208: in _model_call
+    return self._model.complete(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_loop_dedup.py:37: in complete
+    self.anthropic_payloads.append(anthropic_request_to_wire(request))
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\mloop\llm\anthropic.py:153: in request_to_wire
+    _validate_tool_ids(visible)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+messages = [Message(role='user', parts=(TextPart(text='go'),), hidden=False, metadata={}), Message(role='assistant', parts=(ToolC...ting name/arguments: c2", "error_type": "duplicate_tool_call_conflict"}', is_error=True),), hidden=False, metadata={})]
+
+    def _validate_tool_ids(messages: list[Message]) -> None:
+        call_ids: list[str] = []
+        result_ids: list[str] = []
+        for message in messages:
+            for part in message.parts:
+                if isinstance(part, ToolCallPart):
+                    call_ids.append(part.id)
+                elif isinstance(part, ToolResultPart):
+                    result_ids.append(part.call_id)
+        for kind, ids in (("tool_use", call_ids), ("tool_result", result_ids)):
+            seen: set[str] = set()
+            for id_ in ids:
+                if id_ in seen:
+>                   raise ModelCallError(f"duplicate {kind} id before send: {id_}")
+E                   mloop.errors.ModelCallError: duplicate tool_use id before send: c2
+
+src\mloop\llm\anthropic.py:62: ModelCallError
+____ test_ac_m6_1_f9_bool_vs_int_conflict_never_dispatches_and_self_heals _____
+
+    def test_ac_m6_1_f9_bool_vs_int_conflict_never_dispatches_and_self_heals() -> None:
+        """Review F-9: JSON bool != int (True vs 1) must conflict, not deduplicate."""
+        registry, counter = _counting_registry()
+        fake = FakeModelClient(
+            responses=[
+                _tool_use_response(
+                    ToolCallPart(id="b1", name="echo", arguments={"flag": True}),
+                    ToolCallPart(id="b1", name="echo", arguments={"flag": 1}),
+                ),
+                text_response("healed"),
+            ]
+        )
+        client = _WireValidatingModelClient(fake)
+        loop = AgentLoop(model=client, dispatcher=registry.dispatcher())
+>       result = loop.run([Message.user("go")])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_loop_dedup.py:182: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\mloop\loop.py:238: in run
+    result = self._run_turns(messages, emit_tool_events, usage_total)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\mloop\loop.py:290: in _run_turns
+    response = self._model_call(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+src\mloop\loop.py:216: in _model_call
+    raise last_error
+src\mloop\loop.py:208: in _model_call
+    return self._model.complete(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_loop_dedup.py:37: in complete
+    self.anthropic_payloads.append(anthropic_request_to_wire(request))
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\mloop\llm\anthropic.py:153: in request_to_wire
+    _validate_tool_ids(visible)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+messages = [Message(role='user', parts=(TextPart(text='go'),), hidden=False, metadata={}), Message(role='assistant', parts=(ToolC...ting name/arguments: b1", "error_type": "duplicate_tool_call_conflict"}', is_error=True),), hidden=False, metadata={})]
+
+    def _validate_tool_ids(messages: list[Message]) -> None:
+        call_ids: list[str] = []
+        result_ids: list[str] = []
+        for message in messages:
+            for part in message.parts:
+                if isinstance(part, ToolCallPart):
+                    call_ids.append(part.id)
+                elif isinstance(part, ToolResultPart):
+                    result_ids.append(part.call_id)
+        for kind, ids in (("tool_use", call_ids), ("tool_result", result_ids)):
+            seen: set[str] = set()
+            for id_ in ids:
+                if id_ in seen:
+>                   raise ModelCallError(f"duplicate {kind} id before send: {id_}")
+E                   mloop.errors.ModelCallError: duplicate tool_use id before send: b1
+
+src\mloop\llm\anthropic.py:62: ModelCallError
+__ test_ac_m6_1_f1_wire_validators_accept_both_identical_and_conflict_turn2 ___
+
+    def test_ac_m6_1_f1_wire_validators_accept_both_identical_and_conflict_turn2() -> None:
+        """Review F-1: explicit check that Anthropic & OpenAI wire payloads have unique tool ids."""
+        registry, _counter = _counting_registry()
+        fake = FakeModelClient(
+            responses=[
+                _tool_use_response(
+                    ToolCallPart(id="c1", name="echo", arguments={"value": 1}),
+                    ToolCallPart(id="c1", name="echo", arguments={"value": 1}),
+                    ToolCallPart(id="c2", name="echo", arguments={"value": 2}),
+                    ToolCallPart(id="c2", name="echo", arguments={"value": 3}),
+                ),
+                text_response("all good"),
+            ]
+        )
+        client = _WireValidatingModelClient(fake)
+>       result = AgentLoop(model=client, dispatcher=registry.dispatcher()).run([Message.user("go")])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_loop_dedup.py:205: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\mloop\loop.py:238: in run
+    result = self._run_turns(messages, emit_tool_events, usage_total)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\mloop\loop.py:290: in _run_turns
+    response = self._model_call(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+src\mloop\loop.py:216: in _model_call
+    raise last_error
+src\mloop\loop.py:208: in _model_call
+    return self._model.complete(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_loop_dedup.py:37: in complete
+    self.anthropic_payloads.append(anthropic_request_to_wire(request))
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\mloop\llm\anthropic.py:153: in request_to_wire
+    _validate_tool_ids(visible)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+messages = [Message(role='user', parts=(TextPart(text='go'),), hidden=False, metadata={}), Message(role='assistant', parts=(ToolC...ting name/arguments: c2", "error_type": "duplicate_tool_call_conflict"}', is_error=True),), hidden=False, metadata={})]
+
+    def _validate_tool_ids(messages: list[Message]) -> None:
+        call_ids: list[str] = []
+        result_ids: list[str] = []
+        for message in messages:
+            for part in message.parts:
+                if isinstance(part, ToolCallPart):
+                    call_ids.append(part.id)
+                elif isinstance(part, ToolResultPart):
+                    result_ids.append(part.call_id)
+        for kind, ids in (("tool_use", call_ids), ("tool_result", result_ids)):
+            seen: set[str] = set()
+            for id_ in ids:
+                if id_ in seen:
+>                   raise ModelCallError(f"duplicate {kind} id before send: {id_}")
+E                   mloop.errors.ModelCallError: duplicate tool_use id before send: c1
+
+src\mloop\llm\anthropic.py:62: ModelCallError
+______________ test_ac_m6_1_b2_conflicting_names_never_dispatch _______________
+
+    def test_ac_m6_1_b2_conflicting_names_never_dispatch() -> None:
+        registry, counter = _counting_registry()
+        fake = FakeModelClient(
+            responses=[
+                _tool_use_response(
+                    ToolCallPart(id="c3", name="echo", arguments={"value": 1}),
+                    ToolCallPart(id="c3", name="broken", arguments={"value": 1}),
+                ),
+                text_response("recovered"),
+            ]
+        )
+        loop = AgentLoop(model=_WireValidatingModelClient(fake), dispatcher=registry.dispatcher())
+>       result = loop.run([Message.user("go")])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_loop_dedup.py:254: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\mloop\loop.py:238: in run
+    result = self._run_turns(messages, emit_tool_events, usage_total)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\mloop\loop.py:290: in _run_turns
+    response = self._model_call(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+src\mloop\loop.py:216: in _model_call
+    raise last_error
+src\mloop\loop.py:208: in _model_call
+    return self._model.complete(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_loop_dedup.py:37: in complete
+    self.anthropic_payloads.append(anthropic_request_to_wire(request))
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\mloop\llm\anthropic.py:153: in request_to_wire
+    _validate_tool_ids(visible)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+messages = [Message(role='user', parts=(TextPart(text='go'),), hidden=False, metadata={}), Message(role='assistant', parts=(ToolC...ting name/arguments: c3", "error_type": "duplicate_tool_call_conflict"}', is_error=True),), hidden=False, metadata={})]
+
+    def _validate_tool_ids(messages: list[Message]) -> None:
+        call_ids: list[str] = []
+        result_ids: list[str] = []
+        for message in messages:
+            for part in message.parts:
+                if isinstance(part, ToolCallPart):
+                    call_ids.append(part.id)
+                elif isinstance(part, ToolResultPart):
+                    result_ids.append(part.call_id)
+        for kind, ids in (("tool_use", call_ids), ("tool_result", result_ids)):
+            seen: set[str] = set()
+            for id_ in ids:
+                if id_ in seen:
+>                   raise ModelCallError(f"duplicate {kind} id before send: {id_}")
+E                   mloop.errors.ModelCallError: duplicate tool_use id before send: c3
+
+src\mloop\llm\anthropic.py:62: ModelCallError
+=========================== short test summary info ===========================
+FAILED tests/test_loop_dedup.py::test_ac_m6_1_b1_identical_duplicate_dispatches_once_and_reuses_envelope
+FAILED tests/test_loop_dedup.py::test_ac_m6_1_b2_conflicting_arguments_never_dispatch_and_loop_continues
+FAILED tests/test_loop_dedup.py::test_ac_m6_1_f9_bool_vs_int_conflict_never_dispatches_and_self_heals
+FAILED tests/test_loop_dedup.py::test_ac_m6_1_f1_wire_validators_accept_both_identical_and_conflict_turn2
+FAILED tests/test_loop_dedup.py::test_ac_m6_1_b2_conflicting_names_never_dispatch
+5 failed, 4 passed in 7.80s
+
+EXIT=1

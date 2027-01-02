@@ -71,6 +71,7 @@ class TerminationPolicy:
     patience: int = 3
     threshold: float | None = None
     dry: bool = False
+    direction: str = "up"
 
 
 @dataclass
@@ -95,8 +96,10 @@ class TerminationChecker:
             return StopDecision(stop=True, reason="budget")
         if tokens_exhausted:
             return StopDecision(stop=True, reason="budget")
-        if p.threshold is not None and best_score is not None and best_score >= p.threshold:
-            return StopDecision(stop=True, reason="threshold")
+        if p.threshold is not None and best_score is not None:
+            reached = best_score <= p.threshold if p.direction == "down" else best_score >= p.threshold
+            if reached:
+                return StopDecision(stop=True, reason="threshold")
         if no_improvement_rounds >= p.patience:
             return StopDecision(stop=True, reason="patience")
         return StopDecision(stop=False, reason=None)
