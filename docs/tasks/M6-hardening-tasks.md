@@ -20,7 +20,7 @@
 
 ## TASK 清单
 
-## TASK-1: 同 id 重复工具调用归一【状态：待办】
+## TASK-1: 同 id 重复工具调用归一【状态：完成（2027-01-02，gate 436 passed+ruff+mypy exit 0=tmp/m6-t1-gate-run3.log；run1 killed-partial/run2 ruff I001 如实留档；变异双三连绿/红/绿=tmp/m6-t1-mutation-{dedup,reuse}-*.log）】
 
 - **A 背景**：调研报告 S1（rt loop.py:362-397 对照）；ml loop.py:221-297 对 calls 逐个 dispatch 无去重——网关重放/宿主重发同 id 调用会双执行烧预算。现 `_dispatch` 前无 id 检查；tool_result 按 call.id 配对（wire 要求 id 唯一）。
 - **B 验收**：B1 同 id 同名同参（arguments JSON 深等值）→仅 dispatch 一次（dispatcher 侧执行计数=1），全部重复项各收同一信封的 tool_result（wire 配对完整）；B2 同 id 名或参不一致→该冲突组全部不 dispatch（执行计数=0），各项收 error 信封 `{"ok": false, "error_type": "duplicate_tool_call_conflict", ...}`，循环不中断（下一轮模型可见错误自愈）；B3 不同 id 的相同调用不受影响（正常各执行）；B4 零 LLM 判定纯确定性（无新模型调用）；B5 测试四形态全覆盖+现存 loop 测试零回退。

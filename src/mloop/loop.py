@@ -76,6 +76,27 @@ def retry_backoff_delay(attempt: int, cap: float = RETRY_BACKOFF_CAP) -> float:
     return min(2 ** (attempt - 1) * RETRY_BACKOFF_BASE, cap)
 
 
+def conflicting_duplicate_calls(calls: list[ToolCallPart]) -> set[str]:
+    """AC-M6-1: find tool_use ids repeated with CONFLICTING content in one batch.
+
+    Deterministic grouping only (zero LLM judgment). An id whose repeats carry
+    a differing name or non-deep-equal arguments is a conflict: the whole group
+    dispatches nothing and every member gets a duplicate_tool_call_conflict
+    error envelope (model-visible, so the loop can self-heal next round).
+    Identical repeats are NOT reported here - envelope reuse for them is the
+    dispatch loop's first-occurrence mechanism. Distinct ids are never grouped.
+    """
+    groups: dict[str, ToolCallPart] = {}
+    conflict_ids: set[str] = set()
+    for call in calls:
+        first = groups.get(call.id)
+        if first is None:
+            groups[call.id] = call
+        elif call.name != first.name or call.arguments != first.arguments:
+            conflict_ids.add(call.id)
+    return conflict_ids
+
+
 @dataclass
 class LoopConfig:
     """Kernel call knobs (spec 5.4 defaults)."""
@@ -239,6 +260,12 @@ class AgentLoop:
             )
             messages.append(assistant)
             waiting_prompt: str | None = None
+            # AC-M6-1: resolve repeated tool_use ids for this batch up front.
+            # Reused / conflict-group members write their tool_results without
+            # a dispatch, so no TOOL_STARTED/completed events fire for them
+            # (same convention as the AC-M4-7 interrupted path below).
+            conflict_ids = conflicting_duplicate_calls(calls)
+            dispatched_envelopes: dict[str, dict] = {}
             for call_index, call in enumerate(calls):
                 if self._check_interrupt():
                     self._emit(LOOP_INTERRUPTED)
@@ -265,20 +292,30 @@ class AgentLoop:
                         usage=usage_total,
                         rounds_used=self._budget.rounds_used,
                     )
-                self._emit(TOOL_STARTED, tool=call.name, round=self._budget.rounds_used)
-                self._hook("on_tool_start", {"tool": call.name})
-                try:
-                    envelope = self._dispatch(call)
-                except WaitingForUserInput as hitl:
-                    waiting_prompt = hitl.prompt
+                if call.id in conflict_ids:
                     envelope = {
                         "ok": False,
-                        "error": hitl.prompt,
-                        "error_type": "waiting_for_user_input",
+                        "error": f"duplicate tool_use id with conflicting name/arguments: {call.id}",
+                        "error_type": "duplicate_tool_call_conflict",
                     }
+                elif call.id in dispatched_envelopes:
+                    envelope = dispatched_envelopes[call.id]
+                else:
+                    self._emit(TOOL_STARTED, tool=call.name, round=self._budget.rounds_used)
+                    self._hook("on_tool_start", {"tool": call.name})
+                    try:
+                        envelope = self._dispatch(call)
+                    except WaitingForUserInput as hitl:
+                        waiting_prompt = hitl.prompt
+                        envelope = {
+                            "ok": False,
+                            "error": hitl.prompt,
+                            "error_type": "waiting_for_user_input",
+                        }
+                    dispatched_envelopes[call.id] = envelope
+                    self._emit(TOOL_COMPLETED, tool=call.name, ok=envelope.get("ok", False))
+                    self._hook("on_tool_end", {"tool": call.name, "ok": envelope.get("ok", False)})
                 tool_events.append(ToolEvent(name=call.name, arguments=call.arguments, envelope=envelope, call_id=call.id))
-                self._emit(TOOL_COMPLETED, tool=call.name, ok=envelope.get("ok", False))
-                self._hook("on_tool_end", {"tool": call.name, "ok": envelope.get("ok", False)})
                 messages.append(
                     Message.tool_result(
                         call.id,
