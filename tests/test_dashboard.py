@@ -437,3 +437,47 @@ def test_page_html_renders_the_four_views() -> None:
     for marker in ("/api/goals", "/api/approvals", "/ledger", "calibration"):
         assert marker in PAGE_HTML, f"page must reference {marker}"
     assert "mloop.db" not in PAGE_HTML  # the page never surfaces storage internals
+
+
+# ---------------------------------------------------------------- AC-M5-3 (TASK-3)
+
+_PAGE_STRUCTURE_IDS = ("goals", "ledger-view", "approvals")
+_API_FETCH_WHITELIST = ("/api/goals", "/api/approvals")
+
+
+def _assert_page_structure_contract(html: str, source: str) -> None:
+    """AC-M5-3 B1: key structure + zero-external-dependency discipline, on
+    whatever HTML a given source produced (module constant or served body)."""
+    assert '<html lang="zh">' in html, f"{source}: page must declare lang=zh"
+    for element_id in _PAGE_STRUCTURE_IDS:
+        assert f'id="{element_id}"' in html, f"{source}: missing #{element_id}"
+    assert html.count("<script") == 1, f"{source}: exactly one script block"
+    assert not re.search(r"<script[^>]*\bsrc=", html), f"{source}: external script src"
+    assert not re.search(r"<link[^>]*\bhref=", html), f"{source}: external css href"
+    assert html.count("<style") == 1, f"{source}: styles must stay inline"
+    # two static data tables; a third <table lives in the ledger JS template
+    # literal (rendered client-side), so count <table id= for the static pair
+    assert html.count("<table id=") == 2, f"{source}: goals + approvals tables"
+    assert '<table id="goals">' in html and '<table id="approvals">' in html
+    # B2: the JS data surface is exactly the three whitelisted fetch targets —
+    # everything goes through jget(), which only ever hits /api/* GET endpoints
+    fetched = re.findall(r'jget\(\s*[`"\']([^`"\']+)[`"\']', html)
+    assert len(fetched) == 3, f"{source}: expected 3 jget calls, got {fetched}"
+    for target in fetched:
+        ok = target in _API_FETCH_WHITELIST or (
+            target.startswith("/api/goals/") and target.endswith("/ledger")
+        )
+        assert ok, f"{source}: fetch target outside whitelist: {target}"
+    assert html.count("fetch(") == 1, f"{source}: fetch() must stay inside jget()"
+
+
+def test_page_html_module_source_meets_structure_contract() -> None:
+    _assert_page_structure_contract(PAGE_HTML, "PAGE_HTML")
+
+
+def test_board_serves_page_meeting_structure_contract(board) -> None:
+    _workspace, _goal_id, base = board
+    with urllib.request.urlopen(base + "/", timeout=10) as response:
+        served = response.read().decode("utf-8")
+    assert served == PAGE_HTML, "served page must be the module constant verbatim"
+    _assert_page_structure_contract(served, "GET /")

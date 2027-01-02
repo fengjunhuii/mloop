@@ -1,0 +1,6 @@
+== red ==
+FF                                                                       [100%]
+=========================== short test summary info ===========================
+FAILED tests/test_dashboard.py::test_page_html_module_source_meets_structure_contract
+FAILED tests/test_dashboard.py::test_board_serves_page_meeting_structure_contract
+2 failed in 10.39s
