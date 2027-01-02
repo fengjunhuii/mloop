@@ -321,3 +321,38 @@ def test_heartbeat_store_init_retry_then_success_recovers(tmp_path, monkeypatch)
         assert beat.lost is False, "a hold that clears within the retry window must not flip lost"
     finally:
         store.close()
+
+
+def test_heartbeat_store_init_non_operational_error_also_sets_lost(tmp_path, monkeypatch) -> None:
+    """M4 gate review R-A-2 residual: the retry loop must catch the whole
+    failure family, not just OperationalError - StorageError (schema mismatch)
+    or OSError (mkdir/disk) escaping the thread would be the same silent death
+    AC-M4-2 exists to prevent."""
+    from mloop import goals as goals_module
+    from mloop.goals import LeaseHeartbeat
+    from mloop.storage import StorageError
+
+    mloop_dir = tmp_path / ".mloop"
+    mloop_dir.mkdir()
+
+    attempts: list[int] = []
+
+    def failing_store(_path):
+        attempts.append(1)
+        raise StorageError("schema version mismatch (simulated mid-run corruption)")
+
+    monkeypatch.setattr(goals_module, "Store", failing_store)
+    monkeypatch.setattr(goals_module.time, "sleep", lambda _s: None)
+
+    beat = LeaseHeartbeat(tmp_path / "mloop.db", "hb-os-goal", "run:1:1", interval=0.05)
+    beat.start()
+    beat.stop()
+    assert len(attempts) >= 2, "non-operational failures must also be retried, not fatal on first"
+    assert beat.lost is True
+    rows = [
+        json.loads(line)
+        for line in (tmp_path / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    hits = [r for r in rows if r.get("action") == "lease_lost" and r.get("goal_id") == "hb-os-goal"]
+    assert hits, "exhausted non-operational failure must land the honest audit row"

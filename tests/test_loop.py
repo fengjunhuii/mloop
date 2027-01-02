@@ -453,3 +453,35 @@ def test_ac_m4_8_loop_under_threshold_never_compacts() -> None:
     )
     loop.run([Message.user("tiny go")])
     assert any(e["event"] == CONTEXT_COMPACTED for e in sink.events) is False
+
+
+def test_b5b_interrupt_first_of_three_pairs_all_remaining() -> None:
+    """AC-M4-7 residual (M4 gate review R-A-1): an interrupt firing before the
+    FIRST of N>=3 tool_use calls must envelope that call and every subsequent
+    one - no wire-invalid unpaired tool_use may survive, whatever the batch
+    size or interrupt position."""
+    three_calls = LLMResponse(
+        parts=(
+            ToolCallPart(id="c1", name="echo", arguments={"value": 1}),
+            ToolCallPart(id="c2", name="echo", arguments={"value": 2}),
+            ToolCallPart(id="c3", name="echo", arguments={"value": 3}),
+        ),
+        stop_reason=StopReason.TOOL_USE,
+        usage=TokenUsage(input_tokens=6, output_tokens=3),
+    )
+    fake = FakeModelClient(responses=[three_calls])
+    checks = {"n": 0}
+
+    def interrupt() -> bool:
+        checks["n"] += 1
+        return checks["n"] >= 2  # top-of-loop False, before c1 True
+
+    loop = AgentLoop(model=fake, dispatcher=_registry().dispatcher(), interrupt_check=interrupt)
+    result = loop.run([Message.user("go")])
+    assert result.outcome == LoopOutcome.INTERRUPTED
+    executed = [e for e in result.tool_events if e.envelope.get("error_type") != "interrupted"]
+    synthetic = [e for e in result.tool_events if e.envelope.get("error_type") == "interrupted"]
+    assert executed == [], "no call may be dispatched once the interrupt fired"
+    assert [e.call_id for e in synthetic] == ["c1", "c2", "c3"]
+    for e in synthetic:
+        assert e.envelope == {"ok": False, "error": "interrupted", "error_type": "interrupted"}

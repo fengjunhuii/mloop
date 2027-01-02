@@ -239,23 +239,25 @@ class AgentLoop:
             )
             messages.append(assistant)
             waiting_prompt: str | None = None
-            for call in calls:
+            for call_index, call in enumerate(calls):
                 if self._check_interrupt():
                     self._emit(LOOP_INTERRUPTED)
                     # AC-M4-7: the assistant message already carries N tool_use
-                    # blocks - returning here would leave this call unpaired,
-                    # and a replayed message list would be wire-invalid. Resolve
-                    # it with an "interrupted" envelope (never dispatched) so
-                    # every tool_use keeps its tool_result.
+                    # blocks - returning here would leave the calls from the
+                    # interrupted one onward unpaired, and a replayed message
+                    # list would be wire-invalid. Resolve them ALL with an
+                    # "interrupted" envelope (never dispatched) so every
+                    # tool_use keeps its tool_result.
                     envelope = {"ok": False, "error": "interrupted", "error_type": "interrupted"}
-                    messages.append(
-                        Message.tool_result(
-                            call.id,
-                            json.dumps(envelope, ensure_ascii=False),
-                            is_error=True,
+                    for remaining in calls[call_index:]:
+                        messages.append(
+                            Message.tool_result(
+                                remaining.id,
+                                json.dumps(envelope, ensure_ascii=False),
+                                is_error=True,
+                            )
                         )
-                    )
-                    tool_events.append(ToolEvent(name=call.name, arguments=call.arguments, envelope=envelope, call_id=call.id))
+                        tool_events.append(ToolEvent(name=remaining.name, arguments=remaining.arguments, envelope=envelope, call_id=remaining.id))
                     return TurnResult(
                         outcome=LoopOutcome.INTERRUPTED,
                         text=text,

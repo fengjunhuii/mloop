@@ -17,7 +17,7 @@ from typing import Protocol
 
 from mloop.approvals import write_audit
 from mloop.errors import MLoopError
-from mloop.storage import PAUSE_REASONS, Store
+from mloop.storage import PAUSE_REASONS, StorageError, Store
 
 GOAL_TRANSITIONS: dict[str, frozenset[str]] = {
     "draft": frozenset({"running", "paused"}),
@@ -256,7 +256,12 @@ class LeaseHeartbeat:
                 try:
                     store = Store(self._db_path)
                     break
-                except sqlite3.OperationalError:
+                except (sqlite3.OperationalError, StorageError, OSError):
+                    # AC-M4-2 residual: Store() can also raise StorageError
+                    # (schema mismatch) or OSError (mkdir/disk) - any of those
+                    # escaping this thread would be the same silent death the
+                    # bounded retries exist to prevent. Retry the whole family,
+                    # then fall through to honest lost + audit.
                     if attempt < _HB_INIT_RETRIES - 1:
                         time.sleep(min(0.25 * 2**attempt, _HB_INIT_BACKOFF_CAP_S))
             if store is None:
