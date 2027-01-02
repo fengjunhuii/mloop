@@ -5,6 +5,12 @@ inject), explicit timeout (default 600s) with the process killed on expiry.
 Outcome mapping: timeout -> runtime_failure; judge crash / bad output /
 out-of-bounds score -> evaluator_error; rubric/claims -> judge_pending until
 an LLM judge lands (M2).
+
+AC-M5-2 sandbox feasible subset: the judge process runs with a purified
+environment (whitelist, no *KEY*/*TOKEN*/*SECRET*/*CREDENTIALS*, no MLOOP_*),
+against a per-task workspace snapshot (its writes never reach the original
+workspace). Network isolation is stdlib-infeasible - declared as a known
+boundary in docs/judge-adopt-policy.md.
 """
 
 from __future__ import annotations
@@ -12,8 +18,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -21,6 +29,50 @@ from pathlib import Path
 from mloop.evals.model import Criterion, Eval, Task, TrialOutcome
 
 PENDING_SIGNAL_TYPES = ("rubric", "claims")
+
+# AC-M5-2 environment whitelist: system-essentials a stdlib judge subprocess
+# needs to boot and run; everything else (secret-shaped keys, MLOOP_*, the
+# rest of the host session) is stripped by omission. Prefix keep: PROCESSOR_*.
+_SANDBOX_ENV_KEEP = frozenset({
+    "COMSPEC", "HOME", "LANG", "LC_ALL", "NUMBER_OF_PROCESSORS", "OS",
+    "PATH", "PATHEXT", "PYTHONUTF8", "SYSTEMDRIVE", "SYSTEMROOT", "TEMP",
+    "TMP", "TMPDIR", "WINDIR",
+})
+_SANDBOX_ENV_KEEP_PREFIX = ("PROCESSOR_",)
+
+
+def judge_sandbox_env(base: dict[str, str] | None = None) -> dict[str, str]:
+    """Purified environment for the judge subprocess (AC-M5-2 B1).
+
+    Whitelist, not strip-list: only system-essential keys survive, so newly
+    invented secret-shaped variable names are stripped by default without
+    maintaining a denylist. PYTHONDONTWRITEBYTECODE=1 is always forced
+    (judge-run imports must not drop fresh __pycache__ into the scored
+    workspace: on Windows an AV scanner holding those just-written files
+    makes scratch cleanup rmtree fail with WinError 145, delete-pending).
+    """
+    source = os.environ if base is None else base
+    kept = {
+        key: value
+        for key, value in source.items()
+        if key in _SANDBOX_ENV_KEEP or key.startswith(_SANDBOX_ENV_KEEP_PREFIX)
+    }
+    kept["PYTHONDONTWRITEBYTECODE"] = "1"
+    return kept
+
+
+def _rmtree_snapshot(path: Path, attempts: int = 6, delay: float = 0.5) -> None:
+    """Bounded-retry cleanup of a snapshot dir we created (Windows AV may hold
+    judge-written files briefly). Exhausted retries leave the temp dir behind
+    instead of crashing a run whose results are already computed."""
+    for attempt in range(attempts):
+        try:
+            shutil.rmtree(path)
+            return
+        except OSError:
+            if attempt == attempts - 1:
+                return
+            time.sleep(delay)
 
 
 @dataclass
@@ -81,41 +133,49 @@ class EvalRunner:
         self._python = python_executable or sys.executable
         self._timeout = timeout_seconds or eval_obj.criterion.timeout_seconds
 
-    def _judge_argv(self, task_file: Path) -> list[str]:
+    def _judge_argv(self, task_file: Path, workspace: Path) -> list[str]:
         # argv built directly from the declared command shape; never a shell string
         return [
             self._python,
             str(self._eval_root / "judge.py"),
             "--workspace",
-            str(self._workspace),
+            str(workspace),
             "--task",
             str(task_file),
         ]
 
     def _run_one(self, task_file: Path, task_id: str) -> TaskResult:
         started = time.monotonic()
-        # Bytecode off in the judge sandbox: judge-run imports otherwise drop
-        # fresh __pycache__ files into the scored workspace, and on Windows an
-        # AV scanner holding those just-written files makes scratch cleanup
-        # rmtree fail with WinError 145 (delete-pending race).
-        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        env = judge_sandbox_env()
+        # AC-M5-2 B2: the judge sees a per-task snapshot copy, so its writes
+        # (hostile or buggy) never reach the original workspace; a fresh copy
+        # per task also keeps every judge run on the pristine workspace.
+        snapshot_root = Path(tempfile.mkdtemp(prefix="mloop-judge-snap-"))
         try:
-            completed = subprocess.run(
-                self._judge_argv(task_file),
-                capture_output=True,
-                text=True,
-                timeout=self._timeout,
-                check=False,
-                cwd=str(self._eval_root),
-                env=env,
+            snapshot_ws = snapshot_root / "workspace"
+            shutil.copytree(
+                self._workspace, snapshot_ws,
+                ignore=shutil.ignore_patterns("__pycache__"),
             )
-        except subprocess.TimeoutExpired:
-            return TaskResult(
-                task_id=task_id,
-                outcome=TrialOutcome.RUNTIME_FAILURE,
-                detail=f"judge timed out after {self._timeout}s",
-                latency_ms=int((time.monotonic() - started) * 1000),
-            )
+            try:
+                completed = subprocess.run(
+                    self._judge_argv(task_file, snapshot_ws),
+                    capture_output=True,
+                    text=True,
+                    timeout=self._timeout,
+                    check=False,
+                    cwd=str(self._eval_root),
+                    env=env,
+                )
+            except subprocess.TimeoutExpired:
+                return TaskResult(
+                    task_id=task_id,
+                    outcome=TrialOutcome.RUNTIME_FAILURE,
+                    detail=f"judge timed out after {self._timeout}s",
+                    latency_ms=int((time.monotonic() - started) * 1000),
+                )
+        finally:
+            _rmtree_snapshot(snapshot_root)
         latency = int((time.monotonic() - started) * 1000)
         if completed.returncode != 0:
             return TaskResult(

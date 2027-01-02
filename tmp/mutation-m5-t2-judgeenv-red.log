@@ -1,0 +1,6 @@
+== red ==
+F.F....                                                                  [100%]
+=========================== short test summary info ===========================
+FAILED tests/test_judge_sandbox.py::test_env_strips_sensitive_and_mloop_keys
+FAILED tests/test_judge_sandbox.py::test_env_from_real_environ_exposes_no_secret_or_mloop_key
+2 failed, 5 passed in 6.99s

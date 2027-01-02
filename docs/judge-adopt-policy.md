@@ -24,7 +24,7 @@ MLoop 的 eval 判据有两类（spec F3.1/F3.4）：确定性检查（本地子
 | 6 | 可复核性 | 每次调用的请求/响应证据是否落 `runs/<goal>/<rep>/<task>.json`（不含凭证）；判据摘要是否进冻结 digest（F3.3：冻结后判据改动=invalid+重冻结）。 |
 | 7 | 密钥纪律 | 判据需要的 key 只经外部凭证文件/环境变量注入，永不入仓/入日志/入归档（D-6 全文适用）。 |
 
-## 沙箱化设计要点（后续里程碑实现，本包不落地）
+## 沙箱化设计要点（设计输入；可行子集现状见下节）
 
 以下为未来沙箱层的分项设计输入，接入评审时逐条核对现状并记录缺口：
 
@@ -40,6 +40,27 @@ MLoop 的 eval 判据有两类（spec F3.1/F3.4）：确定性检查（本地子
    （D-7 审计动作集扩展）；
 6. **降级路径**：沙箱不可用的平台上（如 Windows 家用机无 job object 管理面），判据
    接入评审必须显式声明降级形态并经人确认，不许静默直跑。
+
+## 现状：沙箱可行子集已实现（AC-M5-2，2027-01-02）
+
+上节设计要点的 stdlib 可行子集已落地于 `src/mloop/evals/runner.py`（每任务 judge 子进程）：
+
+| # | 子集 | 实现形态 | 测试 |
+|---|------|---------|------|
+| 1 | 环境净化 | `judge_sandbox_env()`：**白名单最小集**（COMSPEC/HOME/LANG/LC_ALL/NUMBER_OF_PROCESSORS/OS/PATH/PATHEXT/PYTHONUTF8/SYSTEMDRIVE/SYSTEMROOT/TEMP/TMP/TMPDIR/WINDIR + `PROCESSOR_*` 前缀）+ 强制 `PYTHONDONTWRITEBYTECODE=1`；其余全剥（白名单按键名剔除，新出现的 *KEY*/*TOKEN*/*SECRET*/*CREDENTIALS* 形态与 MLOOP_* 全部默认不透传） | tests/test_judge_sandbox.py |
+| 2 | 工作区只读快照 | 每任务 judge 执行前 `shutil.copytree(workspace → %TEMP%/mloop-judge-snap-*/workspace，忽略 __pycache__)`，judge argv 的 `--workspace` 指向快照；每任务新快照=每个 judge 都见 pristine 工作区；运行后有界重试清理（耗尽则遗留临时目录，不让清理失败炸掉已算完的评分） | 同上 |
+| 3 | 输出分离 | judge stdout 仍为单行 JSON 评分（B3 契约不破）；judge 的文件写入只落快照目录，随清理丢弃，不落原工作区 | 同上 |
+| 4 | 超时杀进程 | 显式 timeout 缺省 600s 不变，超时=runtime_failure | 同上+test_evals_runner |
+
+### 已知边界（如实标注，不可行项不装绿）
+
+- **网络隔离 stdlib 不可行**：Python 标准库无进程级网络隔离原语——需宿主防火墙规则、
+  Windows Job Object 网络限制或容器（设计要点第 3 项的强制层），列后续里程碑；接入
+  声明第 3 项「网络面」仍是硬门：联网判据必须显式声明端点，当前沙箱**不阻断**其外发；
+- **文件系统边界为快照副本形态**，非设计要点第 2 项的白名单挂载严格形态：judge 的
+  write 面已与原工作区隔离，read 面未收窄（eval_root 与进程可达文件仍可读）；
+- **资源门未实现**（设计要点第 4 项）：仍只有显式超时，无 CPU/内存硬限；
+- X6a denylist 只约束 agent 工具，不约束 judge 进程（语义不变）。
 
 ## 接入评审判据（一句话）
 
